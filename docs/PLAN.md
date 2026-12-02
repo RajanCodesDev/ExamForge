@@ -278,7 +278,10 @@ Android project syncs. APK/AAB is only marked done if actually built.
 
 ## Open decisions / follow-ups
 
-- Android SDK and JDK 21 are not installed; APK/AAB build is blocked until they are.
+- The Android SDK is installed at `%LOCALAPPDATA%\Android\Sdk` (platforms 29/32/34,
+  build-tools 34, ADB), but no JDK 21 is available (only JRE 1.8, no `javac`), and the
+  Capacitor `android/` project has not been generated. APK/AAB remains blocked on the JDK
+  and project generation.
 - Capacitor cannot produce a binary SQLite backup yet; Android backup fails with a clear
   error instead of writing an unusable file.
 - Linux packaging must be produced on Linux (or a Linux CI runner); this Windows host can
