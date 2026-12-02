@@ -1,0 +1,124 @@
+import type { Difficulty } from '@/domain/test/schema';
+import type {
+  Attempt,
+  AttemptHistoryItem,
+  AttemptResultRecord,
+  AttemptWithContext,
+  ResumedAttempt,
+  StoredUser,
+  TestDetail,
+  TestImportRecord,
+  TestSummary,
+  TestVersion,
+  User,
+  UserRole,
+} from '@/domain/entities';
+import type { TestDefinition } from '@/domain/test/schema';
+
+export interface TestListFilters {
+  search?: string;
+  subject?: string;
+  difficulty?: Difficulty;
+  includeArchived?: boolean;
+}
+
+export interface UserRepository {
+  count(): Promise<number>;
+  create(input: {
+    id: string;
+    username: string;
+    email: string;
+    passwordHash: string;
+    createdAt: string;
+  }): Promise<UserRole>;
+  findById(id: string): Promise<StoredUser | null>;
+  findByUsernameOrEmail(identifier: string): Promise<StoredUser | null>;
+  listPublic(): Promise<User[]>;
+  usernameExists(username: string): Promise<boolean>;
+  emailExists(email: string): Promise<boolean>;
+}
+
+export interface ImportDefinitionInput {
+  definition: TestDefinition;
+  contentHash: string;
+  importedBy: string;
+  warnings: string[];
+  createdAt: string;
+}
+
+export interface ImportOutcome {
+  testId: string;
+  testVersionId: string;
+  version: number;
+}
+
+export interface TestRepository {
+  list(userId: string, filters?: TestListFilters): Promise<TestSummary[]>;
+  getSummary(userId: string, testId: string): Promise<TestSummary | null>;
+  getDetail(userId: string, testId: string): Promise<TestDetail | null>;
+  getLatestVersion(testId: string): Promise<TestVersion | null>;
+  getVersionById(versionId: string): Promise<TestVersion | null>;
+  findSummaryBySourceId(userId: string, sourceId: string): Promise<TestSummary | null>;
+  findVersionByNumber(testId: string, version: number): Promise<TestVersion | null>;
+  findVersionByHash(testId: string, contentHash: string): Promise<TestVersion | null>;
+  importDefinition(input: ImportDefinitionInput): Promise<ImportOutcome>;
+  listQuestionIds(versionId: string): Promise<{ id: string; sourceId: string }[]>;
+  setArchived(testId: string, archivedAt: string | null): Promise<void>;
+  listImports(limit?: number): Promise<TestImportRecord[]>;
+  listSubjects(): Promise<string[]>;
+}
+
+export interface SaveProgressInput {
+  attemptId: string;
+  userId: string;
+  sourceQuestionId: string;
+  answerJson: string | null;
+  isMarked: boolean;
+  isVisited: boolean;
+  currentQuestionIndex: number;
+  updatedAt: string;
+}
+
+export interface SubmitAttemptInput {
+  result: AttemptResultRecord;
+  submittedAt: string;
+  submittedVia: 'manual' | 'timer';
+  timeTakenSeconds: number;
+}
+
+export interface AttemptRepository {
+  findInProgress(userId: string, testId?: string): Promise<Attempt | null>;
+  create(attempt: Attempt, answers: AttemptWithContext['answers']): Promise<void>;
+  getById(attemptId: string, userId: string): Promise<Attempt | null>;
+  getContext(attemptId: string, userId: string): Promise<AttemptWithContext | null>;
+  saveProgress(input: SaveProgressInput): Promise<void>;
+  submit(attemptId: string, userId: string, input: SubmitAttemptInput): Promise<void>;
+  listHistory(userId: string): Promise<AttemptHistoryItem[]>;
+  listInProgress(userId: string): Promise<ResumedAttempt[]>;
+  getResult(attemptId: string, userId: string): Promise<AttemptResultRecord | null>;
+  listResults(userId: string): Promise<AttemptResultRecord[]>;
+}
+
+export interface LeaderboardFilter {
+  testId?: string;
+  subject?: string;
+  from?: string;
+  to?: string;
+}
+
+export interface LeaderboardRow {
+  userId: string;
+  username: string;
+  testId: string;
+  testTitle: string;
+  totalScore: number;
+  maxScore: number;
+  percentage: number;
+  accuracy: number;
+  timeTakenSeconds: number;
+  createdAt: string;
+}
+
+export interface LeaderboardRepository {
+  list(filter?: LeaderboardFilter): Promise<LeaderboardRow[]>;
+}

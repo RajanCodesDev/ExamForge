@@ -1,0 +1,163 @@
+import type { TestRepository, TestListFilters } from '@/data/repositories/interfaces';
+import type {
+  ImportValidationResult,
+  TestDetail,
+  TestImportRecord,
+  TestPreview,
+  TestSummary,
+} from '@/domain/entities';
+import { AppError } from '@/domain/errors';
+import {
+  buildPreview,
+  parseImportText,
+  validateTestDefinition,
+} from '@/domain/test/validation';
+import { nowIso } from '@/lib/id';
+
+export interface ImportServiceResult {
+  status: 'imported' | 'noop';
+  preview: TestPreview;
+  testId: string;
+  version: number;
+  warnings: string[];
+}
+
+export class TestService {
+  constructor(private readonly tests: TestRepository) {}
+
+  async list(userId: string, filters?: TestListFilters): Promise<TestSummary[]> {
+    return this.tests.list(userId, filters);
+  }
+
+  async subjects(): Promise<string[]> {
+    return this.tests.listSubjects();
+  }
+
+  async detail(userId: string, testId: string): Promise<TestDetail | null> {
+    return this.tests.getDetail(userId, testId);
+  }
+
+  async imports(limit = 100): Promise<TestImportRecord[]> {
+    return this.tests.listImports(limit);
+  }
+
+  async inspect(text: string): Promise<ImportValidationResult> {
+    const parsed = parseImportText(text);
+    if (!parsed.ok) return { ok: false, errors: parsed.errors };
+
+    const definition = parsed.value;
+    const preview = await buildPreview(definition);
+    const existing = await this.tests.findSummaryBySourceId('', definition.id);
+    // findSummaryBySourceId needs a user for aggregate columns; the identity lookup is
+    // independent of the user, so an empty id is safe and returns zeroed aggregates.
+    if (!existing) return { ok: true, errors: [], preview };
+
+    const sameVersion = await this.tests.findVersionByNumber(existing.id, definition.version);
+    if (sameVersion) {
+      if (sameVersion.contentHash === preview.contentHash) {
+        return {
+          ok: true,
+          errors: [],
+          preview: {
+            ...preview,
+            warnings: [
+              ...preview.warnings,
+              `Version ${definition.version} is already imported with identical content. Nothing will be written.`,
+            ],
+          },
+          existingImport: {
+            version: sameVersion.version,
+            createdAt: sameVersion.createdAt,
+            identical: true,
+          },
+        };
+      }
+      return {
+        ok: false,
+        errors: [
+          {
+            path: 'version',
+            message: `Version ${definition.version} already exists with different content. Increase the version number for changed tests.`,
+          },
+        ],
+      };
+    }
+
+    const sameContent = await this.tests.findVersionByHash(existing.id, preview.contentHash);
+    if (sameContent) {
+      return {
+        ok: false,
+        errors: [
+          {
+            path: 'version',
+            message: `This exact content was already imported as version ${sameContent.version}. Increase the content or the version number.`,
+          },
+        ],
+      };
+    }
+
+    const latest = await this.tests.getLatestVersion(existing.id);
+    if (latest && definition.version <= latest.version) {
+      return {
+        ok: false,
+        errors: [
+          {
+            path: 'version',
+            message: `Version ${definition.version} is older than the latest imported version ${latest.version}. Import a higher version number.`,
+          },
+        ],
+      };
+    }
+
+    return { ok: true, errors: [], preview };
+  }
+
+  async import(text: string, userId: string): Promise<ImportServiceResult> {
+    const inspection = await this.inspect(text);
+    if (!inspection.ok || !inspection.preview) {
+      const message =
+        inspection.errors.map((error) => error.message).join(' ') || 'The test file is invalid';
+      throw new AppError(message, 'import_validation');
+    }
+    const preview = inspection.preview;
+
+    if (inspection.existingImport?.identical) {
+      const existing = await this.tests.findSummaryBySourceId(userId, preview.definition.id);
+      if (!existing) throw new AppError('Imported test could not be found', 'import_missing');
+      return {
+        status: 'noop',
+        preview,
+        testId: existing.id,
+        version: preview.definition.version,
+        warnings: preview.warnings,
+      };
+    }
+
+    const outcome = await this.tests.importDefinition({
+      definition: preview.definition,
+      contentHash: preview.contentHash,
+      importedBy: userId,
+      warnings: preview.warnings,
+      createdAt: nowIso(),
+    });
+
+    return {
+      status: 'imported',
+      preview,
+      testId: outcome.testId,
+      version: outcome.version,
+      warnings: preview.warnings,
+    };
+  }
+
+  async setArchived(testId: string, archived: boolean): Promise<void> {
+    await this.tests.setArchived(testId, archived ? nowIso() : null);
+  }
+
+  async revalidate(text: string): Promise<ImportValidationResult['errors']> {
+    const parsed = parseImportText(text);
+    if (!parsed.ok) return parsed.errors;
+    const validated = validateTestDefinition(parsed.value);
+    return validated.ok ? [] : validated.errors;
+  }
+}

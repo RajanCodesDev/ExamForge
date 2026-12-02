@@ -1,0 +1,148 @@
+{
+  "schemaVersion": "1.0",
+  "id": "sample-technical",
+  "version": 1,
+  "title": "Technical Foundations Sampler",
+  "description": "A compact technical paper on databases, algorithms, and the web, using partial scoring for multi-part questions.",
+  "category": "Practice",
+  "subject": "Computer Science",
+  "difficulty": "medium",
+  "durationSeconds": 1200,
+  "passingMarks": 18,
+  "totalMarks": 30,
+  "negativeMarking": {
+    "enabled": true,
+    "marks": 0.5
+  },
+  "shuffleQuestions": false,
+  "shuffleOptions": true,
+  "scoring": {
+    "mode": "all_or_nothing",
+    "wrongOptionPenalty": 0
+  },
+  "language": "en",
+  "tags": ["sample", "technical", "computer-science"],
+  "instructions": "Negative marking applies to incorrect attempts. Partial credit is available on multi-part questions. Review the code and diagram carefully.",
+  "sections": [
+    {
+      "id": "section-foundations",
+      "title": "Foundations",
+      "description": "Databases, complexity, and the HTTP model.",
+      "questions": [
+        {
+          "id": "tech-sc-01",
+          "type": "single_choice",
+          "prompt": "Which SQL clause is used to **filter rows after grouping**?",
+          "explanation": "`WHERE` filters rows before grouping; `HAVING` filters groups after `GROUP BY`.",
+          "marks": 5,
+          "difficulty": "medium",
+          "tags": ["sql", "databases"],
+          "options": [
+            { "id": "where", "text": "`WHERE`" },
+            { "id": "having", "text": "`HAVING`" },
+            { "id": "order", "text": "`ORDER BY`" },
+            { "id": "limit", "text": "`LIMIT`" }
+          ],
+          "correctOptionId": "having"
+        },
+        {
+          "id": "tech-mc-02",
+          "type": "multiple_choice",
+          "prompt": "Which of the following are **promises** of a database transaction in the ACID model?",
+          "explanation": "ACID stands for Atomicity, Consistency, Isolation, and Durability.",
+          "marks": 5,
+          "difficulty": "medium",
+          "tags": ["databases", "acid"],
+          "scoring": { "mode": "partial", "wrongOptionPenalty": 0.25 },
+          "options": [
+            { "id": "atomicity", "text": "Atomicity" },
+            { "id": "consistency", "text": "Consistency" },
+            { "id": "indexing", "text": "Indexing" },
+            { "id": "durability", "text": "Durability" }
+          ],
+          "correctOptionIds": ["atomicity", "consistency", "durability"]
+        },
+        {
+          "id": "tech-ar-03",
+          "type": "assertion_reason",
+          "prompt": "Select the option that best describes both statements.",
+          "assertion": "An index can make a `SELECT` query faster.",
+          "reason": "An index can reduce the number of rows the database must scan.",
+          "explanation": "An index provides a direct lookup path, so the engine can avoid scanning every row.",
+          "marks": 5,
+          "difficulty": "medium",
+          "tags": ["sql", "performance"],
+          "options": [
+            { "id": "both-explain", "text": "Both are true, and the reason correctly explains the assertion." },
+            { "id": "both-no-explain", "text": "Both are true, but the reason does not explain the assertion." },
+            { "id": "a-true-r-false", "text": "The assertion is true, but the reason is false." },
+            { "id": "a-false-r-true", "text": "The assertion is false, but the reason is true." }
+          ],
+          "correctOptionId": "both-explain"
+        },
+        {
+          "id": "tech-tf-04",
+          "type": "true_false",
+          "prompt": "Binary search runs in $O(\\log n)$ time on a **sorted** array.",
+          "explanation": "Each comparison halves the search space, giving logarithmic time.",
+          "marks": 5,
+          "difficulty": "easy",
+          "tags": ["algorithms", "complexity"],
+          "correctAnswer": true
+        }
+      ]
+    },
+    {
+      "id": "section-applied",
+      "title": "Applied reasoning",
+      "description": "Matching concepts and ordering a request lifecycle.",
+      "questions": [
+        {
+          "id": "tech-match-05",
+          "type": "match_the_following",
+          "prompt": "Match each HTTP status code with its meaning.",
+          "explanation": "200 means OK, 301 means Moved Permanently, 404 means Not Found, and 500 means Internal Server Error.",
+          "marks": 5,
+          "difficulty": "medium",
+          "tags": ["http", "web"],
+          "scoring": { "mode": "partial", "wrongOptionPenalty": 0.25 },
+          "leftItems": [
+            { "id": "s200", "text": "200" },
+            { "id": "s301", "text": "301" },
+            { "id": "s404", "text": "404" },
+            { "id": "s500", "text": "500" }
+          ],
+          "rightItems": [
+            { "id": "ok", "text": "OK" },
+            { "id": "moved", "text": "Moved Permanently" },
+            { "id": "not-found", "text": "Not Found" },
+            { "id": "server-error", "text": "Internal Server Error" }
+          ],
+          "correctPairs": [
+            { "leftId": "s200", "rightId": "ok" },
+            { "leftId": "s301", "rightId": "moved" },
+            { "leftId": "s404", "rightId": "not-found" },
+            { "leftId": "s500", "rightId": "server-error" }
+          ]
+        },
+        {
+          "id": "tech-ord-06",
+          "type": "ordering",
+          "prompt": "Order the stages of loading a **React single-page application** from a browser request to an interactive page.",
+          "explanation": "The browser fetches HTML, then the JavaScript bundle, React mounts and renders, and finally the user can interact.",
+          "marks": 5,
+          "difficulty": "medium",
+          "tags": ["web", "react"],
+          "scoring": { "mode": "partial", "wrongOptionPenalty": 0.25 },
+          "items": [
+            { "id": "request", "text": "Browser requests the HTML document" },
+            { "id": "download", "text": "Browser downloads the JavaScript bundle" },
+            { "id": "hydrate", "text": "React mounts and renders the application" },
+            { "id": "interact", "text": "User interacts with the rendered UI" }
+          ],
+          "correctOrder": ["request", "download", "hydrate", "interact"]
+        }
+      ]
+    }
+  ]
+}

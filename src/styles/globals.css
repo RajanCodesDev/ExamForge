@@ -1,0 +1,137 @@
+@import '@fontsource-variable/inter';
+@import 'katex/dist/katex.min.css';
+@import 'highlight.js/styles/github-dark.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 40% 98%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 199 89% 38%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 210 40% 94%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 210 40% 94%;
+    --muted-foreground: 215 16% 42%;
+    --accent: 199 89% 94%;
+    --accent-foreground: 199 89% 25%;
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 210 40% 98%;
+    --success: 152 60% 34%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 92% 44%;
+    --warning-foreground: 26 83% 12%;
+    --border: 214 32% 88%;
+    --input: 214 32% 84%;
+    --ring: 199 89% 38%;
+    --radius: 0.6rem;
+  }
+
+  .dark {
+    --background: 222 47% 8%;
+    --foreground: 210 40% 96%;
+    --card: 222 40% 11%;
+    --card-foreground: 210 40% 96%;
+    --popover: 222 40% 11%;
+    --popover-foreground: 210 40% 96%;
+    --primary: 199 89% 55%;
+    --primary-foreground: 222 47% 11%;
+    --secondary: 217 33% 17%;
+    --secondary-foreground: 210 40% 96%;
+    --muted: 217 33% 17%;
+    --muted-foreground: 215 20% 66%;
+    --accent: 199 70% 20%;
+    --accent-foreground: 199 89% 85%;
+    --destructive: 0 63% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 50% 48%;
+    --success-foreground: 152 70% 8%;
+    --warning: 38 92% 58%;
+    --warning-foreground: 26 83% 12%;
+    --border: 217 33% 22%;
+    --input: 217 33% 26%;
+    --ring: 199 89% 55%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+    overscroll-behavior-y: none;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  ::selection {
+    @apply bg-primary/25;
+  }
+}
+
+@layer components {
+  .question-content {
+    @apply text-[0.95rem] leading-7;
+  }
+  .question-content p {
+    @apply my-2;
+  }
+  .question-content ul {
+    @apply my-2 list-disc pl-5;
+  }
+  .question-content ol {
+    @apply my-2 list-decimal pl-5;
+  }
+  .question-content table {
+    @apply my-3 w-full border-collapse text-sm;
+  }
+  .question-content th,
+  .question-content td {
+    @apply border border-border px-3 py-2 text-left align-top;
+  }
+  .question-content th {
+    @apply bg-muted font-semibold;
+  }
+  .question-content pre {
+    @apply my-3 overflow-x-auto rounded-lg bg-slate-950 p-3 text-sm text-slate-100;
+  }
+  .question-content :not(pre) > code {
+    @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em];
+  }
+  .question-content img {
+    @apply my-3 max-h-80 max-w-full rounded-md border object-contain;
+  }
+  .question-content blockquote {
+    @apply my-3 border-l-4 border-primary/40 pl-3 text-muted-foreground;
+  }
+  .question-content .katex-display {
+    @apply my-3 overflow-x-auto overflow-y-hidden py-1;
+  }
+  .hide-scrollbar {
+    scrollbar-width: none;
+  }
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

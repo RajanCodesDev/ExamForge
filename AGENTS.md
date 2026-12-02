@@ -4,8 +4,9 @@ This repository is for a React + TypeScript exam/assessment application delivere
 Electron desktop app, a Capacitor Android app, and a PWA, backed by SQLite via
 `better-sqlite3`.
 
-> Status: **skills are installed; application implementation has not started.**
-> Do not scaffold or implement features until the user asks.
+> Status: **Phase 1 foundation verified 2026-12-03. Feature flows through accounts,
+> analytics, and results are implemented; phases 2–8 are still being verified phase by
+> phase. See [`docs/PLAN.md`](docs/PLAN.md) for evidence and open gates.**
 
 ## Installed skills (Antigravity)
 
@@ -170,15 +171,24 @@ Rules:
 
 ## Useful commands
 
-No toolchain is configured yet. Once scaffolding exists, expect (adjust to the
-project's actual package manager and scripts):
+Prepend the portable Node directory to `PATH` in a fresh PowerShell session:
+
+```powershell
+$env:Path="$env:LOCALAPPDATA\nodejs;$env:Path"
+```
 
 ```bash
 npm run typecheck
-npm run test        # Vitest
-npm run test:e2e    # Playwright
-npm run package     # electron packaging
+npm test            # Vitest (24 tests currently)
+npm run lint
+npm run build:web         # PWA build (root base, service worker)
+npm run build:desktop     # Electron renderer (relative base) + main/preload
+npm run package:win       # Electron NSIS (not yet smoke-tested end to end)
+npm run test:e2e          # Playwright (config pending)
 ```
+
+If `node_modules/electron/dist/electron.exe` is missing because npm install scripts were
+skipped, run `node node_modules/electron/install.js` once.
 
 ## Invoking skills manually
 

@@ -13,29 +13,81 @@ typecheck or failing test suite. Keep each commit buildable.
 - [x] Write architecture document
 - [x] Write implementation plan and requirement checklist
 - [x] Update `AGENTS.md` with skill routing, context rules, and commit policy
-- [ ] Scaffold toolchain and verify `npm run typecheck` / `npm test`
+- [x] Scaffold toolchain and verify `npm run typecheck` / `npm test`
 
 **Exit criteria:** the repository has a documented architecture, working toolchain, and
-green baseline checks.
+green baseline checks. **Verified 2026-12-03.**
 
 ## Phase 1 — Foundation and application shell
 
 Milestones:
 
-- [ ] Vite + React + TypeScript project, strict compiler settings
-- [ ] Tailwind design tokens, light/dark themes, typography and spacing scale
-- [ ] shadcn-style UI primitives (button, input, card, dialog, alert, tabs, select,
+- [x] Vite + React + TypeScript project, strict compiler settings
+- [x] Tailwind design tokens, light/dark themes, typography and spacing scale
+- [x] shadcn-style UI primitives (button, input, card, dialog, alert, tabs, select,
       badge, progress, table, toast, dropdown, switch, separator)
-- [ ] Responsive app shell, role-aware navigation, route placeholders with real empty
+- [x] Responsive app shell, role-aware navigation, route placeholders with real empty
       states (no fake data)
-- [ ] `SqlDriver` contract and web sql.js driver with IndexedDB flush
-- [ ] Migration runner + `001_initial` schema, foreign keys, indexes, immutability triggers
-- [ ] Repository interfaces and initial SQL repositories
-- [ ] Vitest + Testing Library configured; first migration/driver tests
-- [ ] Loading/error bootstrap screen for DB failure
+- [x] `SqlDriver` contract and web sql.js driver with IndexedDB flush
+- [x] Migration runner + `001_initial` schema, foreign keys, indexes, immutability triggers
+- [x] Repository interfaces and initial SQL repositories
+- [x] Vitest + Testing Library configured; first migration/driver tests
+- [x] Loading/error bootstrap screen for DB failure
 
 **Exit criteria:** app boots, creates a migrated SQLite database, shows empty dashboard,
-typecheck and unit/integration tests pass.
+typecheck and unit/integration tests pass. **Verified 2026-12-03.**
+
+### Verification log — 2026-12-03
+
+Static gates:
+
+- `npm run typecheck` — pass.
+- `npm test` — 4 files, 24 tests pass (schema, scoring/timer, migrations, service flow).
+- `npm run lint` — pass.
+- `npm run build:web` — pass; PWA precaches 44 entries and includes `sql-wasm.wasm`.
+- `npm run build:desktop` — pass (`ELECTRON=1`, relative asset base, Electron bundle).
+
+PWA smoke test (built `dist`, Chromium via the in-app browser):
+
+- Registered the first local account; PBKDF2 hash stored, no plaintext.
+- Imported `sample-general-knowledge.json`: preview, SHA-256, atomic write, import history.
+- Started an attempt; answers survived a full page reload and the countdown continued
+  from the persisted deadline.
+- Submitted 4 correct answers: 8/16 (50%), 100% accuracy, 4 unanswered; results,
+  section/topic breakdown, immutable review, local leaderboard, and analytics all matched.
+- Stopped the preview server and reloaded: the service worker served the app offline and
+  IndexedDB data remained intact.
+- Console clean after removing the meta-only `frame-ancestors` directive.
+
+Electron smoke test:
+
+- Downloaded the Electron 45 runtime locally; `better-sqlite3` 13's N-API prebuild loaded
+  under Electron's Node 24 (ABI 150).
+- `file://` build initially failed because assets were root-absolute; fixed by a dedicated
+  `build:web:electron` with `base: './'` and no service-worker registration.
+- Registered a desktop account, imported the technical sample through IPC, and verified
+  `users=1`, `tests=1`, `test_versions=1`, `test_imports=1` in the real
+  `%APPDATA%\examforge\examforge.sqlite`; a renderer reload kept the test.
+
+Defects found and fixed in this verification:
+
+- Autosave could land after submission and surface a spurious error; the guarded write is
+  now a no-op only for `AlreadySubmittedError`.
+- Content hashes included the version number, letting unchanged content be re-imported as
+  a new version; the hash now ignores `version`, so duplicate content is rejected.
+- Capacitor `exportDatabase()` returned logical JSON under a `.sqlite` name; it now fails
+  explicitly until a real binary export exists.
+- Production CSP lacked `'wasm-unsafe-eval'`, breaking sql.js.
+- React hook-order, ref-mutation, and cascading-effect lint errors were fixed rather than
+  suppressed.
+
+Still open after Phase 1:
+
+- Windows NSIS and Linux packages have not been built.
+- Capacitor/Android cannot be built without the Android SDK and JDK.
+- Playwright E2E configuration and the 18-step journey are not written yet.
+- Phases 2–6 have working screens and service tests, but their full exit criteria
+  (edge cases, keyboard flow, expiry, multi-user isolation) are tracked below.
 
 ## Phase 2 — JSON test system and library
 
@@ -141,9 +193,9 @@ Android project syncs. APK/AAB is only marked done if actually built.
 
 | Commit | Scope | Gate |
 |---|---|---|
-| `chore: install and verify project skills` | skills + AGENTS.md | done |
-| `docs: architecture, plan, and ADRs` | docs only | this phase |
-| `feat(foundation): scaffold app, design system, database, migrations` | Phase 1 | typecheck + tests |
+| `chore: install and verify project skills` | skills + AGENTS.md | done — `3aa5959` |
+| `docs: architecture, plan, and ADRs` | docs only | done — `0804fef` |
+| `feat(foundation): scaffold app, design system, database, migrations` | Phase 1 | done — typecheck + tests + PWA/Electron smoke |
 | `feat(import): versioned JSON test import and library` | Phase 2 | unit + integration |
 | `feat(exam): renderers, palette, timer, autosave, recovery` | Phase 3 | unit + integration |
 | `feat(scoring): submission, results, review` | Phase 4 | scoring tests |
@@ -155,7 +207,14 @@ Android project syncs. APK/AAB is only marked done if actually built.
 ## Open decisions / follow-ups
 
 - Android SDK and JDK 21 are not installed; APK/AAB build is blocked until they are.
+- Capacitor cannot produce a binary SQLite backup yet; Android backup fails with a clear
+  error instead of writing an unusable file.
 - Linux packaging must be produced on Linux (or a Linux CI runner); this Windows host can
   build the Windows NSIS installer only.
+- Windows NSIS packaging has not been run yet; `package:win` now uses `build:desktop` so
+  the packaged renderer loads relative assets over `file://`.
+- `frame-ancestors` cannot be enforced from a meta CSP; deployment must send it (or
+  `X-Frame-Options`) as an HTTP header.
+- Playwright E2E is installed but not configured; the 18-step journey is Phase 8 work.
 - Global leaderboard and server sync are intentionally out of scope for the first release;
   the repository interfaces and UUIDs keep the path open.

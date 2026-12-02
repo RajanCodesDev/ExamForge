@@ -1,0 +1,62 @@
+import { z } from 'zod';
+
+export const usernameSchema = z
+  .string()
+  .trim()
+  .min(3, 'Username must be at least 3 characters')
+  .max(30, 'Username must be at most 30 characters')
+  .regex(/^[A-Za-z0-9._-]+$/, 'Username may contain letters, digits, dot, underscore, and hyphen');
+
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email('Enter a valid email address')
+  .max(254, 'Email is too long');
+
+export const passwordSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(128, 'Password must be at most 128 characters');
+
+export const registerSchema = z
+  .object({
+    username: usernameSchema,
+    email: emailSchema,
+    password: passwordSchema,
+    confirmPassword: z.string(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.password !== value.confirmPassword) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['confirmPassword'],
+        message: 'Passwords do not match',
+      });
+    }
+    if (value.password.trim().length === 0) {
+      ctx.addIssue({ code: 'custom', path: ['password'], message: 'Password cannot be blank' });
+    }
+  });
+
+export type RegisterInput = z.infer<typeof registerSchema>;
+
+export const loginSchema = z.object({
+  identifier: z.string().trim().min(1, 'Enter your username or email').max(254),
+  password: z.string().min(1, 'Enter your password').max(128),
+});
+
+export type LoginInput = z.infer<typeof loginSchema>;
+
+export function passwordStrength(password: string): { score: number; label: string } {
+  let score = 0;
+  if (password.length >= 8) score += 1;
+  if (password.length >= 12) score += 1;
+  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score += 1;
+  if (/\d/.test(password)) score += 1;
+  if (/[^A-Za-z0-9]/.test(password)) score += 1;
+  if (score <= 2) return { score, label: 'Weak' };
+  if (score === 3) return { score, label: 'Fair' };
+  if (score === 4) return { score, label: 'Good' };
+  return { score, label: 'Strong' };
+}

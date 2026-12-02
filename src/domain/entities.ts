@@ -1,0 +1,206 @@
+import type { Difficulty, QuestionType, TestDefinition, TestSection } from '@/domain/test/schema';
+import type { AttemptResultComputation } from '@/domain/scoring';
+import type { QuestionSnapshot } from '@/domain/questions/shared';
+
+export type UserRole = 'admin' | 'student';
+
+export interface User {
+  id: string;
+  username: string;
+  email: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+export interface StoredUser extends User {
+  passwordHash: string;
+}
+
+export type AttemptStatus = 'in_progress' | 'submitted' | 'abandoned';
+export type SubmissionReason = 'manual' | 'timer';
+
+export interface TestSummary {
+  id: string;
+  sourceId: string;
+  title: string;
+  description: string;
+  category: string;
+  subject: string;
+  difficulty: Difficulty;
+  tags: string[];
+  archivedAt: string | null;
+  latestVersion: number;
+  totalQuestions: number;
+  durationSeconds: number;
+  totalMarks: number;
+  passingMarks: number;
+  createdAt: string;
+  updatedAt: string;
+  attemptCount: number;
+  bestScore: number | null;
+}
+
+export interface TestVersion {
+  id: string;
+  testId: string;
+  version: number;
+  contentHash: string;
+  definition: TestDefinition;
+  totalMarks: number;
+  questionCount: number;
+  durationSeconds: number;
+  importedBy: string;
+  createdAt: string;
+}
+
+export interface TestDetail extends TestSummary {
+  versions: TestVersion[];
+}
+
+export interface TestImportRecord {
+  id: string;
+  testId: string;
+  testVersionId: string;
+  testTitle: string;
+  version: number;
+  contentHash: string;
+  importedBy: string;
+  importedByName: string;
+  warnings: string[];
+  createdAt: string;
+}
+
+export interface Attempt {
+  id: string;
+  userId: string;
+  testId: string;
+  testVersionId: string;
+  status: AttemptStatus;
+  startedAt: string;
+  deadlineAt: string;
+  durationSeconds: number;
+  submittedAt: string | null;
+  submittedVia: SubmissionReason | null;
+  timeTakenSeconds: number | null;
+  currentQuestionIndex: number;
+  lastActivityAt: string;
+  createdAt: string;
+}
+
+export interface AttemptAnswer {
+  id: string;
+  attemptId: string;
+  questionId: string;
+  position: number;
+  answer: unknown;
+  isMarked: boolean;
+  isVisited: boolean;
+  questionSnapshot: QuestionSnapshot;
+  updatedAt: string;
+}
+
+export interface AttemptWithContext {
+  attempt: Attempt;
+  test: TestSummary;
+  testVersion: TestVersion;
+  questions: QuestionSnapshot[];
+  answers: AttemptAnswer[];
+}
+
+export interface ResumedAttempt {
+  attempt: Attempt;
+  test: TestSummary;
+}
+
+export interface AttemptResultRecord {
+  id: string;
+  attemptId: string;
+  userId: string;
+  testId: string;
+  testVersionId: string;
+  totalScore: number;
+  maxScore: number;
+  percentage: number;
+  correctCount: number;
+  incorrectCount: number;
+  unansweredCount: number;
+  accuracy: number;
+  timeTakenSeconds: number;
+  sectionStats: AttemptResultComputation['sectionStats'];
+  topicStats: AttemptResultComputation['topicStats'];
+  questionResults: AttemptResultComputation['questionResults'];
+  createdAt: string;
+}
+
+export interface AttemptHistoryItem {
+  attemptId: string;
+  testId: string;
+  testTitle: string;
+  subject: string;
+  testVersion: number;
+  status: AttemptStatus;
+  totalScore: number | null;
+  maxScore: number | null;
+  percentage: number | null;
+  accuracy: number | null;
+  timeTakenSeconds: number | null;
+  submittedAt: string | null;
+  startedAt: string;
+}
+
+export interface QuestionTypeDistribution {
+  type: QuestionType;
+  count: number;
+}
+
+export interface TestPreviewStats {
+  totalQuestions: number;
+  sectionCount: number;
+  totalMarks: number;
+  durationSeconds: number;
+  typeDistribution: QuestionTypeDistribution[];
+}
+
+export interface TestPreview {
+  definition: TestDefinition;
+  stats: TestPreviewStats;
+  warnings: string[];
+  contentHash: string;
+}
+
+export interface ImportValidationError {
+  path: string;
+  message: string;
+}
+
+export interface ImportValidationResult {
+  ok: boolean;
+  errors: ImportValidationError[];
+  preview?: TestPreview;
+  existingImport?: {
+    version: number;
+    createdAt: string;
+    identical: boolean;
+  };
+}
+
+export type ParseResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; errors: ImportValidationError[] };
+
+export interface SectionSummary {
+  id: string;
+  title: string;
+  description?: string;
+  questionCount: number;
+  totalMarks: number;
+  questions: TestSection['questions'];
+}
+
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue };

@@ -1,0 +1,30 @@
+import type { ExecResult, SqlStatement, SqlValue } from '@/data/driver';
+
+export interface ElectronDbInfo {
+  path: string;
+  kind: 'better-sqlite3';
+}
+
+export interface ElectronDbBridge {
+  execute(sql: string, params?: SqlValue[]): Promise<ExecResult>;
+  select<T>(sql: string, params?: SqlValue[]): Promise<T[]>;
+  transaction(statements: SqlStatement[]): Promise<ExecResult[]>;
+  exportDatabase(): Promise<number[]>;
+  info(): Promise<ElectronDbInfo>;
+  saveBackup(suggestedName: string): Promise<{ saved: boolean; path?: string }>;
+}
+
+export interface ElectronApi {
+  platform: 'electron';
+  db: ElectronDbBridge;
+}
+
+declare global {
+  interface Window {
+    examforge?: ElectronApi;
+  }
+}
+
+export function getElectronApi(): ElectronApi | undefined {
+  return typeof window !== 'undefined' ? window.examforge : undefined;
+}

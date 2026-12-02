@@ -1,0 +1,181 @@
+{
+  "schemaVersion": "1.0",
+  "id": "sample-general-knowledge",
+  "version": 1,
+  "title": "General Knowledge Sampler",
+  "description": "A short mixed-format paper covering everyday science, Indian polity, language, and logical ordering. Every question type is represented.",
+  "category": "Practice",
+  "subject": "General Knowledge",
+  "difficulty": "easy",
+  "durationSeconds": 900,
+  "passingMarks": 8,
+  "totalMarks": 16,
+  "negativeMarking": {
+    "enabled": false,
+    "marks": 0
+  },
+  "shuffleQuestions": false,
+  "shuffleOptions": false,
+  "scoring": {
+    "mode": "all_or_nothing",
+    "wrongOptionPenalty": 0
+  },
+  "language": "bilingual",
+  "tags": ["sample", "general-knowledge", "bilingual"],
+  "instructions": "Answer all questions. The attempt is saved automatically. You may leave and resume before the deadline.",
+  "sections": [
+    {
+      "id": "section-everyday",
+      "title": "Everyday knowledge",
+      "description": "Science, civics, and world facts.",
+      "questions": [
+        {
+          "id": "gk-sc-01",
+          "type": "single_choice",
+          "prompt": "Which planet is known as the **Red Planet**?\n\n| Planet | Order from the Sun |\n| --- | --- |\n| Mercury | 1 |\n| Mars | 4 |",
+          "explanation": "Mars appears red because iron oxide (rust) is common on its surface.",
+          "marks": 2,
+          "difficulty": "easy",
+          "tags": ["science", "space"],
+          "options": [
+            { "id": "a", "text": "Venus" },
+            { "id": "b", "text": "Mars" },
+            { "id": "c", "text": "Jupiter" },
+            { "id": "d", "text": "Neptune" }
+          ],
+          "correctOptionId": "b"
+        },
+        {
+          "id": "gk-mc-02",
+          "type": "multiple_choice",
+          "prompt": "Select every person who has served as **Prime Minister of India**.",
+          "explanation": "Sardar Vallabhbhai Patel and A.P.J. Abdul Kalam did not serve as Prime Minister.",
+          "marks": 2,
+          "difficulty": "medium",
+          "tags": ["polity", "india"],
+          "scoring": { "mode": "partial", "wrongOptionPenalty": 0.25 },
+          "options": [
+            { "id": "nehru", "text": "Jawaharlal Nehru" },
+            { "id": "patel", "text": "Sardar Vallabhbhai Patel" },
+            { "id": "indira", "text": "Indira Gandhi" },
+            { "id": "kalam", "text": "A.P.J. Abdul Kalam" }
+          ],
+          "correctOptionIds": ["nehru", "indira"]
+        },
+        {
+          "id": "gk-tf-03",
+          "type": "true_false",
+          "prompt": "The river Ganga flows into the **Bay of Bengal**.",
+          "explanation": "The Ganga delta meets the Bay of Bengal in West Bengal and Bangladesh.",
+          "marks": 2,
+          "difficulty": "easy",
+          "tags": ["geography", "india"],
+          "correctAnswer": true
+        },
+        {
+          "id": "gk-ar-04",
+          "type": "assertion_reason",
+          "prompt": "Choose the option that correctly describes the assertion and reason.",
+          "assertion": "The Sun appears to rise in the east.",
+          "reason": "Earth rotates from west to east.",
+          "explanation": "Earth turns west to east, so the Sun becomes visible on the eastern horizon first.",
+          "marks": 2,
+          "difficulty": "medium",
+          "tags": ["science", "astronomy"],
+          "options": [
+            { "id": "both-explain", "text": "Both are true, and the reason correctly explains the assertion." },
+            { "id": "both-no-explain", "text": "Both are true, but the reason does not explain the assertion." },
+            { "id": "a-true-r-false", "text": "The assertion is true, but the reason is false." },
+            { "id": "a-false-r-true", "text": "The assertion is false, but the reason is true." }
+          ],
+          "correctOptionId": "both-explain"
+        },
+        {
+          "id": "gk-match-05",
+          "type": "match_the_following",
+          "prompt": "Match each country with its capital city.",
+          "explanation": "India–New Delhi, Japan–Tokyo, France–Paris, and Australia–Canberra.",
+          "marks": 2,
+          "difficulty": "easy",
+          "tags": ["geography", "capitals"],
+          "scoring": { "mode": "partial", "wrongOptionPenalty": 0.25 },
+          "leftItems": [
+            { "id": "india", "text": "India" },
+            { "id": "japan", "text": "Japan" },
+            { "id": "france", "text": "France" },
+            { "id": "australia", "text": "Australia" }
+          ],
+          "rightItems": [
+            { "id": "new-delhi", "text": "New Delhi" },
+            { "id": "tokyo", "text": "Tokyo" },
+            { "id": "paris", "text": "Paris" },
+            { "id": "canberra", "text": "Canberra" }
+          ],
+          "correctPairs": [
+            { "leftId": "india", "rightId": "new-delhi" },
+            { "leftId": "japan", "rightId": "tokyo" },
+            { "leftId": "france", "rightId": "paris" },
+            { "leftId": "australia", "rightId": "canberra" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "section-language",
+      "title": "Language, logic, and data",
+      "description": "Ordering, Hindi comprehension, and a calculation.",
+      "questions": [
+        {
+          "id": "gk-ord-06",
+          "type": "ordering",
+          "prompt": "Arrange the stages of the **water cycle** in the order they normally occur.",
+          "explanation": "Water evaporates, condenses into clouds, falls as precipitation, and is collected in bodies of water.",
+          "marks": 2,
+          "difficulty": "easy",
+          "tags": ["science", "logic"],
+          "scoring": { "mode": "partial", "wrongOptionPenalty": 0.25 },
+          "items": [
+            { "id": "evaporation", "text": "Evaporation" },
+            { "id": "condensation", "text": "Condensation" },
+            { "id": "precipitation", "text": "Precipitation" },
+            { "id": "collection", "text": "Collection" }
+          ],
+          "correctOrder": ["evaporation", "condensation", "precipitation", "collection"]
+        },
+        {
+          "id": "gk-hi-07",
+          "type": "single_choice",
+          "prompt": "**हिंदी**\n\n'निर्मल' शब्द का विलोम क्या है?\n\nअर्थ: 'निर्मल' का अर्थ है साफ़ या स्वच्छ।",
+          "explanation": "'निर्मल' का विलोम 'मलिन' है, जिसका अर्थ है गंदा।",
+          "marks": 2,
+          "difficulty": "medium",
+          "tags": ["hindi", "language"],
+          "options": [
+            { "id": "swachh", "text": "स्वच्छ" },
+            { "id": "malin", "text": "मलिन" },
+            { "id": "sundar", "text": "सुंदर" },
+            { "id": "prakash", "text": "प्रकाश" }
+          ],
+          "correctOptionId": "malin"
+        },
+        {
+          "id": "gk-md-08",
+          "type": "multiple_choice",
+          "prompt": "The formula for the area of a circle is $A = \\pi r^2$.\n\n```ts\nconst area = (r: number) => Math.PI * r * r;\n```\n\nWhich statements are **true** for a circle of radius 2?",
+          "explanation": "Area = π × 2² = 4π ≈ 12.57. The circumference is 2π × 2 = 4π ≈ 12.57 as well.",
+          "marks": 2,
+          "difficulty": "medium",
+          "tags": ["mathematics", "code"],
+          "scoring": { "mode": "partial", "wrongOptionPenalty": 0.25 },
+          "options": [
+            { "id": "area", "text": "The area is $4\\pi$ square units." },
+            { "id": "circumference", "text": "The circumference is $4\\pi$ units." },
+            { "id": "diameter", "text": "The diameter is 4 units." },
+            { "id": "negative", "text": "The area is negative." }
+          ],
+          "correctOptionIds": ["area", "circumference", "diameter"]
+        }
+      ]
+    }
+  ]
+}

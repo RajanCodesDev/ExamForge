@@ -1,0 +1,167 @@
+import { useState } from 'react';
+import { Database, Download, Info, Monitor, Moon, Sun } from 'lucide-react';
+import { toast } from 'sonner';
+import { useServices } from '@/app/ServicesProvider';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { PageHeader } from '@/components/ui/feedback';
+import { Separator } from '@/components/ui/separator';
+import { Spinner } from '@/components/ui/spinner';
+import { errorMessage } from '@/domain/errors';
+import { detectRuntime } from '@/platform/createDriver';
+import { useThemeStore, type ThemeMode } from '@/stores/theme';
+import { cn } from '@/lib/cn';
+
+const themeOptions: { value: ThemeMode; label: string; description: string; icon: typeof Sun }[] = [
+  { value: 'light', label: 'Light', description: 'Always use the light palette.', icon: Sun },
+  { value: 'dark', label: 'Dark', description: 'Always use the dark palette.', icon: Moon },
+  { value: 'system', label: 'System', description: 'Follow this device appearance.', icon: Monitor },
+];
+
+export function SettingsPage() {
+  const { backup, schemaVersion } = useServices();
+  const mode = useThemeStore((state) => state.mode);
+  const setMode = useThemeStore((state) => state.setMode);
+  const [exporting, setExporting] = useState(false);
+  const [lastBackup, setLastBackup] = useState<string | null>(null);
+
+  async function exportBackup() {
+    setExporting(true);
+    try {
+      const result = await backup.exportDatabase();
+      setLastBackup(result.location ?? result.fileName);
+      toast.success(
+        result.method === 'electron' ? `Backup saved to ${result.location}` : 'Backup download started',
+      );
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Settings"
+        description="Appearance, local data export, and environment details."
+      />
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Appearance</CardTitle>
+          <CardDescription>The theme applies immediately and is remembered on this device.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <fieldset>
+            <legend className="sr-only">Theme</legend>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {themeOptions.map((option) => {
+                const Icon = option.icon;
+                const selected = mode === option.value;
+                return (
+                  <label
+                    key={option.value}
+                    className={cn(
+                      'flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors',
+                      selected ? 'border-primary bg-primary/5' : 'hover:bg-accent/50',
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="theme"
+                      value={option.value}
+                      checked={selected}
+                      onChange={() => setMode(option.value)}
+                      className="mt-1 accent-primary"
+                    />
+                    <span>
+                      <span className="flex items-center gap-2 text-sm font-medium">
+                        <Icon className="size-4" />
+                        {option.label}
+                      </span>
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        {option.description}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Database className="size-4" />
+            Local database and backup
+          </CardTitle>
+          <CardDescription>
+            Tests, attempts, results, and accounts live in a SQLite database on this device.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <dl className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-lg border p-3">
+              <dt className="text-xs text-muted-foreground">Schema version</dt>
+              <dd className="font-medium">{schemaVersion}</dd>
+            </div>
+            <div className="rounded-lg border p-3">
+              <dt className="text-xs text-muted-foreground">Runtime</dt>
+              <dd className="font-medium capitalize">{detectRuntime()}</dd>
+            </div>
+            <div className="rounded-lg border p-3">
+              <dt className="text-xs text-muted-foreground">App version</dt>
+              <dd className="font-medium">{__APP_VERSION__}</dd>
+            </div>
+          </dl>
+          <Separator />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-medium">Export a database backup</p>
+              <p className="text-xs text-muted-foreground">
+                Creates a complete SQLite copy. On desktop you choose the destination; on the web a
+                file is downloaded.
+              </p>
+              {lastBackup ? (
+                <p className="mt-1 break-all text-xs text-muted-foreground">Last export: {lastBackup}</p>
+              ) : null}
+            </div>
+            <Button variant="outline" onClick={() => void exportBackup()} disabled={exporting}>
+              {exporting ? <Spinner /> : <Download />}
+              Export backup
+            </Button>
+          </div>
+          <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-muted-foreground">
+            Restoring from a backup file is not available in this release. Keep exported copies in a
+            safe location; the app never deletes attempts or results automatically.
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Info className="size-4" />
+            About this release
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm text-muted-foreground">
+          <p>
+            ExamForge runs fully offline. Accounts, tests, answers, and results stay on this device
+            in this release. The leaderboard is explicitly local.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Badge variant="outline">React + TypeScript</Badge>
+            <Badge variant="outline">SQLite</Badge>
+            <Badge variant="outline">Offline-first</Badge>
+            <Badge variant="outline">No telemetry</Badge>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

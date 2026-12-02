@@ -1,0 +1,228 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { User } from '@/domain/entities';
+import { AppError } from '@/domain/errors';
+import { createAppServices, type AppServices } from '@/services';
+import type { WebSqliteDriver } from '@/data/sqlite/webDriver';
+import { createMemoryDriver } from '../helpers/sqlite';
+import { correctResponse, readSampleText } from '../helpers/samples';
+
+let driver: WebSqliteDriver;
+let services: AppServices;
+let admin: User;
+let student: User;
+let generalTestId: string;
+
+beforeAll(async () => {
+  driver = await createMemoryDriver();
+  services = await createAppServices(driver);
+
+  admin = await services.auth.register({
+    username: 'admin.user',
+    email: 'admin@example.com',
+    password: 'StrongPass1!',
+    confirmPassword: 'StrongPass1!',
+  });
+  student = await services.auth.register({
+    username: 'student.one',
+    email: 'student@example.com',
+    password: 'StrongPass2!',
+    confirmPassword: 'StrongPass2!',
+  });
+
+  const text = readSampleText('general');
+  const imported = await services.testLibrary.import(text, admin.id);
+  generalTestId = imported.testId;
+});
+
+describe('local accounts', () => {
+  it('makes the first account an administrator and later accounts students', () => {
+    expect(admin.role).toBe('admin');
+    expect(student.role).toBe('student');
+  });
+
+  it('authenticates by username or email without storing plaintext passwords', async () => {
+    const byUsername = await services.auth.login({
+      identifier: 'student.one',
+      password: 'StrongPass2!',
+    });
+    expect(byUsername.id).toBe(student.id);
+
+    const byEmail = await services.auth.login({
+      identifier: 'admin@example.com',
+      password: 'StrongPass1!',
+    });
+    expect(byEmail.role).toBe('admin');
+
+    await expect(
+      services.auth.login({ identifier: 'student.one', password: 'wrong-password' }),
+    ).rejects.toThrow(/invalid username or password/i);
+
+    const rows = await driver.select<{ passwordHash: string }>(
+      'SELECT password_hash AS passwordHash FROM users WHERE id = ?',
+      [student.id],
+    );
+    expect(rows[0]?.passwordHash).toMatch(/^pbkdf2_sha256\$600000\$/);
+    expect(rows[0]?.passwordHash).not.toContain('StrongPass2!');
+  });
+});
+
+describe('versioned test import', () => {
+  it('stores a version snapshot and treats an identical re-import as a no-op', async () => {
+    const text = readSampleText('general');
+    const before = await services.testLibrary.detail(admin.id, generalTestId);
+    expect(before?.versions).toHaveLength(1);
+    expect(before?.versions[0]?.contentHash).toMatch(/^[a-f0-9]{64}$/);
+
+    const again = await services.testLibrary.import(text, admin.id);
+    expect(again.status).toBe('noop');
+    expect(again.testId).toBe(generalTestId);
+
+    const after = await services.testLibrary.detail(admin.id, generalTestId);
+    expect(after?.versions).toHaveLength(1);
+  });
+
+  it('rejects changed content that reuses an existing version number', async () => {
+    const parsed = JSON.parse(readSampleText('general')) as { title: string };
+    parsed.title = 'General Knowledge Sampler (changed)';
+    await expect(services.testLibrary.import(JSON.stringify(parsed), admin.id)).rejects.toBeInstanceOf(
+      AppError,
+    );
+    const detail = await services.testLibrary.detail(admin.id, generalTestId);
+    expect(detail?.versions).toHaveLength(1);
+  });
+
+  it('rejects identical content under a higher version number', async () => {
+    const parsed = JSON.parse(readSampleText('general')) as { version: number };
+    parsed.version = 2;
+    await expect(services.testLibrary.import(JSON.stringify(parsed), admin.id)).rejects.toThrow(
+      /already imported as version 1/i,
+    );
+    const detail = await services.testLibrary.detail(admin.id, generalTestId);
+    expect(detail?.versions).toHaveLength(1);
+  });
+});
+
+describe('exam lifecycle', () => {
+  it('persists answers, derives the deadline, resumes, and stores an immutable result', async () => {
+    const started = await services.exam.startOrResume(student.id, generalTestId);
+    expect(started.resumed).toBe(false);
+
+    const opened = await services.exam.getAttempt(student.id, started.attemptId);
+    expect(opened.attempt.status).toBe('in_progress');
+    expect(opened.questions).toHaveLength(8);
+    const storedDeadline = opened.attempt.deadlineAt;
+
+    const first = opened.questions[0];
+    expect(first).toBeDefined();
+    if (!first) return;
+
+    await services.exam.saveAnswer({
+      userId: student.id,
+      attemptId: started.attemptId,
+      sourceQuestionId: first.id,
+      answer: correctResponse(first),
+      isMarked: true,
+      isVisited: true,
+      currentQuestionIndex: 3,
+    });
+
+    // A fresh read simulates reopening the app: the answer and deadline survive.
+    const resumed = await services.exam.getAttempt(student.id, started.attemptId);
+    expect(resumed.attempt.deadlineAt).toBe(storedDeadline);
+    expect(resumed.attempt.currentQuestionIndex).toBe(3);
+    const savedAnswer = resumed.answers.find(
+      (answer) => answer.questionSnapshot.id === first.id,
+    );
+    expect(savedAnswer?.isMarked).toBe(true);
+    expect(savedAnswer?.answer).toEqual(correctResponse(first));
+
+    const resumable = await services.exam.resumable(student.id);
+    expect(resumable.map((item) => item.attempt.id)).toContain(started.attemptId);
+
+    for (const answer of resumed.answers) {
+      const response = correctResponse(answer.questionSnapshot);
+      await services.exam.saveAnswer({
+        userId: student.id,
+        attemptId: started.attemptId,
+        sourceQuestionId: answer.questionSnapshot.id,
+        answer: response,
+        isMarked: false,
+        isVisited: true,
+        currentQuestionIndex: 0,
+      });
+    }
+
+    const result = await services.exam.submit(student.id, started.attemptId, 'manual');
+    expect(result.totalScore).toBe(16);
+    expect(result.maxScore).toBe(16);
+    expect(result.percentage).toBe(100);
+    expect(result.correctCount).toBe(8);
+    expect(result.unansweredCount).toBe(0);
+    expect(result.timeTakenSeconds).toBeGreaterThanOrEqual(0);
+
+    // Submission is idempotent; the existing result is returned, not rewritten.
+    const repeated = await services.exam.submit(student.id, started.attemptId, 'manual');
+    expect(repeated.id).toBe(result.id);
+
+    // Autosave after submission is ignored by the guarded update.
+    const afterSubmit = await services.exam.getAttempt(student.id, started.attemptId);
+    const firstAfter = afterSubmit.answers.find(
+      (answer) => answer.questionSnapshot.id === first.id,
+    );
+    await services.exam.saveAnswer({
+      userId: student.id,
+      attemptId: started.attemptId,
+      sourceQuestionId: first.id,
+      answer: null,
+      isMarked: false,
+      isVisited: false,
+      currentQuestionIndex: 0,
+    });
+    const reread = await services.exam.getAttempt(student.id, started.attemptId);
+    const firstReread = reread.answers.find(
+      (answer) => answer.questionSnapshot.id === first.id,
+    );
+    expect(firstReread?.answer).toEqual(firstAfter?.answer);
+
+    const history = await services.exam.history(student.id);
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({
+      attemptId: started.attemptId,
+      status: 'submitted',
+      totalScore: 16,
+      maxScore: 16,
+      percentage: 100,
+    });
+
+    const ranking = await services.leaderboard.ranking(student.id, {}, 'percentage');
+    expect(ranking).toHaveLength(1);
+    expect(ranking[0]).toMatchObject({ username: 'student.one', isCurrentUser: true, rank: 1 });
+
+    await expect(
+      driver.execute('UPDATE attempt_results SET total_score = 0 WHERE attempt_id = ?', [
+        started.attemptId,
+      ]),
+    ).rejects.toThrow(/immutable/i);
+
+    await expect(
+      driver.execute('DELETE FROM test_versions WHERE test_id = ?', [generalTestId]),
+    ).rejects.toThrow(/cannot be deleted/i);
+
+    const attempts = await driver.select<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM attempt_results WHERE attempt_id = ?',
+      [started.attemptId],
+    );
+    expect(attempts[0]?.count).toBe(1);
+  });
+
+  it('records a timed submission taken from the persisted deadline helpers', async () => {
+    const started = await services.exam.startOrResume(student.id, generalTestId);
+    const result = await services.exam.submit(student.id, started.attemptId, 'timer');
+    expect(result.percentage).toBe(0);
+    expect(result.unansweredCount).toBe(8);
+
+    const context = await services.exam.getAttempt(student.id, started.attemptId);
+    expect(context.attempt.status).toBe('submitted');
+    expect(context.attempt.submittedVia).toBe('timer');
+  });
+});
