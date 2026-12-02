@@ -1,0 +1,264 @@
+# ExamForge — Technical Architecture
+
+Status: approved for implementation (Phase 1)
+Last updated: 2026-12-02
+
+## 1. Product and constraints
+
+ExamForge is an offline-first objective examination platform for Windows, Linux, Android,
+and installable PWA. It runs entirely on-device in the initial release and must later be
+able to synchronize with a PostgreSQL + REST backend without rewriting the domain or UI.
+
+Hard constraints:
+
+- One React + TypeScript codebase for all four targets.
+- SQLite on every target, behind one asynchronous driver interface.
+- No UI component talks to SQL. UI → application service → repository → SQL driver.
+- Imported test versions and submitted attempts are immutable.
+- The timer derives from a persisted deadline, never from a counter.
+- Every answer mutation is persisted before the UI reports it saved.
+- Historical attempts must remain readable after tests are updated or archived.
+
+## 2. Runtime shape
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ React SPA (features, design system, Zustand view state)      │
+│   features → application services → repository interfaces    │
+└───────────────┬──────────────────────────────┬───────────────┘
+                │                              │
+      ┌─────────▼─────────┐          ┌─────────▼──────────┐
+      │ Web / PWA runtime │          │ Electron renderer  │
+      │ sql.js + IndexedDB│          │ IPC SQL driver      │
+      └───────────────────┘          └─────────┬──────────┘
+                                               │ contextBridge
+                                     ┌─────────▼──────────┐
+                                     │ Electron main      │
+                                     │ better-sqlite3     │
+                                     │ userData/*.sqlite  │
+                                     └────────────────────┘
+
+      ┌─────────────────────────────┐
+      │ Capacitor Android runtime   │
+      │ @capacitor-community/sqlite │
+      └─────────────────────────────┘
+```
+
+The repository and application-service layers are shared by every target. Only the SQL
+driver and a few platform adapters differ.
+
+## 3. Source layout
+
+```
+src/
+  app/                 bootstrap, router, providers, guards
+  components/ui/       shadcn-style primitives (Radix + CVA)
+  components/layout/   app shell, navigation, theme toggle
+  domain/              framework-free types, Zod schemas, scoring, timer, question types
+  data/
+    driver.ts          SqlDriver + SqlStatement contracts
+    sqlite/
+      webDriver.ts     sql.js + IndexedDB persistence
+      electronDriver.ts IPC-backed driver
+      capacitorDriver.ts native SQLite driver
+      migrations/      ordered, append-only TS migrations
+      migrate.ts       migration runner + schema_migrations
+    repositories/      SQL only; no React
+  services/            use cases, transactions, orchestration
+  stores/              Zustand auth/session/theme view state
+  features/            dashboard, library, exam, results, analytics, history,
+                       leaderboard, profile, settings, admin
+  platform/            runtime detection, driver factory, Electron bridge types
+  lib/                 password hashing, ids, markdown, formatting, errors
+electron/              main process, preload, IPC validation
+tests/
+  unit/                pure domain
+  integration/         sql.js driver + repositories + migrations
+  e2e/                 Playwright
+docs/
+samples/tests/
+```
+
+Dependency rule: `features → services → data → domain`; `domain` imports nothing from
+the other layers. `components/ui` imports only `lib`. No feature imports another
+feature's internals; route-level composition lives in `app`.
+
+## 4. Data layer
+
+### 4.1 Driver contract
+
+```ts
+interface SqlDriver {
+  execute(sql: string, params?: SqlParams): Promise<ExecResult>;
+  select<T>(sql: string, params?: SqlParams): Promise<T[]>;
+  transaction(statements: SqlStatement[]): Promise<ExecResult[]>;
+  export(): Promise<Uint8Array>;
+  close(): Promise<void>;
+}
+```
+
+- `transaction` is all-or-nothing and is the only write path for multi-row operations.
+- The interface is async because Capacitor's plugin is async; sync drivers wrap results.
+- Repositories never hold a driver singleton directly; they receive it by constructor.
+- SQL is ordinary SQLite SQL (no platform-specific dialect) so a future PostgreSQL
+  repository can replace these implementations behind the same interfaces.
+
+### 4.2 Platform implementations
+
+| Target | Driver | Persistence |
+|---|---|---|
+| PWA / web | `WebSqliteDriver` (sql.js WASM) | serialized DB bytes in IndexedDB, flushed inside the transaction |
+| Electron | `ElectronSqlDriver` (IPC) | `better-sqlite3` file under `app.getPath('userData')` |
+| Android | `CapacitorSqliteDriver` | native SQLite via `@capacitor-community/sqlite` |
+| Tests | `WebSqliteDriver` with in-memory/no-persist mode | fresh DB per test |
+
+Electron exposes a narrow, validated IPC surface (`db:select`, `db:execute`,
+`db:transaction`, `db:export`). The renderer has `nodeIntegration: false`,
+`contextIsolation: true`, `sandbox: true`; only the preload bridge is visible.
+
+### 4.3 Migrations
+
+- Append-only ordered migrations (`001_initial`, `002_...`), each with SQL statements.
+- `schema_migrations(version, name, applied_at)` records applied versions.
+- Runner applies each migration in one transaction, never drops user data.
+- Startup fails closed with a visible error if migration fails; it never recreates the DB.
+- `PRAGMA foreign_keys = ON` is set on every connection; web/Capacitor run it explicitly.
+
+### 4.4 Schema and integrity rules
+
+UUID TEXT primary keys for synchronizable entities (users, tests, versions, attempts,
+answers, results, imports). Questions/sections/options keep source identifiers scoped to
+a test version; the version itself is a UUID.
+
+Key tables: `users`, `tests`, `test_versions`, `test_sections`, `questions`,
+`test_attempts`, `attempt_answers`, `attempt_results`, `test_imports`,
+`schema_migrations`. `user_statistics` is a view derived from results, not a duplicated
+table.
+
+Integrity rules enforced in SQL and services:
+
+- `attempt_answers` stores a copy of the question snapshot used at attempt creation.
+- `test_versions` rows are insert-only; no UPDATE/DELETE triggers.
+- `test_attempts` with `status='submitted'` and `attempt_results` rows are immutable
+  (BEFORE UPDATE/DELETE triggers raise).
+- Archiving sets `tests.archived_at`; it never deletes.
+- Import writes the version, sections, and questions in one transaction.
+- Submission writes the attempt status and result in one transaction with a
+  `WHERE status='in_progress'` guard; `attempt_results.attempt_id` is unique.
+
+## 5. Test format and versioning
+
+- A versioned Zod schema (`schemaVersion: "1.0"`).
+- JSON identity: stable `test.id` (string) + integer `version`; internal DB test UUID is
+  generated on first import and reused for later versions.
+- Import computes SHA-256 of canonical JSON. Re-importing the same hash is a no-op
+  warning. Reusing a version number with different content is an error.
+- A new version never mutates the previous version; attempts reference the version UUID.
+- Every attempt snapshots question content, marks, negative marks, scoring mode, and the
+  correct answer into `attempt_answers` so review is independent of later edits.
+
+## 6. Question types and scoring
+
+Six type modules, each exporting: schema, default answer, validation, scoring, renderer
+registration, and review formatting.
+
+| Type | Response | Default scoring |
+|---|---|---|
+| `single_choice` | option id | all-or-nothing + negative marking |
+| `multiple_choice` | option id[] | all-or-nothing or partial with wrong-option penalty |
+| `true_false` | boolean | all-or-nothing + negative marking |
+| `assertion_reason` | option id | all-or-nothing + negative marking |
+| `match_the_following` | left→right map | partial per correct pair |
+| `ordering` | ordered item id[] | partial per correct position |
+
+Scoring is a pure function over `(questionSnapshot, answer) → marks`. Aggregate scoring
+produces total score, max score, percentage, correct/incorrect/unanswered counts,
+accuracy, section stats, topic stats, and time taken. Negative scores are preserved.
+
+## 7. Exam lifecycle
+
+1. `startAttempt` selects a test version, creates an attempt with `started_at`,
+   `deadline_at`, and one `attempt_answers` row per question (snapshot included), in one
+   transaction.
+2. Every response action calls `saveAnswer`, which upserts the answer and visit/mark flags
+   immediately and returns the persisted row.
+3. Navigation updates `current_question_index` and marks the target visited.
+4. Timer reads `deadline_at`; a 250 ms UI tick only formats the derived value. Expiry
+   triggers `submitAttempt('expired')` exactly once via a guarded transaction.
+5. Recovery loads the in-progress attempt on mount; expired attempts auto-submit.
+6. Submission computes the result from persisted snapshots and writes status + result
+   atomically. Submitted attempts cannot be updated.
+
+Clock caveat: an offline user can change the device clock. The initial release derives
+time from the system clock and records `last_activity_at`; server-authoritative time is
+part of the future sync design.
+
+## 8. Authentication and isolation
+
+- Local accounts only. Passwords are hashed with PBKDF2-HMAC-SHA256 (600,000 iterations,
+  16-byte salt, Web Crypto) and stored as `pbkdf2_sha256$iterations$salt$hash`.
+- Constant-time comparison; passwords never leave the device or enter logs.
+- Session is a local user-id reference in `localStorage`; it is validated against the DB
+  at startup. There is no fake token auth.
+- First registered account is `admin`; later accounts are `student`. Admin owns import
+  and archive operations. Server mode will replace this with server-issued sessions.
+- Every user-owned query takes `userId`; attempts/results are never read across users.
+
+## 9. Sync-ready future design
+
+- All IDs are UUIDs; timestamps are ISO-8601 UTC; scores are numeric.
+- Repository interfaces hide SQL; a REST/PostgreSQL implementation can be added later.
+- Test versions carry a content hash and immutable definition JSON for distribution.
+- Attempts/results are append-only and carry device/user ids, ready for upload.
+- Local writes are not gated on connectivity. A future outbox table can be added by
+  migration without changing the exam engine.
+- Global leaderboard will be a server concern; the current UI labels rankings as local.
+
+## 10. UI architecture
+
+- Tailwind design tokens as CSS variables, light/dark via `class` on `html`.
+- shadcn-style primitives built on Radix, CVA, and `tailwind-merge`.
+- App shell with role-aware navigation; responsive sidebar becomes a sheet on mobile.
+- Feature pages own data loading through services; shared async state uses a typed
+  `AsyncState<T>` discriminated union with loading/empty/error/success branches.
+- Recharts for trend, distribution, subject, and time charts; empty states instead of
+  fabricated series.
+- Markdown question content: `react-markdown` + GFM + KaTeX + sanitized HTML, syntax
+  highlighted code, data-URL/HTTPS images. No raw HTML from imports.
+
+## 11. Packaging
+
+- **Web/PWA:** Vite build + Workbox service worker (precache app shell, runtime cache
+  hashed assets), manifest, icons, offline fallback.
+- **Electron:** esbuild bundles main/preload; electron-builder produces NSIS on Windows
+  and AppImage/deb on Linux. `better-sqlite3` is unpacked from asar and rebuilt for the
+  Electron ABI. Code signing is documented but requires project certificates.
+- **Android:** Capacitor with `@capacitor-community/sqlite`; `cap sync` copies `dist`.
+  APK/AAB builds require Android SDK + JDK 21, which are documented as external
+  prerequisites.
+- Docker is used only for optional backend/CI services; it does not wrap the desktop
+  SQLite runtime.
+
+## 12. Architecture risks and mitigations
+
+| Risk | Mitigation |
+|---|---|
+| Three SQLite engines behave differently | One async driver contract + shared integration tests against sql.js; conformance tests documented for native drivers |
+| better-sqlite3 ABI mismatch in Electron | Rebuild for Electron during packaging; smoke-test the packaged app before release |
+| PWA crash between commit and IndexedDB flush | Flush inside the transaction before resolving; export/backup; single-writer lock later if multi-tab |
+| Double auto-submit (timer + manual + second tab) | Conditional UPDATE + unique result + immutable triggers; single-flight in UI |
+| Import partially applied | Validation before write; all inserts in one transaction; version/hash constraints |
+| Historical data changed by test edits | Insert-only versions + per-attempt question snapshots |
+| Markdown/Math XSS | Sanitize generated HTML, disallow raw HTML, restrictive CSP |
+| Clock tampering offline | Document limitation; persist activity; server time in future sync |
+| Android toolchain absent in dev environment | Configure project and document exact SDK/JDK steps; do not claim an APK build without verification |
+| Skill context bloat | Load only routed skills; read SKILL.md and targeted references |
+
+## 13. Decisions
+
+See `docs/adr/`:
+
+- 0001 — asynchronous SQL driver + per-platform adapters
+- 0002 — immutable test versions and attempt snapshots
+- 0003 — local-first with server-ready repositories
+- 0004 — PBKDF2 via Web Crypto for local passwords
