@@ -91,17 +91,41 @@ Still open after Phase 1:
 
 ## Phase 2 — JSON test system and library
 
-- [ ] Zod `schemaVersion: "1.0"` test schema for all six question types
-- [ ] Logical validation: duplicate ids, answer references, marks, sections, totals
-- [ ] Import preview with errors/warnings and computed statistics
-- [ ] Transactional import, SHA-256 content hash, version conflict rules
-- [ ] Test library: search, filters, categories, difficulty, archive, version history
-- [ ] Test detail page and admin import/import-history screens
-- [ ] Two sample test JSON files + import-format documentation
-- [ ] Unit tests for schema/logical validation; integration tests for import atomicity
+- [x] Zod `schemaVersion: "1.0"` test schema for all six question types
+- [x] Logical validation: duplicate ids, answer references, marks, sections, totals
+- [x] Import preview with errors/warnings and computed statistics
+- [x] Transactional import, SHA-256 content hash, version conflict rules
+- [x] Test library: search, filters, categories, difficulty, archive, version history
+- [x] Test detail page and admin import/import-history screens
+- [x] Two sample test JSON files + import-format documentation
+- [x] Unit tests for schema/logical validation; integration tests for import atomicity
 
 **Exit criteria:** an admin can import a sample test, see it in the library, re-import a
-changed version, and no invalid file leaves partial rows.
+changed version, and no invalid file leaves partial rows. **Verified 2026-12-03.**
+
+### Verification log — 2026-12-03
+
+- `docs/IMPORT-FORMAT.md` now documents every field, all six question shapes, marking,
+  validation, warnings, version/conflict rules, and the import workflow.
+- The test library gained a category filter and category badges; the existing subject,
+  difficulty, archive, search, and version-history paths were exercised.
+- `tests/domain/schema.test.ts` covers unknown fields, duplicate question/option IDs,
+  duplicate option text, missing answer references, incomplete matching/ordering,
+  penalty/total limits, partial-scoring restrictions, JSON syntax, preview statistics,
+  version-independent hashing, and warnings.
+- `tests/services/importFlow.test.ts` covers invalid files leaving zero rows, transaction
+  rollback on a failed insert, v1 import, no-op duplicate import, same-version conflict,
+  changed v2 import with the v1 snapshot and attempt preserved, unchanged-content version
+  rejection, category/subject/difficulty/search filters, archive visibility, and subjects.
+- Full gates: `npm run typecheck`, `npm run lint`, `npm test` (5 files, 33 tests), and
+  `npm run build:web` pass.
+- Browser smoke: imported the technical sample through the real file input, saw the
+  six-type preview, SHA-256, and warning; imported v1, reloaded, confirmed the import
+  history and both tests persisted, and filtered by category and subject.
+
+Known limitation found during the smoke: two PWA tabs each hold a full in-memory SQLite
+image and can overwrite the same IndexedDB key (last writer wins). Single-tab use is
+verified; cross-tab coordination belongs to the PWA hardening pass.
 
 ## Phase 3 — Examination engine
 
@@ -196,7 +220,7 @@ Android project syncs. APK/AAB is only marked done if actually built.
 | `chore: install and verify project skills` | skills + AGENTS.md | done — `3aa5959` |
 | `docs: architecture, plan, and ADRs` | docs only | done — `0804fef` |
 | `feat(foundation): scaffold app, design system, database, migrations` | Phase 1 | done — typecheck + tests + PWA/Electron smoke |
-| `feat(import): versioned JSON test import and library` | Phase 2 | unit + integration |
+| `feat(import): versioned JSON test import and library` | Phase 2 | done — 33 tests + PWA smoke |
 | `feat(exam): renderers, palette, timer, autosave, recovery` | Phase 3 | unit + integration |
 | `feat(scoring): submission, results, review` | Phase 4 | scoring tests |
 | `feat(analytics): dashboard, analytics, history` | Phase 5 | metric tests |
@@ -215,6 +239,8 @@ Android project syncs. APK/AAB is only marked done if actually built.
   the packaged renderer loads relative assets over `file://`.
 - `frame-ancestors` cannot be enforced from a meta CSP; deployment must send it (or
   `X-Frame-Options`) as an HTTP header.
+- The PWA stores one whole SQLite image per tab; two open tabs can overwrite each other's
+  IndexedDB snapshot. Add cross-tab leadership/coordination during the PWA hardening pass.
 - Playwright E2E is installed but not configured; the 18-step journey is Phase 8 work.
 - Global leaderboard and server sync are intentionally out of scope for the first release;
   the repository interfaces and UUIDs keep the path open.

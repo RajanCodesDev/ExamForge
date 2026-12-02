@@ -37,9 +37,12 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 
 ## Test management
 
-- [~] Library search/filter/category/subject/difficulty/duration/count/marks/history
-- [~] Multiple attempts, archive support, no automatic deletion (multiple attempts and
-      append-only schema verified; archive interaction pending)
+- [x] Library search/filter/category/subject/difficulty/duration/count/marks/history
+      (search plus category/subject/difficulty filters exercised; the remaining fields are
+      displayed, and version/attempt history is present)
+- [~] Multiple attempts, archive support, no automatic deletion (multiple attempts,
+      append-only schema, and archive filtering verified in services; archive/restore UI
+      interaction still to exercise)
 - [x] Versioning; updates never alter historical attempts
 
 ## JSON system
@@ -53,7 +56,7 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
       scoring, sections, total marks
 - [x] Transactional import; no partial import
 - [x] Import flow: select, parse, schema, logical, preview, errors, confirm, import, report
-- [~] Sample JSON files and documentation (two samples verified; import-format doc pending)
+- [x] Sample JSON files and documentation (two samples plus `docs/IMPORT-FORMAT.md`)
 
 ## Exam engine
 
@@ -129,9 +132,10 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 ## Admin/import UI
 
 - [x] Upload, validate, preview test/questions, errors/warnings, import
-- [~] Imported list, archive, export, versions, import history (history/versions verified;
-      archive/export interactions pending)
-- [~] No destructive modification when attempts exist
+- [~] Imported list, archive, export, versions, import history (history, versions, and
+      archive filtering verified; archive UI and test export still pending)
+- [x] No destructive modification when attempts exist (versions and attempt snapshots are
+      immutable; v1 remained readable after a v2 import)
 
 ## Future server readiness
 

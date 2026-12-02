@@ -17,6 +17,7 @@ import type { TestDefinition } from '@/domain/test/schema';
 
 export interface TestListFilters {
   search?: string;
+  category?: string;
   subject?: string;
   difficulty?: Difficulty;
   includeArchived?: boolean;

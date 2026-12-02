@@ -156,6 +156,10 @@ export class SqliteTestRepository implements TestRepository {
       const term = `%${filters.search.trim()}%`;
       params.push(term, term, term);
     }
+    if (filters.category) {
+      where.push('t.category = ?');
+      params.push(filters.category);
+    }
     if (filters.subject) {
       where.push('t.subject = ?');
       params.push(filters.subject);

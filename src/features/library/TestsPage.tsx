@@ -42,6 +42,7 @@ export function TestsPage() {
   );
 
   const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('all');
   const [subject, setSubject] = useState('all');
   const [difficulty, setDifficulty] = useState('all');
   const [showArchived, setShowArchived] = useState(false);
@@ -49,6 +50,10 @@ export function TestsPage() {
 
   const data = state.status === 'success' ? state.data : null;
 
+  const categories = useMemo(
+    () => [...new Set((data?.tests ?? []).map((test) => test.category))].sort(),
+    [data],
+  );
   const subjects = useMemo(
     () => [...new Set((data?.tests ?? []).map((test) => test.subject))].sort(),
     [data],
@@ -60,16 +65,18 @@ export function TestsPage() {
     return data.tests.filter((test) => {
       if (!showArchived && test.archivedAt) return false;
       if (showArchived && !test.archivedAt) return false;
+      if (category !== 'all' && test.category !== category) return false;
       if (subject !== 'all' && test.subject !== subject) return false;
       if (difficulty !== 'all' && test.difficulty !== difficulty) return false;
       if (!term) return true;
       return (
         test.title.toLowerCase().includes(term) ||
         test.description.toLowerCase().includes(term) ||
+        test.category.toLowerCase().includes(term) ||
         test.tags.some((tag) => tag.toLowerCase().includes(term))
       );
     });
-  }, [data, search, subject, difficulty, showArchived]);
+  }, [data, search, category, subject, difficulty, showArchived]);
 
   async function start(testId: string) {
     setStartingId(testId);
@@ -105,17 +112,29 @@ export function TestsPage() {
       {data ? (
         <>
           <Card>
-            <CardContent className="grid gap-3 p-4 md:grid-cols-[1fr_180px_170px_auto]">
+            <CardContent className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-[1fr_150px_180px_170px_auto]">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search title, description, or tag"
+                  placeholder="Search title, description, category, or tag"
                   className="pl-9"
                   aria-label="Search tests"
                 />
               </div>
+              <Select
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
+                aria-label="Filter by category"
+              >
+                <option value="all">All categories</option>
+                {categories.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </Select>
               <Select
                 value={subject}
                 onChange={(event) => setSubject(event.target.value)}
@@ -186,6 +205,7 @@ export function TestsPage() {
                       </div>
                       <div className="flex flex-wrap gap-1.5 pt-2">
                         <Badge variant="secondary">{test.subject}</Badge>
+                        <Badge variant="outline">{test.category}</Badge>
                         <Badge variant="outline">{titleCase(test.difficulty)}</Badge>
                         {test.tags.slice(0, 2).map((tag) => (
                           <Badge key={tag} variant="outline">
