@@ -191,15 +191,47 @@ Browser smoke (disposable `127.0.0.1:5173` origin, cleaned afterwards):
 
 ## Phase 4 — Scoring, submission, results, review
 
-- [ ] Per-question scoring for all types, negative marking, partial credit
-- [ ] Aggregate result: totals, percentage, accuracy, section/topic breakdowns, time
-- [ ] Atomic submission guarded by `status='in_progress'`; immutable results
-- [ ] Result page, section/topic performance, previous-attempt comparison
-- [ ] Read-only question review with filters (all/correct/incorrect/unanswered/marked)
-- [ ] Unit tests for every scoring branch; integration test for submission/versioning
+- [x] Per-question scoring for all types, negative marking, partial credit
+- [x] Aggregate result: totals, percentage, accuracy, section/topic breakdowns, time
+- [x] Atomic submission guarded by `status='in_progress'`; immutable results
+- [x] Result page, section/topic performance, previous-attempt comparison
+- [x] Read-only question review with filters (all/correct/incorrect/unanswered/marked)
+- [x] Unit tests for every scoring branch; integration test for submission/versioning
 
 **Exit criteria:** submitted attempt cannot be modified, scoring matches fixtures, review
-renders the exact snapshot used for scoring.
+renders the exact snapshot used for scoring. **Verified 2026-12-03.**
+
+### Verification log — 2026-12-03
+
+- `tests/domain/scoringBranches.test.ts` (16 tests) covers all six types, all-or-nothing
+  and partial modes, negative marking, malformed/unanswered answers, multiple-choice
+  penalties, matching/ordering partial marks, rule resolution, snapshot negative-mark
+  overrides, aggregate totals/accuracy/section/topic statistics, duplicate-tag dedupe,
+  negative percentages, empty attempts, and `isPassed`.
+- `tests/services/resultsFlow.test.ts` (4 tests) covers a mixed six-type submission
+  (5/22, 22.73%), persisted section/topic aggregates, immutable result and submitted
+  attempt reads, ownership isolation, repository duplicate-submit rejection, repeated
+  service submission returning the existing result, abandoned-attempt refusal, and a v1
+  attempt/result remaining readable after a v2 import while new attempts use v2.
+- `tests/features/resultsHelpers.test.ts` (5 tests) covers review counts and
+  all/correct/incorrect/unanswered/marked filtering, plus previous-attempt selection
+  (latest earlier submitted attempt on the same test, ignoring in-progress, newer,
+  other-test, and malformed-timestamp entries).
+- Results UI now exposes the Marked filter/badge and a previous-attempt comparison card
+  with percentage-point change and prior accuracy.
+- Gates: `npm run typecheck`, `npm run lint`, `npm test` (11 files, 81 tests),
+  `npm run build:web`, and `npm run build:desktop` all pass.
+- Browser smoke (disposable `127.0.0.1:5173` origin, cleaned afterwards): registered
+  `phase4.audit`, imported `sample-general-knowledge`, exercised all six renderers (one
+  assertion-reason question deliberately unanswered), marked question 2, and submitted
+  manually. Result: 11/16 (68.75%), 5 correct, 2 incorrect, 1 unanswered, 1 marked.
+  Review filters returned exactly the matching questions and counts. A second attempt
+  scored 2/16 (12.5%); the result page compared it with 68.75%, showing -56.25 percentage
+  points and 71.4% previous accuracy. History showed both attempts; reopening the
+  submitted attempt URL redirected to its immutable result. The disposable IndexedDB
+  payload and local storage were removed, and the deleted account no longer authenticates.
+- Open: Playwright E2E still has no config/browsers, so the browser journey was manual.
+  Backup/restore and cross-platform packaging remain later phases.
 
 ## Phase 5 — Dashboard, analytics, history
 
@@ -270,7 +302,7 @@ Android project syncs. APK/AAB is only marked done if actually built.
 | `feat(import): versioned JSON test import and library` | Phase 2 | done — 33 tests + PWA smoke |
 | `chore(dev): LAN dev/preview scripts and plain-HTTP crypto` | dev tooling | done — LAN smoke + crypto tests |
 | `feat(exam): renderers, palette, timer, autosave, recovery` | Phase 3 | done — 56 tests + browser smoke |
-| `feat(scoring): submission, results, review` | Phase 4 | scoring tests |
+| `feat(scoring): submission, results, review` | Phase 4 | done — 81 tests + browser smoke |
 | `feat(analytics): dashboard, analytics, history` | Phase 5 | metric tests |
 | `feat(accounts): local auth, profile, leaderboard` | Phase 6 | auth tests |
 | `build(platforms): PWA, Electron, Capacitor packaging` | Phase 7 | available smoke tests |

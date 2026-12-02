@@ -4,11 +4,11 @@ This repository is for a React + TypeScript exam/assessment application delivere
 Electron desktop app, a Capacitor Android app, and a PWA, backed by SQLite via
 `better-sqlite3`.
 
-> Status: **Phases 0–3 are verified (2026-12-03): foundation, versioned import/library,
-> and the exam engine (six renderers, keyboard flow, persisted deadline, one-shot expiry
-> submission). Feature flows through accounts, analytics, and results are implemented;
-> phases 4–8 are still being verified phase by phase. See [`docs/PLAN.md`](docs/PLAN.md)
-> for evidence and open gates.**
+> Status: **Phases 0–4 are verified (2026-12-03): foundation, versioned import/library,
+> the exam engine (six renderers, keyboard flow, persisted deadline, one-shot expiry
+> submission), and scoring/submission/results/review. Feature flows through accounts,
+> analytics, and results are implemented; phases 5–8 are still being verified phase by
+> phase. See [`docs/PLAN.md`](docs/PLAN.md) for evidence and open gates.**
 
 ## Installed skills (Antigravity)
 

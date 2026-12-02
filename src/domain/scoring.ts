@@ -136,7 +136,7 @@ export function aggregateAttemptResult(
     applyOutcome(section, result);
     sections.set(snapshot.sectionId, section);
 
-    const topicNames = snapshot.tags.length > 0 ? snapshot.tags : ['General'];
+    const topicNames = [...new Set(snapshot.tags.length > 0 ? snapshot.tags : ['General'])];
     for (const topic of topicNames) {
       const stat = topics.get(topic) ?? emptyStat();
       applyOutcome(stat, result);

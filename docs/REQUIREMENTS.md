@@ -104,12 +104,12 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 
 ## Results/review
 
-- [x] Score, max, percentage, counts, accuracy, time, section/topic comparison
+- [x] Score, max, percentage, counts, accuracy, time, section/topic breakdown,
+      previous-attempt delta
 - [~] Charts: score trend, distribution, subject, accuracy, time, weak topics (Recharts
       implemented on analytics; result-page chart coverage pending)
-- [~] Review: question, selected, correct, explanation, earned marks, status (correct and
-      unanswered review verified; incorrect selection view pending)
-- [~] Filters and read-only review
+- [x] Review: question, selected, correct, explanation, earned marks, status
+- [x] Filters and read-only review (all/correct/incorrect/unanswered/marked verified)
 
 ## Analytics
 
@@ -150,12 +150,14 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 
 ## Testing
 
-- [x] Unit: JSON validation, import validation, scoring, negative marking, multiple
-      answers, timer, answer persistence, state transitions, results, versions
+- [x] Unit: JSON validation, import validation, every scoring branch (all six types,
+      negative marking, partial credit, invalid/unanswered), review filters,
+      previous-attempt selection, timer, answer persistence, state transitions, versions
 - [x] Integration: migrations, import transaction, attempt creation, autosave, recovery,
-      submission, result persistence, historical retrieval
+      submission, duplicate/abandoned submission, result persistence, ownership isolation,
+      historical retrieval, v1 snapshot survival after a v2 import
 - [ ] E2E: 18-step workflow plus listed edge cases
-- [~] All critical tests green (8 files, 56 unit/integration tests pass; E2E and packaging
+- [~] All critical tests green (11 files, 81 unit/integration tests pass; E2E and packaging
       smoke still open)
 
 ## Deliverables/docs
@@ -163,7 +165,7 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Source, architecture, schema, migrations, JSON schema, samples, import docs
 - [~] Setup, development, production, Windows/Linux/Android/PWA build docs (LAN dev scripts
       are documented in `AGENTS.md`; production build docs pending)
-- [~] Test docs, automated suite, environment config, Git-ready structure (56 tests plus
+- [~] Test docs, automated suite, environment config, Git-ready structure (81 tests plus
       `docs/PLAN.md` evidence; a dedicated test guide is pending)
 - [x] Docker only where appropriate (not desktop SQLite runtime)
 - [~] Phase reports (implemented/decisions/files/tests/results/issues/remaining)

@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  Flag,
   History,
   RotateCcw,
   Target,
@@ -21,7 +22,11 @@ import { EmptyState, ErrorPanel, PageHeader, StatCard } from '@/components/ui/fe
 import { PageLoading, Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { AttemptResultRecord, AttemptWithContext } from '@/domain/entities';
+import type {
+  AttemptHistoryItem,
+  AttemptResultRecord,
+  AttemptWithContext,
+} from '@/domain/entities';
 import { errorMessage } from '@/domain/errors';
 import { isPassed } from '@/domain/scoring';
 import { useAsync } from '@/hooks/useAsync';
@@ -29,8 +34,12 @@ import { formatDateTime, formatDuration, formatMarks, formatPercent } from '@/li
 import { useCurrentUser } from '@/stores/auth';
 import { QuestionReview } from '@/features/exam/QuestionView';
 import { cn } from '@/lib/cn';
-
-type ReviewFilter = 'all' | 'incorrect' | 'unanswered' | 'correct';
+import { findPreviousAttempt } from './comparison';
+import {
+  buildReviewCounts,
+  filterReviewQuestions,
+  type ReviewFilter,
+} from './reviewFilters';
 
 export function ResultsPage() {
   const { attemptId } = useParams<{ attemptId: string }>();
@@ -42,11 +51,20 @@ export function ResultsPage() {
 
   const { state, reload } = useAsync(async () => {
     if (!attemptId) throw new Error('A result id is required');
-    const [result, context] = await Promise.all([
+    const [result, context, history] = await Promise.all([
       exam.getResult(user.id, attemptId),
       exam.getAttempt(user.id, attemptId),
+      exam.history(user.id),
     ]);
-    return { result, context };
+    return {
+      result,
+      context,
+      previous: findPreviousAttempt(history, {
+        attemptId,
+        testId: result.testId,
+        submittedAt: result.createdAt,
+      }),
+    };
   }, [attemptId, user.id]);
 
   async function retake(testId: string) {
@@ -71,6 +89,7 @@ export function ResultsPage() {
     <ResultsContent
       result={state.data.result}
       context={state.data.context}
+      previous={state.data.previous}
       filter={filter}
       onFilterChange={setFilter}
       onRetake={retake}
@@ -82,6 +101,7 @@ export function ResultsPage() {
 function ResultsContent({
   result,
   context,
+  previous,
   filter,
   onFilterChange,
   onRetake,
@@ -89,6 +109,7 @@ function ResultsContent({
 }: {
   result: AttemptResultRecord;
   context: AttemptWithContext;
+  previous: AttemptHistoryItem | null;
   filter: ReviewFilter;
   onFilterChange: (filter: ReviewFilter) => void;
   onRetake: (testId: string) => void;
@@ -103,21 +124,20 @@ function ResultsContent({
     [result.questionResults],
   );
   const passed = isPassed(result.percentage, result.totalScore, context.test.passingMarks);
+  const previousDelta =
+    previous && previous.percentage !== null
+      ? Math.round((result.percentage - previous.percentage) * 100) / 100
+      : null;
 
   const counts = useMemo(
-    () => ({
-      all: result.questionResults.length,
-      correct: result.questionResults.filter((item) => item.status === 'correct').length,
-      incorrect: result.questionResults.filter((item) => item.status === 'incorrect').length,
-      unanswered: result.questionResults.filter((item) => item.status === 'unanswered').length,
-    }),
-    [result.questionResults],
+    () => buildReviewCounts(result.questionResults, context.answers),
+    [result.questionResults, context.answers],
   );
 
-  const visibleQuestions = context.questions.filter((question) => {
-    if (filter === 'all') return true;
-    return resultsById.get(question.id)?.status === filter;
-  });
+  const visibleQuestions = useMemo(
+    () => filterReviewQuestions(context.questions, resultsById, answersById, filter),
+    [context.questions, resultsById, answersById, filter],
+  );
 
   return (
     <div className="space-y-6">
@@ -210,6 +230,66 @@ function ResultsContent({
         <StatCard label="Incorrect" value={result.incorrectCount} hint="Attempted answers that lost marks" icon={XCircle} />
         <StatCard label="Unanswered" value={result.unansweredCount} hint="No answer was stored" icon={ClipboardList} />
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <History className="size-4" /> Previous attempt
+          </CardTitle>
+          <CardDescription>
+            Comparison with your latest earlier submission of this test.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {previous ? (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-muted-foreground">Previous score</p>
+                <p className="text-2xl font-semibold tracking-tight">
+                  {formatMarks(previous.percentage ?? 0)}%
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {formatMarks(previous.totalScore ?? 0)} / {formatMarks(previous.maxScore ?? 0)}{' '}
+                  marks · version {previous.testVersion}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-muted-foreground">Change</p>
+                <p
+                  className={cn(
+                    'text-2xl font-semibold tracking-tight',
+                    previousDelta !== null && previousDelta > 0
+                      ? 'text-success'
+                      : previousDelta !== null && previousDelta < 0
+                        ? 'text-destructive'
+                        : 'text-muted-foreground',
+                  )}
+                >
+                  {previousDelta !== null && previousDelta > 0 ? '+' : ''}
+                  {formatMarks(previousDelta ?? 0)}%
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Percentage points vs this attempt
+                </p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-muted-foreground">Previous accuracy</p>
+                <p className="text-2xl font-semibold tracking-tight">
+                  {previous.accuracy === null ? '—' : formatPercent(previous.accuracy)}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Submitted {previous.submittedAt ? formatDateTime(previous.submittedAt) : '—'}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              This is the first submitted attempt for this test. Future attempts will be
+              compared here.
+            </p>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -321,6 +401,9 @@ function ResultsContent({
                 <TabsTrigger value="unanswered">
                   Unanswered <span className="ml-1 text-xs text-muted-foreground">{counts.unanswered}</span>
                 </TabsTrigger>
+                <TabsTrigger value="marked">
+                  Marked <span className="ml-1 text-xs text-muted-foreground">{counts.marked}</span>
+                </TabsTrigger>
               </TabsList>
             </Tabs>
           </div>
@@ -343,6 +426,11 @@ function ResultsContent({
                     <span className="min-w-0 flex-1 truncate font-medium">
                       {question.sectionTitle} · {question.type.replace(/_/g, ' ')}
                     </span>
+                    {answersById.get(question.id)?.isMarked ? (
+                      <Badge variant="outline">
+                        <Flag className="size-3" /> Marked
+                      </Badge>
+                    ) : null}
                     {questionResult ? (
                       <Badge
                         variant={
