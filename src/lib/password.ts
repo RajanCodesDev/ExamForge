@@ -1,3 +1,6 @@
+import { pbkdf2Async } from '@noble/hashes/pbkdf2.js';
+import { sha256 } from '@noble/hashes/sha2.js';
+
 const ITERATIONS = 600_000;
 const KEY_LENGTH_BITS = 256;
 const SALT_BYTES = 16;
@@ -20,23 +23,33 @@ function base64ToBytes(value: string): Uint8Array {
 }
 
 async function derive(password: string, salt: Uint8Array, iterations: number): Promise<Uint8Array> {
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(password),
-    ALGORITHM,
-    false,
-    ['deriveBits'],
-  );
-  const bits = await crypto.subtle.deriveBits(
-    { name: ALGORITHM, salt: salt as BufferSource, iterations, hash: 'SHA-256' },
-    key,
-    KEY_LENGTH_BITS,
-  );
-  return new Uint8Array(bits);
+  if (typeof globalThis.crypto?.subtle?.deriveBits === 'function') {
+    const key = await globalThis.crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(password),
+      ALGORITHM,
+      false,
+      ['deriveBits'],
+    );
+    const bits = await globalThis.crypto.subtle.deriveBits(
+      { name: ALGORITHM, salt: salt as BufferSource, iterations, hash: 'SHA-256' },
+      key,
+      KEY_LENGTH_BITS,
+    );
+    return new Uint8Array(bits);
+  }
+
+  // Plain-HTTP LAN development is not a secure context, so Web Crypto's PBKDF2 is
+  // unavailable. The audited JS implementation keeps the same parameters and hash.
+  return pbkdf2Async(sha256, new TextEncoder().encode(password), salt, {
+    c: iterations,
+    dkLen: KEY_LENGTH_BITS / 8,
+    asyncTick: 40,
+  });
 }
 
 export async function hashPassword(password: string): Promise<string> {
-  const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES));
+  const salt = globalThis.crypto.getRandomValues(new Uint8Array(SALT_BYTES));
   const derived = await derive(password, salt, ITERATIONS);
   return `${PREFIX}$${ITERATIONS}$${bytesToBase64(salt)}$${bytesToBase64(derived)}`;
 }
