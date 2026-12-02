@@ -10,6 +10,7 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [ ] Linux desktop (AppImage and/or deb)
 - [ ] Android (Capacitor, native SQLite, APK, AAB-compatible, offline, lifecycle)
 - [x] Installable PWA (manifest, service worker, offline reload verified, responsive shell)
+- [x] LAN development access (`dev:lan` / `preview:lan`; plain HTTP, dev only)
 - [x] Shared React/TypeScript/Vite codebase
 
 ## Architecture
@@ -24,7 +25,8 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 
 - [x] Design system (type, spacing, color, buttons, cards, dialogs, status, charts, nav)
 - [~] Light and dark modes (implemented; only light mode exercised in smoke)
-- [~] Responsive and accessible (responsive shell implemented; full a11y audit pending)
+- [~] Responsive and accessible (responsive shell implemented; exam keyboard flow verified,
+      full a11y audit pending)
 - [x] All 11 required screens implemented and functional
 
 ## Dashboard
@@ -50,8 +52,9 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Versioned Zod schema with every listed field
 - [x] Section/question/option type model and computed statistics
 - [x] Six question types (single, multiple, true/false, assertion-reason, match, ordering)
-- [~] Plain text, Markdown, math, images, tables, code, Hindi, English, Unicode (rendering
-      implemented; Markdown/math/code/Hindi exercised, image edge cases pending)
+- [~] Plain text, Markdown, math, images, tables, code, Hindi, English, Unicode
+      (component tests cover Markdown, GFM tables, KaTeX, highlighted code, Hindi, and a
+      data-URI image; real-device image/zoom cases pending)
 - [x] Validation: JSON, required fields, duplicate ids, types, answer refs, marks,
       scoring, sections, total marks
 - [x] Transactional import; no partial import
@@ -63,22 +66,23 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Header (title, section, timer, user, submit)
 - [x] Question area and palette with five states + legend
 - [x] Save/Next, Previous, Clear, Mark, Mark+Next, Submit
-- [~] Direct navigation, keyboard support, submit confirmation (mouse + confirmation
-      verified; keyboard navigation not yet exercised)
+- [x] Direct navigation, keyboard support, submit confirmation (palette, ArrowLeft/
+      ArrowRight, and the manual confirmation dialog verified)
 
 ## Timer
 
 - [x] Persisted started_at, deadline_at, duration_seconds, status
 - [x] Remaining derived from deadline; survives navigation/refresh/restart
-- [~] Resume interrupted exam; auto-submit on expiry; manual submit (resume + manual
-      verified; UI expiry path pending)
+- [x] Resume interrupted exam; auto-submit on expiry; manual submit (refresh,
+      tab-close/reopen, manual submit, and one-shot expiry verified)
 - [x] No drift; crash-safe independent timer module
 
 ## Autosave/recovery
 
 - [x] Immediate persistence of answers, status, current question, mark, visit, timestamps
 - [~] Recovery after refresh, desktop/Android restart, crash, shutdown, disconnect
-      (refresh + desktop reload verified; hard-crash/Android recovery pending)
+      (refresh, tab close/reopen, and desktop reload verified; hard-crash/Android recovery
+      pending)
 - [x] React state is never the only persistence
 
 ## Database
@@ -116,8 +120,8 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 
 ## Accounts
 
-- [~] Create, username, email, password, login, logout, profile, settings (register/login
-      verified; profile/settings/logout pending)
+- [~] Create, username, email, password, login, logout, profile, settings (register/login/
+      logout verified; profile/settings and two-user isolation pending)
 - [~] No plaintext passwords; secure hashing; input validation; isolation (hash and
       validation verified; two-user isolation test pending)
 - [x] Replaceable with server auth
@@ -151,14 +155,15 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Integration: migrations, import transaction, attempt creation, autosave, recovery,
       submission, result persistence, historical retrieval
 - [ ] E2E: 18-step workflow plus listed edge cases
-- [~] All critical tests green (24 unit/integration tests pass; E2E and packaging smoke
-      still open)
+- [~] All critical tests green (8 files, 56 unit/integration tests pass; E2E and packaging
+      smoke still open)
 
 ## Deliverables/docs
 
-- [~] Source, architecture, schema, migrations, JSON schema, samples, import docs (import
-      format documentation still to write)
-- [~] Setup, development, production, Windows/Linux/Android/PWA build docs
-- [~] Test docs, automated suite, environment config, Git-ready structure
+- [x] Source, architecture, schema, migrations, JSON schema, samples, import docs
+- [~] Setup, development, production, Windows/Linux/Android/PWA build docs (LAN dev scripts
+      are documented in `AGENTS.md`; production build docs pending)
+- [~] Test docs, automated suite, environment config, Git-ready structure (56 tests plus
+      `docs/PLAN.md` evidence; a dedicated test guide is pending)
 - [x] Docker only where appropriate (not desktop SQLite runtime)
 - [~] Phase reports (implemented/decisions/files/tests/results/issues/remaining)

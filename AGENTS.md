@@ -4,9 +4,11 @@ This repository is for a React + TypeScript exam/assessment application delivere
 Electron desktop app, a Capacitor Android app, and a PWA, backed by SQLite via
 `better-sqlite3`.
 
-> Status: **Phase 1 foundation verified 2026-12-03. Feature flows through accounts,
-> analytics, and results are implemented; phases 2–8 are still being verified phase by
-> phase. See [`docs/PLAN.md`](docs/PLAN.md) for evidence and open gates.**
+> Status: **Phases 0–3 are verified (2026-12-03): foundation, versioned import/library,
+> and the exam engine (six renderers, keyboard flow, persisted deadline, one-shot expiry
+> submission). Feature flows through accounts, analytics, and results are implemented;
+> phases 4–8 are still being verified phase by phase. See [`docs/PLAN.md`](docs/PLAN.md)
+> for evidence and open gates.**
 
 ## Installed skills (Antigravity)
 
@@ -179,13 +181,21 @@ $env:Path="$env:LOCALAPPDATA\nodejs;$env:Path"
 
 ```bash
 npm run typecheck
-npm test            # Vitest (33 tests currently)
+npm test            # Vitest (8 files, 56 tests currently)
 npm run lint
 npm run build:web         # PWA build (root base, service worker)
 npm run build:desktop     # Electron renderer (relative base) + main/preload
 npm run package:win       # Electron NSIS (not yet smoke-tested end to end)
 npm run test:e2e          # Playwright (config pending)
+npm run dev:lan           # Vite on 0.0.0.0 for another device on the LAN
+npm run preview:lan       # production build + LAN preview
 ```
+
+LAN mode uses plain HTTP, which is **not a secure context**: service workers/PWA install
+and Web Crypto's `subtle`/`randomUUID` are unavailable. The app falls back to
+`getRandomValues` and audited `@noble/hashes` for UUIDs, SHA-256, and PBKDF2, but each
+origin (`localhost`, `127.0.0.1`, LAN IP) keeps its own IndexedDB database. Use LAN mode
+only on a trusted development network; production must serve HTTPS.
 
 If `node_modules/electron/dist/electron.exe` is missing because npm install scripts were
 skipped, run `node node_modules/electron/install.js` once.

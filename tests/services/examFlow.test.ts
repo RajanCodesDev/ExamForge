@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { User } from '@/domain/entities';
 import { AppError } from '@/domain/errors';
+import { isExpired } from '@/domain/timer';
 import { createAppServices, type AppServices } from '@/services';
 import type { WebSqliteDriver } from '@/data/sqlite/webDriver';
 import { createMemoryDriver } from '../helpers/sqlite';
@@ -224,5 +225,52 @@ describe('exam lifecycle', () => {
     const context = await services.exam.getAttempt(student.id, started.attemptId);
     expect(context.attempt.status).toBe('submitted');
     expect(context.attempt.submittedVia).toBe('timer');
+  });
+
+  it('auto-submits an expired attempt exactly once even under concurrent calls', async () => {
+    const started = await services.exam.startOrResume(student.id, generalTestId);
+    const now = Date.now();
+    await driver.execute(
+      `UPDATE test_attempts SET started_at = ?, deadline_at = ? WHERE id = ?`,
+      [
+        new Date(now - 20 * 60_000).toISOString(),
+        new Date(now - 60_000).toISOString(),
+        started.attemptId,
+      ],
+    );
+
+    const expired = await services.exam.getAttempt(student.id, started.attemptId);
+    expect(isExpired(expired.attempt.deadlineAt, now)).toBe(true);
+
+    const [first, second] = await Promise.all([
+      services.exam.submit(student.id, started.attemptId, 'timer', now),
+      services.exam.submit(student.id, started.attemptId, 'timer', now),
+    ]);
+    expect(second.id).toBe(first.id);
+    expect(first.timeTakenSeconds).toBe(900);
+    expect(first.unansweredCount).toBe(8);
+
+    const rows = await driver.select<{
+      status: string;
+      submittedVia: string | null;
+      resultCount: number;
+    }>(
+      `SELECT a.status, a.submitted_via AS submittedVia,
+              (SELECT COUNT(*) FROM attempt_results r WHERE r.attempt_id = a.id) AS resultCount
+       FROM test_attempts a WHERE a.id = ?`,
+      [started.attemptId],
+    );
+    expect(rows[0]).toEqual({
+      status: 'submitted',
+      submittedVia: 'timer',
+      resultCount: 1,
+    });
+
+    const lateAnswer = await driver.select<{ answerJson: string | null }>(
+      `SELECT answer_json AS answerJson FROM attempt_answers
+       WHERE attempt_id = ? ORDER BY position LIMIT 1`,
+      [started.attemptId],
+    );
+    expect(lateAnswer[0]?.answerJson).toBeNull();
   });
 });

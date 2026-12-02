@@ -105,8 +105,10 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [saveError, setSaveError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [timerSubmitError, setTimerSubmitError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const submittedRef = useRef(false);
+  const autoSubmitStarted = useRef(false);
   const saveSequence = useRef(0);
 
   const current = questions[currentIndex];
@@ -145,6 +147,7 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
       if (submittedRef.current) return;
       submittedRef.current = true;
       setSubmitting(true);
+      setTimerSubmitError(null);
       try {
         const result = await exam.submit(user.id, attempt.id, via);
         if (via === 'timer') toast.info('Time is up — your attempt was submitted automatically.');
@@ -152,7 +155,11 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
       } catch (error) {
         submittedRef.current = false;
         setSubmitting(false);
-        toast.error(errorMessage(error));
+        if (via === 'timer') {
+          setTimerSubmitError(errorMessage(error));
+        } else {
+          toast.error(errorMessage(error));
+        }
       }
     },
     [attempt.id, exam, navigate, user.id],
@@ -164,7 +171,8 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
   }, []);
 
   useEffect(() => {
-    if (!expired || submitting || submittedRef.current) return;
+    if (!expired || submitting || autoSubmitStarted.current) return;
+    autoSubmitStarted.current = true;
     void submit('timer');
   }, [expired, submit, submitting]);
 
@@ -282,6 +290,30 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
     );
   }
 
+  if (expired && timerSubmitError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-muted/30 px-4">
+        <Card className="w-full max-w-xl">
+          <CardContent className="space-y-4 p-8">
+            <div className="space-y-1">
+              <p className="font-semibold">Time is up</p>
+              <p className="text-sm text-muted-foreground">
+                The deadline has passed, but the automatic submission did not complete. Your
+                answers are still stored. Retry to submit the attempt now.
+              </p>
+            </div>
+            <ErrorPanel
+              message={timerSubmitError}
+              onRetry={() => {
+                void submit('timer');
+              }}
+            />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-muted/30 pb-10">
       <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
@@ -306,10 +338,9 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
           <div
             className={cn('flex items-center gap-2 rounded-lg border px-3 py-2 font-mono text-sm font-semibold', timerTone)}
             role="timer"
-            aria-live="polite"
             aria-label="Time remaining"
           >
-            <Clock className="size-4" />
+            <Clock className="size-4" aria-hidden="true" />
             {formatClockFromMs(remaining)}
           </div>
           <Button onClick={() => setConfirmOpen(true)} disabled={submitting}>
@@ -320,6 +351,10 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
       </header>
 
       <main className="mx-auto grid max-w-7xl gap-4 px-4 py-5 sm:px-6 lg:grid-cols-[1fr_310px]">
+        <p className="sr-only" aria-live="polite" aria-atomic="true">
+          Question {currentIndex + 1} of {questions.length}. {titleCase(current.type)}.
+          {currentAnswer.isMarked ? ' Marked for review.' : ''}
+        </p>
         <div className="space-y-4">
           <Card>
             <CardHeader className="gap-3 border-b pb-4">
@@ -357,6 +392,7 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
                   variant="outline"
                   onClick={() => navigateTo(currentIndex - 1)}
                   disabled={currentIndex === 0}
+                  aria-keyshortcuts="ArrowLeft"
                 >
                   <ChevronLeft />
                   Previous
@@ -379,7 +415,7 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
                 </Button>
                 <div className="flex-1" />
                 {currentIndex < lastIndex ? (
-                  <Button onClick={() => navigateTo(currentIndex + 1)}>
+                  <Button onClick={() => navigateTo(currentIndex + 1)} aria-keyshortcuts="ArrowRight">
                     Save & Next
                     <ChevronRight />
                   </Button>
@@ -403,8 +439,16 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
                         : 'Answers save as you select them'}
                 </span>
                 {saveState === 'error' && saveError ? (
-                  <span role="alert" className="text-destructive">
-                    {saveError}
+                  <span className="flex flex-wrap items-center gap-2" role="alert">
+                    <span className="text-destructive">{saveError}</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void persist(current.id, currentAnswer, currentIndex)}
+                    >
+                      Retry save
+                    </Button>
                   </span>
                 ) : null}
               </div>

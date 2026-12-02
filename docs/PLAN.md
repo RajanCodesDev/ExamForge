@@ -129,18 +129,65 @@ verified; cross-tab coordination belongs to the PWA hardening pass.
 
 ## Phase 3 — Examination engine
 
-- [ ] Type-based renderer registry for six question types
-- [ ] Markdown, GFM tables, KaTeX, images, code highlighting, Unicode/Hindi
-- [ ] Exam header, question area, palette with five visual states and legend
-- [ ] Save & Next, Previous, Clear, Mark for Review, Review & Next, Submit
-- [ ] Keyboard navigation and accessible controls
-- [ ] Deadline-based timer engine (pure) + UI display
-- [ ] Immediate answer/visit/mark persistence and recovery
-- [ ] Auto-submit on expiry, confirmation dialog before manual submit
-- [ ] Unit tests for timer/state transitions; integration tests for autosave/recovery
+- [x] Type-based renderer registry for six question types
+- [x] Markdown, GFM tables, KaTeX, images, code highlighting, Unicode/Hindi
+- [x] Exam header, question area, palette with five visual states and legend
+- [x] Save & Next, Previous, Clear, Mark for Review, Review & Next, Submit
+- [x] Keyboard navigation and accessible controls
+- [x] Deadline-based timer engine (pure) + UI display
+- [x] Immediate answer/visit/mark persistence and recovery
+- [x] Auto-submit on expiry, confirmation dialog before manual submit
+- [x] Unit tests for timer/state transitions; integration tests for autosave/recovery
 
 **Exit criteria:** an attempt survives refresh/restart, the timer does not reset, and
-expiry submits exactly once.
+expiry submits exactly once. **Verified 2026-12-03.**
+
+### Verification log — 2026-12-03
+
+Automated evidence:
+
+- `tests/components/questionView.test.tsx` (jsdom) covers all six renderers, selection
+  payloads, keyboard-reachable ordering controls, Markdown/GFM table/KaTeX/highlighted
+  code/Hindi text/a data-URI image, and rejects raw HTML from imported content.
+- `tests/domain/timer.test.ts` covers deadline creation, millisecond boundaries, clock
+  formatting, invalid timestamps, and elapsed/time-taken clamping.
+- `tests/services/examFlow.test.ts` covers lifecycle plus two concurrent timer
+  submissions: the second call returns the first result, exactly one result row exists,
+  and no late answer is stored.
+- UI hardening: one-shot auto-submit (`autoSubmitStarted`), a retry panel when timer
+  submission fails, no per-second live-region announcements, a question-change
+  announcement, `aria-keyshortcuts` on Previous/Save & Next, and an inline save retry.
+- Full gates: `npm run typecheck`, `npm run lint`, `npm test` (8 files, 56 tests),
+  `npm run build:web`, and `npm run build:desktop` pass.
+
+Browser smoke (disposable `127.0.0.1:5173` origin, cleaned afterwards):
+
+- Imported the technical sample and answered all six types through the real controls.
+- ArrowLeft/ArrowRight moved between questions; palette state and `aria-label` states
+  tracked answered, marked, and current questions.
+- Submitted manually through the confirmation dialog; result was 30/30, 100%, and the
+  attempt history showed one immutable row.
+- Reloaded at question 2: answer, mark, and deadline were preserved.
+- Closed the tab and opened the attempt URL in a new tab: the same attempt resumed with
+  the selected answer and mark; the deadline continued (19:43 remaining) instead of
+  resetting.
+- Imported a 10-second test; it auto-submitted exactly once at the deadline with
+  `submittedVia='timer'`, and history showed one row.
+- The timer-submit failure/retry panel was not force-tested in the browser; its logic is
+  covered by the shared submit path and the service tests.
+
+### LAN development access — 2026-12-03
+
+- `npm run dev:lan` / `npm run preview:lan` bind Vite to `0.0.0.0`; the dev server
+  answered on `http://192.168.29.175:5173/`.
+- Plain HTTP is not a secure context, so `crypto.randomUUID` and `crypto.subtle` are
+  absent. UUID v4 now falls back to `getRandomValues`; SHA-256 and PBKDF2-HMAC-SHA256
+  (600 000 iterations, same stored format) fall back to audited `@noble/hashes`.
+- LAN smoke: registered a disposable account, imported the general sample, reloaded and
+  resumed an attempt, then signed out and back in (fallback PBKDF2 took about 1.3 s).
+- Caveats: no service worker or PWA installation on plain HTTP; IndexedDB is
+  origin-specific, so `localhost`, `127.0.0.1`, and the LAN IP hold separate databases.
+  LAN mode is for trusted development networks only; production must serve HTTPS.
 
 ## Phase 4 — Scoring, submission, results, review
 
@@ -221,7 +268,8 @@ Android project syncs. APK/AAB is only marked done if actually built.
 | `docs: architecture, plan, and ADRs` | docs only | done — `0804fef` |
 | `feat(foundation): scaffold app, design system, database, migrations` | Phase 1 | done — typecheck + tests + PWA/Electron smoke |
 | `feat(import): versioned JSON test import and library` | Phase 2 | done — 33 tests + PWA smoke |
-| `feat(exam): renderers, palette, timer, autosave, recovery` | Phase 3 | unit + integration |
+| `chore(dev): LAN dev/preview scripts and plain-HTTP crypto` | dev tooling | done — LAN smoke + crypto tests |
+| `feat(exam): renderers, palette, timer, autosave, recovery` | Phase 3 | done — 56 tests + browser smoke |
 | `feat(scoring): submission, results, review` | Phase 4 | scoring tests |
 | `feat(analytics): dashboard, analytics, history` | Phase 5 | metric tests |
 | `feat(accounts): local auth, profile, leaderboard` | Phase 6 | auth tests |
@@ -242,5 +290,10 @@ Android project syncs. APK/AAB is only marked done if actually built.
 - The PWA stores one whole SQLite image per tab; two open tabs can overwrite each other's
   IndexedDB snapshot. Add cross-tab leadership/coordination during the PWA hardening pass.
 - Playwright E2E is installed but not configured; the 18-step journey is Phase 8 work.
+- LAN development runs over plain HTTP: service workers/PWA installation and secure-context
+  Web Crypto are unavailable, and each origin keeps its own IndexedDB data. Use it only on
+  a trusted network; production must serve HTTPS.
+- The timer-submit failure/retry panel is covered by the shared submit path and service
+  tests, but no browser test forces a persistence failure yet; add one with the E2E suite.
 - Global leaderboard and server sync are intentionally out of scope for the first release;
   the repository interfaces and UUIDs keep the path open.

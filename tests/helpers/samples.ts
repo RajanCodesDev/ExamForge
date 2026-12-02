@@ -1,20 +1,22 @@
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import type { QuestionSnapshot } from '@/domain/questions/shared';
 
-export function readSample(name: 'general' | 'technical'): unknown {
-  const file =
+function samplePath(name: 'general' | 'technical'): string {
+  return path.resolve(
+    process.cwd(),
     name === 'general'
-      ? new URL('../../public/samples/sample-general-knowledge.json', import.meta.url)
-      : new URL('../../public/samples/sample-technical.json', import.meta.url);
-  return JSON.parse(readFileSync(file, 'utf8')) as unknown;
+      ? 'public/samples/sample-general-knowledge.json'
+      : 'public/samples/sample-technical.json',
+  );
+}
+
+export function readSample(name: 'general' | 'technical'): unknown {
+  return JSON.parse(readFileSync(samplePath(name), 'utf8')) as unknown;
 }
 
 export function readSampleText(name: 'general' | 'technical'): string {
-  const file =
-    name === 'general'
-      ? new URL('../../public/samples/sample-general-knowledge.json', import.meta.url)
-      : new URL('../../public/samples/sample-technical.json', import.meta.url);
-  return readFileSync(file, 'utf8');
+  return readFileSync(samplePath(name), 'utf8');
 }
 
 export function correctResponse(question: QuestionSnapshot): unknown {
