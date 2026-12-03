@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { initials } from '@/lib/format';
 import { useAuthStore } from '@/stores/auth';
 import { useThemeStore } from '@/stores/theme';
 import { Badge } from '@/components/ui/badge';
@@ -137,11 +136,13 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
         <div className="space-y-3">
           <div className="flex items-center gap-3">
             <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-              {initials(user.username)}
+              {user.initials}
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{user.username}</p>
-              <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+               <p className="truncate text-xs text-muted-foreground">
+                 {user.passwordless ? user.profileCode : user.email}
+               </p>
             </div>
             <Badge variant={user.role === 'admin' ? 'warning' : 'secondary'}>{user.role}</Badge>
           </div>

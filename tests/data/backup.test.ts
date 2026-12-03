@@ -26,7 +26,10 @@ describe('database backup export', () => {
       expect(rows[0]?.values).toEqual([['backup-user', 'backup', 'admin']]);
 
       const versions = restored.exec('SELECT version, name FROM schema_migrations ORDER BY version');
-      expect(versions[0]?.values).toEqual([[1, 'initial_schema']]);
+       expect(versions[0]?.values).toEqual([
+         [1, 'initial_schema'],
+         [2, 'local_profiles_and_attempt_integrity'],
+       ]);
     } finally {
       restored.close();
       await driver.close();
