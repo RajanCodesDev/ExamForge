@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { migrate } from '@/data/sqlite/migrate';
-import { migrations } from '@/data/sqlite/migrations';
+import { migrations, type Migration } from '@/data/sqlite/migrations';
 import { createMemoryDriver } from '../helpers/sqlite';
 
 describe('database migrations', () => {
@@ -66,6 +66,44 @@ describe('database migrations', () => {
     const users = await driver.select<{ count: number }>('SELECT COUNT(*) AS count FROM users');
     expect(users[0]?.count).toBe(1);
     expect(migrations).toHaveLength(1);
+
+    await driver.close();
+  });
+
+  it('applies a forward migration without losing rows written under the old schema', async () => {
+    const driver = await createMemoryDriver();
+    await migrate(driver);
+
+    await driver.execute(
+      `INSERT INTO users (id, username, email, password_hash, role, created_at, updated_at)
+       VALUES ('old-user', 'legacy', 'legacy@example.com', 'hash', 'admin',
+               '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    );
+
+    // The release ships schema v1 only. This synthetic v2 exercises the production
+    // migration runner's forward path, ordering, transaction, and data preservation.
+    const versionTwo: Migration = {
+      version: 2,
+      name: 'synthetic_forward_migration',
+      statements: ['ALTER TABLE users ADD COLUMN nickname TEXT'],
+    };
+
+    const result = await migrate(driver, [...migrations, versionTwo]);
+    expect(result.appliedVersions).toEqual([2]);
+    expect(result.currentVersion).toBe(2);
+
+    const users = await driver.select<{ id: string; username: string; nickname: string | null }>(
+      'SELECT id, username, nickname FROM users ORDER BY id',
+    );
+    expect(users).toEqual([{ id: 'old-user', username: 'legacy', nickname: null }]);
+
+    const applied = await driver.select<{ version: number; name: string }>(
+      'SELECT version, name FROM schema_migrations ORDER BY version',
+    );
+    expect(applied).toEqual([
+      { version: 1, name: 'initial_schema' },
+      { version: 2, name: 'synthetic_forward_migration' },
+    ]);
 
     await driver.close();
   });

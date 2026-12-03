@@ -26,6 +26,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "perf:large": "vitest run --config vitest.perf.config.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "preview": "vite preview",
@@ -34,8 +35,7 @@
     "package:linux": "npm run build:desktop && electron-builder --linux AppImage deb",
     "cap:add": "cap add android",
     "cap:sync": "npm run build:web:native && cap sync android",
-    "cap:open": "cap open android",
-    "db:generate-samples": "node scripts/generate-samples.mjs"
+    "cap:open": "cap open android"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0"

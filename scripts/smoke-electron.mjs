@@ -1,3 +1,4 @@
+/* global window */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -60,6 +61,20 @@ try {
     throw new Error(`Unsafe web preferences: ${JSON.stringify(preferences)}`);
   }
   record('renderer isolation is enforced', JSON.stringify(preferences));
+
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.setSize(1100, 700);
+  });
+  await page.waitForTimeout(300);
+  const viewport = await page.evaluate(() => ({
+    width: window.innerWidth,
+    height: window.innerHeight,
+  }));
+  if (viewport.width < 800 || viewport.height < 500) {
+    throw new Error(`Unexpected viewport after resize: ${JSON.stringify(viewport)}`);
+  }
+  await page.getByRole('heading', { name: 'Welcome back' }).waitFor();
+  record('window resizes without losing the rendered app', JSON.stringify(viewport));
 
   await page.getByRole('link', { name: 'Create an account' }).click();
   await page.getByRole('heading', { name: 'Create your local account' }).waitFor();
