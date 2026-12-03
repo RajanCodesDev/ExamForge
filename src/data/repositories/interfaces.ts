@@ -2,7 +2,9 @@ import type { Difficulty } from '@/domain/test/schema';
 import type {
   Attempt,
   AttemptHistoryItem,
+  AttemptResultDetails,
   AttemptResultRecord,
+  AttemptStatus,
   AttemptWithContext,
   ResumedAttempt,
   StoredUser,
@@ -87,6 +89,20 @@ export interface SubmitAttemptInput {
   timeTakenSeconds: number;
 }
 
+export interface AttemptHistoryQuery {
+  search?: string;
+  status?: AttemptStatus | 'all';
+  limit?: number;
+  offset?: number;
+}
+
+export interface AttemptHistoryPage {
+  items: AttemptHistoryItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface AttemptRepository {
   findInProgress(userId: string, testId?: string): Promise<Attempt | null>;
   create(attempt: Attempt, answers: AttemptWithContext['answers']): Promise<void>;
@@ -95,9 +111,10 @@ export interface AttemptRepository {
   saveProgress(input: SaveProgressInput): Promise<void>;
   submit(attemptId: string, userId: string, input: SubmitAttemptInput): Promise<void>;
   listHistory(userId: string): Promise<AttemptHistoryItem[]>;
+  listHistoryPage(userId: string, query?: AttemptHistoryQuery): Promise<AttemptHistoryPage>;
   listInProgress(userId: string): Promise<ResumedAttempt[]>;
   getResult(attemptId: string, userId: string): Promise<AttemptResultRecord | null>;
-  listResults(userId: string): Promise<AttemptResultRecord[]>;
+  listResultDetails(userId: string): Promise<AttemptResultDetails[]>;
 }
 
 export interface LeaderboardFilter {

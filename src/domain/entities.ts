@@ -132,6 +132,17 @@ export interface AttemptResultRecord {
   createdAt: string;
 }
 
+/**
+ * A result row joined to the metadata of the exact test version used by the attempt.
+ * `testTitle` and `subject` are read from the immutable version definition so a later
+ * test update cannot rewrite historical labels.
+ */
+export interface AttemptResultDetails extends AttemptResultRecord {
+  testTitle: string;
+  subject: string;
+  testVersion: number;
+}
+
 export interface AttemptHistoryItem {
   attemptId: string;
   testId: string;

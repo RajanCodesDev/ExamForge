@@ -1,8 +1,9 @@
-import type { SqlDriver, SqlStatement } from '@/data/driver';
+import type { SqlDriver, SqlStatement, SqlValue } from '@/data/driver';
 import type {
   Attempt,
   AttemptAnswer,
   AttemptHistoryItem,
+  AttemptResultDetails,
   AttemptResultRecord,
   AttemptStatus,
   AttemptWithContext,
@@ -15,7 +16,13 @@ import type { QuestionSnapshot } from '@/domain/questions/shared';
 import type { Difficulty } from '@/domain/test/schema';
 import { testDefinitionSchema } from '@/domain/test/schema';
 import { AlreadySubmittedError } from '@/domain/errors';
-import type { AttemptRepository, SaveProgressInput, SubmitAttemptInput } from './interfaces';
+import type {
+  AttemptHistoryPage,
+  AttemptHistoryQuery,
+  AttemptRepository,
+  SaveProgressInput,
+  SubmitAttemptInput,
+} from './interfaces';
 import { nullableNumber, nullableString, parseJson, requireJson, toBoolean } from './rows';
 
 interface AttemptRow {
@@ -104,6 +111,12 @@ interface ResultRow {
   topicStatsJson: string;
   questionResultsJson: string;
   createdAt: string;
+}
+
+interface ResultDetailsRow extends ResultRow {
+  testTitle: string;
+  subject: string;
+  testVersion: number;
 }
 
 interface InProgressRow extends AttemptRow {
@@ -226,6 +239,15 @@ function mapResult(row: ResultRow): AttemptResultRecord {
   };
 }
 
+function mapResultDetails(row: ResultDetailsRow): AttemptResultDetails {
+  return {
+    ...mapResult(row),
+    testTitle: row.testTitle,
+    subject: row.subject,
+    testVersion: row.testVersion,
+  };
+}
+
 const RESULT_SELECT = `
   SELECT id, attempt_id AS attemptId, user_id AS userId, test_id AS testId,
          test_version_id AS testVersionId, total_score AS totalScore, max_score AS maxScore,
@@ -235,6 +257,86 @@ const RESULT_SELECT = `
          question_results_json AS questionResultsJson, created_at AS createdAt
   FROM attempt_results
 `;
+
+const RESULT_DETAILS_SELECT = `
+  SELECT r.id, r.attempt_id AS attemptId, r.user_id AS userId, r.test_id AS testId,
+         r.test_version_id AS testVersionId, r.total_score AS totalScore,
+         r.max_score AS maxScore, r.percentage, r.correct_count AS correctCount,
+         r.incorrect_count AS incorrectCount, r.unanswered_count AS unansweredCount,
+         r.accuracy, r.time_taken_seconds AS timeTakenSeconds,
+         r.section_stats_json AS sectionStatsJson, r.topic_stats_json AS topicStatsJson,
+         r.question_results_json AS questionResultsJson, r.created_at AS createdAt,
+         COALESCE(json_extract(v.definition_json, '$.title'), t.title) AS testTitle,
+         COALESCE(json_extract(v.definition_json, '$.subject'), t.subject) AS subject,
+         v.version AS testVersion
+  FROM attempt_results r
+  JOIN tests t ON t.id = r.test_id
+  JOIN test_versions v ON v.id = r.test_version_id
+`;
+
+const HISTORY_SELECT = `
+  SELECT a.id AS attemptId, a.test_id AS testId,
+         COALESCE(json_extract(v.definition_json, '$.title'), t.title) AS testTitle,
+         COALESCE(json_extract(v.definition_json, '$.subject'), t.subject) AS subject,
+         v.version AS testVersion, a.status,
+         r.total_score AS totalScore, r.max_score AS maxScore,
+         r.percentage, r.accuracy, r.time_taken_seconds AS timeTakenSeconds,
+         a.submitted_at AS submittedAt, a.started_at AS startedAt
+  FROM test_attempts a
+  JOIN tests t ON t.id = a.test_id
+  JOIN test_versions v ON v.id = a.test_version_id
+  LEFT JOIN attempt_results r ON r.attempt_id = a.id
+`;
+
+const HISTORY_FROM = `
+  FROM test_attempts a
+  JOIN tests t ON t.id = a.test_id
+  JOIN test_versions v ON v.id = a.test_version_id
+`;
+
+function mapHistoryRow(row: HistoryRow): AttemptHistoryItem {
+  const status: AttemptStatus =
+    row.status === 'submitted' || row.status === 'abandoned' ? row.status : 'in_progress';
+  return {
+    attemptId: row.attemptId,
+    testId: row.testId,
+    testTitle: row.testTitle,
+    subject: row.subject,
+    testVersion: row.testVersion,
+    status,
+    totalScore: nullableNumber(row.totalScore),
+    maxScore: nullableNumber(row.maxScore),
+    percentage: nullableNumber(row.percentage),
+    accuracy: nullableNumber(row.accuracy),
+    timeTakenSeconds: nullableNumber(row.timeTakenSeconds),
+    submittedAt: nullableString(row.submittedAt),
+    startedAt: row.startedAt,
+  };
+}
+
+function historyWhere(
+  userId: string,
+  query: AttemptHistoryQuery,
+): { clause: string; params: SqlValue[] } {
+  const clauses = ['a.user_id = ?'];
+  const params: SqlValue[] = [userId];
+
+  if (query.status && query.status !== 'all') {
+    clauses.push('a.status = ?');
+    params.push(query.status);
+  }
+
+  const search = query.search?.trim().toLowerCase();
+  if (search) {
+    clauses.push(`(
+      instr(lower(COALESCE(json_extract(v.definition_json, '$.title'), t.title)), ?) > 0
+      OR instr(lower(COALESCE(json_extract(v.definition_json, '$.subject'), t.subject)), ?) > 0
+    )`);
+    params.push(search, search);
+  }
+
+  return { clause: clauses.join(' AND '), params };
+}
 
 export class SqliteAttemptRepository implements AttemptRepository {
   constructor(private readonly db: SqlDriver) {}
@@ -486,39 +588,43 @@ export class SqliteAttemptRepository implements AttemptRepository {
   }
 
   async listHistory(userId: string): Promise<AttemptHistoryItem[]> {
+    const where = historyWhere(userId, {});
     const rows = await this.db.select<HistoryRow>(
-      `SELECT a.id AS attemptId, a.test_id AS testId, t.title AS testTitle, t.subject,
-              v.version AS testVersion, a.status,
-              r.total_score AS totalScore, r.max_score AS maxScore,
-              r.percentage, r.accuracy, r.time_taken_seconds AS timeTakenSeconds,
-              a.submitted_at AS submittedAt, a.started_at AS startedAt
-       FROM test_attempts a
-       JOIN tests t ON t.id = a.test_id
-       JOIN test_versions v ON v.id = a.test_version_id
-       LEFT JOIN attempt_results r ON r.attempt_id = a.id
-       WHERE a.user_id = ?
-       ORDER BY a.started_at DESC`,
-      [userId],
+      `${HISTORY_SELECT}
+       WHERE ${where.clause}
+       ORDER BY a.started_at DESC, a.id DESC`,
+      where.params,
     );
-    return rows.map((row) => {
-      const status: AttemptStatus =
-        row.status === 'submitted' || row.status === 'abandoned' ? row.status : 'in_progress';
-      return {
-        attemptId: row.attemptId,
-        testId: row.testId,
-        testTitle: row.testTitle,
-        subject: row.subject,
-        testVersion: row.testVersion,
-        status,
-        totalScore: nullableNumber(row.totalScore),
-        maxScore: nullableNumber(row.maxScore),
-        percentage: nullableNumber(row.percentage),
-        accuracy: nullableNumber(row.accuracy),
-        timeTakenSeconds: nullableNumber(row.timeTakenSeconds),
-        submittedAt: nullableString(row.submittedAt),
-        startedAt: row.startedAt,
-      };
-    });
+    return rows.map(mapHistoryRow);
+  }
+
+  async listHistoryPage(
+    userId: string,
+    query: AttemptHistoryQuery = {},
+  ): Promise<AttemptHistoryPage> {
+    const limit = Math.min(Math.max(Math.floor(query.limit ?? 25), 1), 100);
+    const offset = Math.max(Math.floor(query.offset ?? 0), 0);
+    const where = historyWhere(userId, query);
+    const [rows, totals] = await Promise.all([
+      this.db.select<HistoryRow>(
+        `${HISTORY_SELECT}
+         WHERE ${where.clause}
+         ORDER BY a.started_at DESC, a.id DESC
+         LIMIT ? OFFSET ?`,
+        [...where.params, limit, offset],
+      ),
+      this.db.select<{ total: number }>(
+        `SELECT COUNT(*) AS total ${HISTORY_FROM} WHERE ${where.clause}`,
+        where.params,
+      ),
+    ]);
+
+    return {
+      items: rows.map(mapHistoryRow),
+      total: totals[0]?.total ?? 0,
+      limit,
+      offset,
+    };
   }
 
   async listInProgress(userId: string): Promise<ResumedAttempt[]> {
@@ -585,11 +691,13 @@ export class SqliteAttemptRepository implements AttemptRepository {
     return rows[0] ? mapResult(rows[0]) : null;
   }
 
-  async listResults(userId: string): Promise<AttemptResultRecord[]> {
-    const rows = await this.db.select<ResultRow>(
-      `${RESULT_SELECT} WHERE user_id = ? ORDER BY created_at ASC`,
+  async listResultDetails(userId: string): Promise<AttemptResultDetails[]> {
+    const rows = await this.db.select<ResultDetailsRow>(
+      `${RESULT_DETAILS_SELECT}
+       WHERE r.user_id = ?
+       ORDER BY r.created_at ASC, r.attempt_id ASC`,
       [userId],
     );
-    return rows.map(mapResult);
+    return rows.map(mapResultDetails);
   }
 }

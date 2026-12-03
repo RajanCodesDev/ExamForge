@@ -175,6 +175,38 @@ Scoring is a pure function over `(questionSnapshot, answer) → marks`. Aggregat
 produces total score, max score, percentage, correct/incorrect/unanswered counts,
 accuracy, section stats, topic stats, and time taken. Negative scores are preserved.
 
+### Reporting metric semantics
+
+Dashboard and analytics use distinct, documented metrics; they are not interchangeable:
+
+- **Average attempt percentage** — unweighted mean of each attempt's percentage. Every
+  submitted attempt counts once, regardless of its maximum marks.
+- **Weighted percentage** — pooled marks earned divided by pooled maximum marks. A
+  20-mark attempt carries twice the weight of a 10-mark attempt.
+- **Answer accuracy** — pooled correct answers divided by pooled correct + incorrect
+  answers. Unanswered questions are excluded and reported separately, so leaving a
+  question blank does not lower accuracy.
+- **Average attempt accuracy** — unweighted mean of the stored per-attempt accuracy,
+  shown only as supporting context.
+- **Subject/topic accuracy** — pooled counts within the group, using the same
+  correct ÷ attempted definition. Topics with no attempted answers have no accuracy and
+  are excluded from the weak-topic ranking.
+- **Progression** — filtered submitted results ordered by result `created_at` then
+  `attempt_id`; deltas are latest-vs-previous and latest-vs-first percentage points.
+- **Date filters** — inclusive local calendar days applied to result submission time, so
+  a result submitted late in the day is not shifted out of range.
+- **Historical labels** — attempt title and subject come from the immutable version
+  definition (`test_versions.definition_json`), not the current `tests` row. Renames and
+  archives therefore cannot relabel old results.
+- **Availability versus history** — archived tests are excluded from the dashboard's
+  available-test count, but their results remain in dashboard history, analytics, and
+  attempt history, and interrupted attempts remain resumable.
+
+History is queried with `LIMIT`/`OFFSET`, a total count, and database-side search/status
+filters. Ordering is `started_at DESC, id DESC` so equal timestamps still page
+deterministically. Aggregations are pure domain functions fed by repository result rows;
+pages do not execute SQL or recompute per render.
+
 ## 7. Exam lifecycle
 
 1. `startAttempt` selects a test version, creates an attempt with `started_at`,

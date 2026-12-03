@@ -1,4 +1,9 @@
-import type { AttemptRepository, TestRepository } from '@/data/repositories/interfaces';
+import type {
+  AttemptHistoryPage,
+  AttemptHistoryQuery,
+  AttemptRepository,
+  TestRepository,
+} from '@/data/repositories/interfaces';
 import type {
   AttemptHistoryItem,
   AttemptResultRecord,
@@ -195,6 +200,13 @@ export class ExamService {
 
   async history(userId: string): Promise<AttemptHistoryItem[]> {
     return this.attempts.listHistory(userId);
+  }
+
+  async historyPage(
+    userId: string,
+    query: AttemptHistoryQuery = {},
+  ): Promise<AttemptHistoryPage> {
+    return this.attempts.listHistoryPage(userId, query);
   }
 
   async resumable(userId: string): Promise<ResumedAttempt[]> {

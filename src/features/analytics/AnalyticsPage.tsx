@@ -2,7 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BarChart3, Clock, Filter, Target, TrendingUp, Trophy } from 'lucide-react';
 import { useServices } from '@/app/ServicesProvider';
-import { AccuracyTrendChart, ScoreTrendChart, SubjectBarChart } from '@/components/charts/charts';
+import {
+  AccuracyTrendChart,
+  ScoreDistributionChart,
+  ScoreTrendChart,
+  SubjectBarChart,
+  TimePerTestChart,
+} from '@/components/charts/charts';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,28 +17,26 @@ import { Input, Label, Select } from '@/components/ui/input';
 import { PageLoading } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAsync } from '@/hooks/useAsync';
-import { formatDuration, formatPercent } from '@/lib/format';
+import { formatDateTime, formatDuration, formatMarks, formatPercent } from '@/lib/format';
 import { useCurrentUser } from '@/stores/auth';
 import type { AnalyticsData } from '@/services/analyticsService';
 
 export function AnalyticsPage() {
   const user = useCurrentUser();
-  const { analytics, testLibrary } = useServices();
+  const { analytics } = useServices();
   const [testId, setTestId] = useState('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
 
-  const { state, reload } = useAsync(async () => {
-    const [data, tests] = await Promise.all([
+  const { state, reload } = useAsync(
+    () =>
       analytics.analytics(user.id, {
         testId: testId === 'all' ? undefined : testId,
         from: from || undefined,
         to: to || undefined,
       }),
-      testLibrary.list(user.id, { includeArchived: true }),
-    ]);
-    return { data, tests };
-  }, [user.id, testId, from, to]);
+    [user.id, testId, from, to],
+  );
 
   return (
     <div className="space-y-6">
@@ -107,7 +111,7 @@ export function AnalyticsPage() {
       {state.status === 'error' ? <ErrorPanel message={state.message} onRetry={reload} /> : null}
 
       {state.status === 'success' ? (
-        <AnalyticsContent data={state.data.data} />
+        <AnalyticsContent data={state.data} />
       ) : null}
     </div>
   );
@@ -140,6 +144,7 @@ function AnalyticsContent({
         <StatCard
           label="Average score"
           value={formatPercent(data.averagePercentage)}
+          hint={`Weighted ${formatPercent(data.weightedPercentage)}`}
           icon={TrendingUp}
         />
         <StatCard
@@ -149,15 +154,117 @@ function AnalyticsContent({
           icon={Trophy}
         />
         <StatCard
-          label="Average accuracy"
-          value={formatPercent(data.averageAccuracy)}
+          label="Answer accuracy"
+          value={formatPercent(data.accuracy)}
+          hint={`Attempt mean ${formatPercent(data.averageAttemptAccuracy)}`}
           icon={Target}
         />
         <StatCard
           label="Time on tests"
           value={formatDuration(data.totalTimeSeconds)}
+          hint={`Across ${data.timePerTest.length} test${data.timePerTest.length === 1 ? '' : 's'}`}
           icon={Clock}
         />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Improvement and regression</CardTitle>
+            <CardDescription>
+              The latest filtered attempt compared with the one before it.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {data.progress.latestPercentage === null ? (
+              <p className="py-6 text-sm text-muted-foreground">No attempts in this selection.</p>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-3xl font-semibold">
+                    {formatPercent(data.progress.latestPercentage)}
+                  </span>
+                  <Badge
+                    variant={
+                      data.progress.direction === 'improved'
+                        ? 'success'
+                        : data.progress.direction === 'declined'
+                          ? 'destructive'
+                          : 'secondary'
+                    }
+                  >
+                    {data.progress.latestDelta === null
+                      ? 'No previous attempt'
+                      : `${signedPoints(data.progress.latestDelta)} vs previous`}
+                  </Badge>
+                </div>
+                <div className="grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
+                  <p>
+                    Previous:{' '}
+                    <span className="font-medium text-foreground">
+                      {data.progress.previousPercentage === null
+                        ? '—'
+                        : formatPercent(data.progress.previousPercentage)}
+                    </span>
+                  </p>
+                  <p>
+                    Since first:{' '}
+                    <span className="font-medium text-foreground">
+                      {data.progress.overallDelta === null
+                        ? '—'
+                        : signedPoints(data.progress.overallDelta)}
+                    </span>
+                  </p>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Percentage-point changes use submitted attempts only, in submission order.
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Response breakdown</CardTitle>
+            <CardDescription>Correct, incorrect, and unanswered across the selection.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div>
+                <p className="text-2xl font-semibold text-success">{data.totals.correct}</p>
+                <p className="text-xs text-muted-foreground">Correct</p>
+              </div>
+              <div>
+                <p className="text-2xl font-semibold text-destructive">{data.totals.incorrect}</p>
+                <p className="text-xs text-muted-foreground">Incorrect</p>
+              </div>
+              <div>
+                <p className="text-2xl font-semibold text-muted-foreground">
+                  {data.totals.unanswered}
+                </p>
+                <p className="text-xs text-muted-foreground">Unanswered</p>
+              </div>
+            </div>
+            <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-secondary" aria-hidden>
+              <div
+                className="h-full bg-success"
+                style={{ width: `${responseShare(data.totals.correct, data.totals)}%` }}
+              />
+              <div
+                className="h-full bg-destructive"
+                style={{ width: `${responseShare(data.totals.incorrect, data.totals)}%` }}
+              />
+              <div
+                className="h-full bg-muted-foreground/40"
+                style={{ width: `${responseShare(data.totals.unanswered, data.totals)}%` }}
+              />
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Accuracy counts only attempted answers; unanswered questions are shown separately.
+            </p>
+          </CardContent>
+        </Card>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-5">
@@ -185,7 +292,9 @@ function AnalyticsContent({
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Subject performance</CardTitle>
-            <CardDescription>Average percentage by subject across the filtered attempts.</CardDescription>
+            <CardDescription>
+              Pooled accuracy by subject, with average and weighted attempt scores.
+            </CardDescription>
           </CardHeader>
           <CardContent>
             {data.subjectPerformance.length > 0 ? (
@@ -199,16 +308,45 @@ function AnalyticsContent({
               {data.subjectPerformance.map((subject) => (
                 <div
                   key={subject.subject}
-                  className="flex items-center justify-between rounded-md border px-3 py-2 text-sm"
+                  className="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm"
                 >
                   <span className="font-medium">{subject.subject}</span>
-                  <span className="text-muted-foreground">
+                  <span className="text-right text-muted-foreground">
                     {subject.attempts} attempt{subject.attempts === 1 ? '' : 's'} ·{' '}
-                    {formatPercent(subject.accuracy)} accuracy
+                    {formatPercent(subject.accuracy)} accuracy ·{' '}
+                    {formatPercent(subject.weightedPercentage)} weighted
                   </span>
                 </div>
               ))}
             </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Score distribution</CardTitle>
+            <CardDescription>How many filtered attempts fall into each score band.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ScoreDistributionChart data={data.scoreDistribution} />
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Time per test</CardTitle>
+            <CardDescription>Average time taken for each test in the selection.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {data.timePerTest.length > 0 ? (
+              <TimePerTestChart data={data.timePerTest} />
+            ) : (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                No timing data available for this selection.
+              </p>
+            )}
           </CardContent>
         </Card>
 
@@ -235,8 +373,8 @@ function AnalyticsContent({
                       />
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {topic.correct} of {topic.total} correct · {topic.incorrect} incorrect ·{' '}
-                      {topic.unanswered} unanswered
+                      {topic.correct} correct of {topic.correct + topic.incorrect} attempted ·{' '}
+                      {topic.incorrect} incorrect · {topic.unanswered} unanswered
                     </p>
                   </div>
                 ))}
@@ -253,30 +391,56 @@ function AnalyticsContent({
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Filtered attempts</CardTitle>
-          <CardDescription>The same result rows used to build these charts.</CardDescription>
+          <CardDescription>All attempts used to build these charts, newest first.</CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Test</TableHead>
+                <TableHead>Submitted</TableHead>
                 <TableHead>Score</TableHead>
                 <TableHead>Accuracy</TableHead>
                 <TableHead>Time</TableHead>
+                <TableHead>Change</TableHead>
                 <TableHead className="text-right">Result</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.scoreTrend
+              {data.attempts
                 .slice()
                 .reverse()
-                .map((point, index) => (
-                  <TableRow key={`${point.date}-${index}`}>
-                    <TableCell className="font-medium">{point.testTitle}</TableCell>
-                    <TableCell>{formatPercent(point.percentage)}</TableCell>
+                .map((point) => (
+                  <TableRow key={point.attemptId}>
+                    <TableCell>
+                      <p className="font-medium">{point.testTitle}</p>
+                      <p className="text-xs text-muted-foreground">version {point.testVersion}</p>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {formatDateTime(point.date)}
+                    </TableCell>
+                    <TableCell>
+                      <p>{formatPercent(point.percentage)}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {point.totalScore} / {point.maxScore}
+                      </p>
+                    </TableCell>
                     <TableCell>{formatPercent(point.accuracy)}</TableCell>
                     <TableCell className="text-muted-foreground">
-                      {new Date(point.date).toLocaleString()}
+                      {formatDuration(point.timeTakenSeconds)}
+                    </TableCell>
+                    <TableCell
+                      className={
+                        point.deltaPercentage === null
+                          ? 'text-muted-foreground'
+                          : point.deltaPercentage > 0
+                            ? 'text-success'
+                            : point.deltaPercentage < 0
+                              ? 'text-destructive'
+                              : 'text-muted-foreground'
+                      }
+                    >
+                      {point.deltaPercentage === null ? '—' : signedPoints(point.deltaPercentage)}
                     </TableCell>
                     <TableCell className="text-right">
                       <Button variant="ghost" size="sm" asChild>
@@ -291,4 +455,16 @@ function AnalyticsContent({
       </Card>
     </>
   );
+}
+
+function signedPoints(value: number): string {
+  return `${value > 0 ? '+' : ''}${formatMarks(value)} pts`;
+}
+
+function responseShare(
+  count: number,
+  totals: { correct: number; incorrect: number; unanswered: number },
+): number {
+  const total = totals.correct + totals.incorrect + totals.unanswered;
+  return total > 0 ? (count / total) * 100 : 0;
 }

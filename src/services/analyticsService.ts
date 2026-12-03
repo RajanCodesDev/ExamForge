@@ -1,5 +1,30 @@
 import type { AttemptRepository, TestRepository } from '@/data/repositories/interfaces';
-import type { AttemptHistoryItem, AttemptResultRecord, ResumedAttempt, TestSummary } from '@/domain/entities';
+import {
+  aggregateSubjects,
+  aggregateTimePerTest,
+  aggregateTopics,
+  answerAccuracy,
+  averageAttemptAccuracy,
+  averageAttemptPercentage,
+  buildProgress,
+  buildScoreDistribution,
+  roundMetric,
+  sumOutcomes,
+  weightedPercentage,
+  type AttemptMetricDetails,
+  type OutcomeTotals,
+  type ProgressSummary,
+  type ScoreBucket,
+  type SubjectPerformance,
+  type TimePerTest,
+  type WeakTopic,
+} from '@/domain/analytics';
+import type {
+  AttemptHistoryItem,
+  AttemptResultDetails,
+  ResumedAttempt,
+  TestSummary,
+} from '@/domain/entities';
 import { formatDate } from '@/lib/format';
 
 export interface TrendPoint {
@@ -9,28 +34,28 @@ export interface TrendPoint {
   percentage: number;
   accuracy: number;
   testTitle: string;
-}
-
-export interface WeakTopic {
-  topic: string;
-  total: number;
-  correct: number;
-  incorrect: number;
-  unanswered: number;
-  accuracy: number;
+  testVersion: number;
+  totalScore: number;
+  maxScore: number;
+  timeTakenSeconds: number;
+  deltaPercentage: number | null;
 }
 
 export interface DashboardData {
   testCount: number;
+  completedTestCount: number;
   attemptCount: number;
   completedCount: number;
   averagePercentage: number;
+  weightedPercentage: number;
   highestPercentage: number;
-  averageAccuracy: number;
+  accuracy: number;
+  averageAttemptAccuracy: number;
   scoreTrend: TrendPoint[];
   recentAttempts: AttemptHistoryItem[];
   resumeAttempts: ResumedAttempt[];
   weakTopics: WeakTopic[];
+  subjectPerformance: SubjectPerformance[];
 }
 
 export interface AnalyticsFilter {
@@ -39,93 +64,98 @@ export interface AnalyticsFilter {
   to?: string;
 }
 
-export interface SubjectPerformance {
-  subject: string;
-  attempts: number;
-  averagePercentage: number;
-  accuracy: number;
-}
-
 export interface AnalyticsData {
   attemptCount: number;
   averagePercentage: number;
+  weightedPercentage: number;
   highestPercentage: number;
   lowestPercentage: number;
-  averageAccuracy: number;
+  accuracy: number;
+  averageAttemptAccuracy: number;
+  totals: OutcomeTotals;
   totalTimeSeconds: number;
   scoreTrend: TrendPoint[];
   accuracyTrend: TrendPoint[];
+  attempts: TrendPoint[];
   subjectPerformance: SubjectPerformance[];
   weakTopics: WeakTopic[];
+  timePerTest: TimePerTest[];
+  scoreDistribution: ScoreBucket[];
+  progress: ProgressSummary;
   tests: TestSummary[];
 }
 
-function average(values: number[]): number {
-  if (values.length === 0) return 0;
-  return Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 100) / 100;
+function buildTrendPoints(results: readonly AttemptResultDetails[]): TrendPoint[] {
+  return results.map((result, index) => {
+    const previous = index > 0 ? results[index - 1] : undefined;
+    return {
+      attemptId: result.attemptId,
+      label: formatDate(result.createdAt),
+      date: result.createdAt,
+      percentage: result.percentage,
+      accuracy: result.accuracy,
+      testTitle: result.testTitle,
+      testVersion: result.testVersion,
+      totalScore: result.totalScore,
+      maxScore: result.maxScore,
+      timeTakenSeconds: result.timeTakenSeconds,
+      deltaPercentage:
+        previous === undefined
+          ? null
+          : roundMetric(result.percentage - previous.percentage),
+    };
+  });
 }
 
-function fromDateIso(value: string | undefined, endOfDay = false): string | null {
+/** The repository pages by start time; the dashboard presents the five most recently
+ * submitted results instead. Sorting five rows is cheaper than a second ordering query. */
+function sortRecentAttempts(history: readonly AttemptHistoryItem[]): AttemptHistoryItem[] {
+  return history.slice().sort((a, b) => {
+    const aTime = a.submittedAt ? Date.parse(a.submittedAt) : Number.NEGATIVE_INFINITY;
+    const bTime = b.submittedAt ? Date.parse(b.submittedAt) : Number.NEGATIVE_INFINITY;
+    if (aTime !== bTime) return bTime - aTime;
+    return b.attemptId.localeCompare(a.attemptId);
+  });
+}
+
+/**
+ * Date inputs are calendar days in the user's local timezone. `new Date(year, month,
+ * day)` creates local midnight, so a result submitted late in the day is not shifted
+ * out of the selected range by UTC conversion.
+ */
+function localDateBoundary(value: string | undefined, endOfDay: boolean): number | null {
   if (!value) return null;
-  const suffix = endOfDay ? 'T23:59:59.999Z' : 'T00:00:00.000Z';
-  const parsed = new Date(`${value}${suffix}`);
-  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = endOfDay
+    ? new Date(year, month - 1, day, 23, 59, 59, 999)
+    : new Date(year, month - 1, day, 0, 0, 0, 0);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.getTime();
 }
 
 function filterResults(
-  results: AttemptResultRecord[],
+  results: readonly AttemptResultDetails[],
   filter: AnalyticsFilter,
-): AttemptResultRecord[] {
-  const from = fromDateIso(filter.from);
-  const to = fromDateIso(filter.to, true);
+): AttemptResultDetails[] {
+  const from = localDateBoundary(filter.from, false);
+  const to = localDateBoundary(filter.to, true);
+  const hasDateFilter = from !== null || to !== null;
+
   return results.filter((result) => {
     if (filter.testId && result.testId !== filter.testId) return false;
-    if (from && result.createdAt < from) return false;
-    if (to && result.createdAt > to) return false;
+    if (!hasDateFilter) return true;
+    const submitted = Date.parse(result.createdAt);
+    if (!Number.isFinite(submitted)) return false;
+    if (from !== null && submitted < from) return false;
+    if (to !== null && submitted > to) return false;
     return true;
   });
 }
 
-function aggregateWeakTopics(results: AttemptResultRecord[]): WeakTopic[] {
-  const map = new Map<string, Omit<WeakTopic, 'accuracy'>>();
-  for (const result of results) {
-    for (const topic of result.topicStats) {
-      const current = map.get(topic.topic) ?? {
-        topic: topic.topic,
-        total: 0,
-        correct: 0,
-        incorrect: 0,
-        unanswered: 0,
-      };
-      current.total += topic.total;
-      current.correct += topic.correct;
-      current.incorrect += topic.incorrect;
-      current.unanswered += topic.unanswered;
-      map.set(topic.topic, current);
-    }
-  }
-  return [...map.values()]
-    .map((topic) => ({
-      ...topic,
-      accuracy: topic.total > 0 ? Math.round((topic.correct / topic.total) * 10000) / 100 : 0,
-    }))
-    .sort((a, b) => a.accuracy - b.accuracy || b.total - a.total);
-}
 
-function buildTrends(
-  results: AttemptResultRecord[],
-  titles: Map<string, string>,
-): { scoreTrend: TrendPoint[]; accuracyTrend: TrendPoint[] } {
-  const points = results.slice(-20).map((result) => ({
-    attemptId: result.attemptId,
-    label: formatDate(result.createdAt),
-    date: result.createdAt,
-    percentage: result.percentage,
-    accuracy: result.accuracy,
-    testTitle: titles.get(result.testId) ?? 'Test',
-  }));
-  return { scoreTrend: points, accuracyTrend: points };
-}
 
 export class AnalyticsService {
   constructor(
@@ -134,72 +164,62 @@ export class AnalyticsService {
   ) {}
 
   async dashboard(userId: string): Promise<DashboardData> {
-    const [tests, history, results, resumeAttempts] = await Promise.all([
+    const [tests, results, resumeAttempts, recentPage, allAttempts] = await Promise.all([
       this.tests.list(userId),
-      this.attempts.listHistory(userId),
-      this.attempts.listResults(userId),
+      this.attempts.listResultDetails(userId),
       this.attempts.listInProgress(userId),
+      this.attempts.listHistoryPage(userId, { status: 'submitted', limit: 5 }),
+      this.attempts.listHistoryPage(userId, { limit: 1 }),
     ]);
-    const titles = new Map(tests.map((test) => [test.id, test.title]));
-    const { scoreTrend } = buildTrends(results, titles);
-    const weakTopics = aggregateWeakTopics(results).slice(0, 5);
+    const trend = buildTrendPoints(results);
     const percentages = results.map((result) => result.percentage);
-    const accuracies = results.map((result) => result.accuracy);
 
     return {
       testCount: tests.length,
-      attemptCount: history.length,
+      completedTestCount: new Set(results.map((result) => result.testId)).size,
+      attemptCount: allAttempts.total,
       completedCount: results.length,
-      averagePercentage: average(percentages),
+      averagePercentage: averageAttemptPercentage(results),
+      weightedPercentage: weightedPercentage(results),
       highestPercentage: percentages.length > 0 ? Math.max(...percentages) : 0,
-      averageAccuracy: average(accuracies),
-      scoreTrend,
-      recentAttempts: history.filter((item) => item.status === 'submitted').slice(0, 5),
+      accuracy: answerAccuracy(results),
+      averageAttemptAccuracy: averageAttemptAccuracy(results),
+      scoreTrend: trend.slice(-20),
+      recentAttempts: sortRecentAttempts(recentPage.items),
       resumeAttempts,
-      weakTopics,
+      weakTopics: aggregateTopics(results).slice(0, 5),
+      subjectPerformance: aggregateSubjects(results),
     };
   }
 
   async analytics(userId: string, filter: AnalyticsFilter = {}): Promise<AnalyticsData> {
     const [tests, allResults] = await Promise.all([
       this.tests.list(userId, { includeArchived: true }),
-      this.attempts.listResults(userId),
+      this.attempts.listResultDetails(userId),
     ]);
     const results = filterResults(allResults, filter);
-    const titles = new Map(tests.map((test) => [test.id, test.title]));
-    const subjects = new Map(tests.map((test) => [test.id, test.subject]));
-    const { scoreTrend, accuracyTrend } = buildTrends(results, titles);
+    const trend = buildTrendPoints(results);
     const percentages = results.map((result) => result.percentage);
-    const accuracies = results.map((result) => result.accuracy);
-
-    const subjectMap = new Map<string, { attempts: number; percentages: number[]; accuracies: number[] }>();
-    for (const result of results) {
-      const subject = subjects.get(result.testId) ?? 'Uncategorised';
-      const current = subjectMap.get(subject) ?? { attempts: 0, percentages: [], accuracies: [] };
-      current.attempts += 1;
-      current.percentages.push(result.percentage);
-      current.accuracies.push(result.accuracy);
-      subjectMap.set(subject, current);
-    }
+    const totals = sumOutcomes(results);
 
     return {
       attemptCount: results.length,
-      averagePercentage: average(percentages),
+      averagePercentage: averageAttemptPercentage(results),
+      weightedPercentage: weightedPercentage(results),
       highestPercentage: percentages.length > 0 ? Math.max(...percentages) : 0,
       lowestPercentage: percentages.length > 0 ? Math.min(...percentages) : 0,
-      averageAccuracy: average(accuracies),
+      accuracy: answerAccuracy(results),
+      averageAttemptAccuracy: averageAttemptAccuracy(results),
+      totals,
       totalTimeSeconds: results.reduce((sum, result) => sum + result.timeTakenSeconds, 0),
-      scoreTrend,
-      accuracyTrend,
-      subjectPerformance: [...subjectMap.entries()]
-        .map(([subject, value]) => ({
-          subject,
-          attempts: value.attempts,
-          averagePercentage: average(value.percentages),
-          accuracy: average(value.accuracies),
-        }))
-        .sort((a, b) => b.averagePercentage - a.averagePercentage),
-      weakTopics: aggregateWeakTopics(results).slice(0, 8),
+      scoreTrend: trend.slice(-20),
+      accuracyTrend: trend.slice(-20),
+      attempts: trend,
+      subjectPerformance: aggregateSubjects(results),
+      weakTopics: aggregateTopics(results).slice(0, 8),
+      timePerTest: aggregateTimePerTest(results),
+      scoreDistribution: buildScoreDistribution(results),
+      progress: buildProgress(results),
       tests,
     };
   }
@@ -212,3 +232,13 @@ export class AnalyticsService {
     return this.tests.list(userId, { includeArchived: true });
   }
 }
+
+export type {
+  AttemptMetricDetails,
+  OutcomeTotals,
+  ProgressSummary,
+  ScoreBucket,
+  SubjectPerformance,
+  TimePerTest,
+  WeakTopic,
+};

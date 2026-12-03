@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, History, PlayCircle, Search } from 'lucide-react';
 import { useServices } from '@/app/ServicesProvider';
@@ -12,26 +12,32 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useAsync } from '@/hooks/useAsync';
 import { formatDateTime, formatDuration, formatPercent } from '@/lib/format';
 import { useCurrentUser } from '@/stores/auth';
+import type { AttemptStatus } from '@/domain/entities';
+
+const PAGE_SIZE = 20;
+
+type StatusFilter = AttemptStatus | 'all';
 
 export function HistoryPage() {
   const user = useCurrentUser();
   const { exam } = useServices();
-  const { state, reload } = useAsync(() => exam.history(user.id), [user.id]);
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('all');
+  const deferredSearch = useDeferredValue(search);
+  const [status, setStatus] = useState<StatusFilter>('all');
+  const [page, setPage] = useState(0);
 
-  const filtered = useMemo(() => {
-    if (state.status !== 'success') return [];
-    const term = search.trim().toLowerCase();
-    return state.data.filter((item) => {
-      if (status !== 'all' && item.status !== status) return false;
-      if (!term) return true;
-      return (
-        item.testTitle.toLowerCase().includes(term) ||
-        item.subject.toLowerCase().includes(term)
-      );
-    });
-  }, [state, search, status]);
+  const { state, reload } = useAsync(
+    () =>
+      exam.historyPage(user.id, {
+        search: deferredSearch,
+        status,
+        limit: PAGE_SIZE,
+        offset: page * PAGE_SIZE,
+      }),
+    [user.id, deferredSearch, status, page],
+  );
+
+  const hasFilters = deferredSearch.trim().length > 0 || status !== 'all';
 
   return (
     <div className="space-y-6">
@@ -51,7 +57,10 @@ export function HistoryPage() {
                 <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={search}
-                  onChange={(event) => setSearch(event.target.value)}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setPage(0);
+                  }}
                   placeholder="Search by test or subject"
                   className="pl-9"
                   aria-label="Search attempt history"
@@ -59,17 +68,38 @@ export function HistoryPage() {
               </div>
               <Select
                 value={status}
-                onChange={(event) => setStatus(event.target.value)}
+                onChange={(event) => {
+                  setStatus(event.target.value as StatusFilter);
+                  setPage(0);
+                }}
                 aria-label="Filter by attempt status"
               >
                 <option value="all">All statuses</option>
                 <option value="submitted">Submitted</option>
                 <option value="in_progress">In progress</option>
+                <option value="abandoned">Abandoned</option>
               </Select>
             </CardContent>
           </Card>
 
-          {filtered.length > 0 ? (
+          {state.data.total === 0 ? (
+            <EmptyState
+              icon={History}
+              title={hasFilters ? 'No attempts match these filters' : 'No attempts yet'}
+              description={
+                hasFilters
+                  ? 'Change the search term or status filter to see other attempts.'
+                  : 'Start a test from the library. This page will then show every attempt and its stored result.'
+              }
+              action={
+                hasFilters ? null : (
+                  <Button asChild>
+                    <Link to="/tests">Browse tests</Link>
+                  </Button>
+                )
+              }
+            />
+          ) : (
             <Card>
               <CardContent className="p-0">
                 <Table>
@@ -85,7 +115,7 @@ export function HistoryPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filtered.map((item) => (
+                    {state.data.items.map((item) => (
                       <TableRow key={item.attemptId}>
                         <TableCell>
                           <Link
@@ -102,8 +132,8 @@ export function HistoryPage() {
                           {formatDateTime(item.startedAt)}
                         </TableCell>
                         <TableCell>
-                          <Badge variant={item.status === 'submitted' ? 'success' : 'warning'}>
-                            {item.status === 'submitted' ? 'Submitted' : 'In progress'}
+                          <Badge variant={statusVariant(item.status)}>
+                            {statusLabel(item.status)}
                           </Badge>
                         </TableCell>
                         <TableCell>
@@ -125,54 +155,70 @@ export function HistoryPage() {
                             : formatDuration(item.timeTakenSeconds)}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button variant="ghost" size="sm" asChild>
-                            <Link
-                              to={
-                                item.status === 'submitted'
-                                  ? `/results/${item.attemptId}`
-                                  : `/exam/${item.attemptId}`
-                              }
-                            >
-                              {item.status === 'submitted' ? (
-                                <>
-                                  Review
-                                  <ArrowRight />
-                                </>
-                              ) : (
-                                <>
-                                  <PlayCircle />
-                                  Resume
-                                </>
-                              )}
-                            </Link>
-                          </Button>
+                          {item.status === 'submitted' ? (
+                            <Button variant="ghost" size="sm" asChild>
+                              <Link to={`/results/${item.attemptId}`}>
+                                Review
+                                <ArrowRight />
+                              </Link>
+                            </Button>
+                          ) : item.status === 'in_progress' ? (
+                            <Button variant="ghost" size="sm" asChild>
+                              <Link to={`/exam/${item.attemptId}`}>
+                                <PlayCircle />
+                                Resume
+                              </Link>
+                            </Button>
+                          ) : (
+                            <span className="text-sm text-muted-foreground">—</span>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
+
+                <div className="flex flex-col gap-3 border-t p-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+                  <p aria-live="polite">
+                    Showing {state.data.offset + 1}–
+                    {state.data.offset + state.data.items.length} of {state.data.total}
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={page === 0}
+                      onClick={() => setPage((current) => Math.max(0, current - 1))}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={state.data.offset + state.data.items.length >= state.data.total}
+                      onClick={() => setPage((current) => current + 1)}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
               </CardContent>
             </Card>
-          ) : (
-            <EmptyState
-              icon={History}
-              title={state.data.length === 0 ? 'No attempts yet' : 'No attempts match these filters'}
-              description={
-                state.data.length === 0
-                  ? 'Start a test from the library. This page will then show every attempt and its stored result.'
-                  : 'Change the search term or status filter to see other attempts.'
-              }
-              action={
-                state.data.length === 0 ? (
-                  <Button asChild>
-                    <Link to="/tests">Browse tests</Link>
-                  </Button>
-                ) : null
-              }
-            />
           )}
         </>
       ) : null}
     </div>
   );
+}
+
+function statusLabel(status: AttemptStatus): string {
+  if (status === 'submitted') return 'Submitted';
+  if (status === 'abandoned') return 'Abandoned';
+  return 'In progress';
+}
+
+function statusVariant(status: AttemptStatus): 'success' | 'warning' | 'secondary' {
+  if (status === 'submitted') return 'success';
+  if (status === 'abandoned') return 'secondary';
+  return 'warning';
 }

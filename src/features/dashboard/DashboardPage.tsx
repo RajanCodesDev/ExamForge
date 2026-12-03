@@ -5,13 +5,14 @@ import {
   BookOpenCheck,
   Clock,
   FileText,
+  History,
   PlayCircle,
   Target,
   Trophy,
   Upload,
 } from 'lucide-react';
 import { useServices } from '@/app/ServicesProvider';
-import { ScoreTrendChart } from '@/components/charts/charts';
+import { ScoreTrendChart, SubjectBarChart } from '@/components/charts/charts';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -72,18 +73,30 @@ function DashboardContent({
 }) {
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Available tests" value={data.testCount} hint="Active, non-archived tests" icon={FileText} />
         <StatCard
-          label="Completed attempts"
-          value={data.completedCount}
-          hint={`${data.attemptCount} total attempt${data.attemptCount === 1 ? '' : 's'}`}
+          label="Tests completed"
+          value={data.completedTestCount}
+          hint={`${data.completedCount} submitted attempt${data.completedCount === 1 ? '' : 's'}`}
           icon={Target}
+        />
+        <StatCard
+          label="Attempts"
+          value={data.attemptCount}
+          hint={`${data.completedCount} submitted · ${data.resumeAttempts.length} in progress`}
+          icon={BookOpenCheck}
         />
         <StatCard
           label="Average score"
           value={formatPercent(data.averagePercentage)}
-          hint="Across all submitted attempts"
+          hint="Each attempt weighted equally"
+          icon={BarChart3}
+        />
+        <StatCard
+          label="Weighted score"
+          value={formatPercent(data.weightedPercentage)}
+          hint="Pooled marks earned ÷ possible"
           icon={BarChart3}
         />
         <StatCard
@@ -93,9 +106,9 @@ function DashboardContent({
           icon={Trophy}
         />
         <StatCard
-          label="Average accuracy"
-          value={formatPercent(data.averageAccuracy)}
-          hint="Correct ÷ attempted answers"
+          label="Answer accuracy"
+          value={formatPercent(data.accuracy)}
+          hint={`Correct ÷ attempted · attempt mean ${formatPercent(data.averageAttemptAccuracy)}`}
           icon={Target}
         />
         <StatCard
@@ -185,7 +198,8 @@ function DashboardContent({
                       />
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {topic.correct} correct of {topic.total} questions
+                      {topic.correct} correct of {topic.correct + topic.incorrect} attempted ·{' '}
+                      {topic.unanswered} unanswered
                     </p>
                   </li>
                 ))}
@@ -195,6 +209,61 @@ function DashboardContent({
                 Topic accuracy appears after you submit an attempt with tagged questions.
               </p>
             )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Subject performance</CardTitle>
+            <CardDescription>
+              Average attempt percentage by the subject recorded with each version.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {data.subjectPerformance.length > 0 ? (
+              <SubjectBarChart data={data.subjectPerformance} />
+            ) : (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                Subject performance appears after you submit an attempt.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Quick access</CardTitle>
+            <CardDescription>Jump straight to the next thing you need.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-2 sm:grid-cols-2">
+            <Button variant="outline" className="justify-start" asChild>
+              <Link to="/tests">
+                <BookOpenCheck />
+                Browse tests
+              </Link>
+            </Button>
+            <Button variant="outline" className="justify-start" asChild>
+              <Link to="/analytics">
+                <BarChart3 />
+                Analytics
+              </Link>
+            </Button>
+            <Button variant="outline" className="justify-start" asChild>
+              <Link to="/history">
+                <History />
+                Attempt history
+              </Link>
+            </Button>
+            {isAdmin ? (
+              <Button variant="outline" className="justify-start" asChild>
+                <Link to="/import">
+                  <Upload />
+                  Import a test
+                </Link>
+              </Button>
+            ) : null}
           </CardContent>
         </Card>
       </div>

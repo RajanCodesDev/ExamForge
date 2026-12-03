@@ -181,7 +181,7 @@ $env:Path="$env:LOCALAPPDATA\nodejs;$env:Path"
 
 ```bash
 npm run typecheck
-npm test            # Vitest (8 files, 56 tests currently)
+npm test            # Vitest (13 files, 97 tests currently)
 npm run lint
 npm run build:web         # PWA build (root base, service worker)
 npm run build:desktop     # Electron renderer (relative base) + main/preload

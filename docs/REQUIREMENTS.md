@@ -32,9 +32,10 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 ## Dashboard
 
 - [x] Test count, completed, attempts, average, highest, accuracy
-- [~] Recent attempts, score trend, subject performance, weak topics (empty states verified;
-      populated dashboard still to inspect)
-- [~] Quick access and resume interrupted attempts (resume service verified)
+- [x] Recent attempts, score trend, subject performance, weak topics (empty and populated
+      states verified; unanswered-only topics excluded from weak-topic accuracy)
+- [x] Quick access and resume interrupted attempts (resume exercised through dashboard,
+      history, and an archived test)
 - [x] Every metric from persisted data; no placeholders
 
 ## Test management
@@ -42,9 +43,9 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Library search/filter/category/subject/difficulty/duration/count/marks/history
       (search plus category/subject/difficulty filters exercised; the remaining fields are
       displayed, and version/attempt history is present)
-- [~] Multiple attempts, archive support, no automatic deletion (multiple attempts,
-      append-only schema, and archive filtering verified in services; archive/restore UI
-      interaction still to exercise)
+- [x] Multiple attempts, archive support, no automatic deletion (multiple attempts,
+      append-only schema, and archive/retention UI verified; archived attempts remained
+      readable and resumable)
 - [x] Versioning; updates never alter historical attempts
 
 ## JSON system
@@ -113,10 +114,11 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 
 ## Analytics
 
-- [~] Totals, average, high/low, accuracy, progression, subjects, weak topics, trends,
-      time, historical comparison (one-attempt smoke verified; multi-attempt comparison
-      pending)
-- [x] Inspect previous attempts; real data; empty states
+- [x] Totals, average, high/low, accuracy, progression, subjects, weak topics, trends,
+      time, historical comparison (multi-attempt smoke: +12.5 points vs previous; explicit
+      average, weighted, and pooled-accuracy metrics verified)
+- [x] Inspect previous attempts; real data; empty states (date-filter empty state and
+      deterministic integration coverage for zero/multiple attempts)
 
 ## Accounts
 
@@ -137,7 +139,7 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 
 - [x] Upload, validate, preview test/questions, errors/warnings, import
 - [~] Imported list, archive, export, versions, import history (history, versions, and
-      archive filtering verified; archive UI and test export still pending)
+      archive/retention UI verified; test export still pending)
 - [x] No destructive modification when attempts exist (versions and attempt snapshots are
       immutable; v1 remained readable after a v2 import)
 
@@ -152,12 +154,15 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 
 - [x] Unit: JSON validation, import validation, every scoring branch (all six types,
       negative marking, partial credit, invalid/unanswered), review filters,
-      previous-attempt selection, timer, answer persistence, state transitions, versions
+      previous-attempt selection, timer, answer persistence, state transitions, versions,
+      metric semantics (average vs weighted vs accuracy, topics, subjects, time,
+      distribution, progression)
 - [x] Integration: migrations, import transaction, attempt creation, autosave, recovery,
       submission, duplicate/abandoned submission, result persistence, ownership isolation,
-      historical retrieval, v1 snapshot survival after a v2 import
+      historical retrieval, v1 snapshot survival after a v2 import, version-aware
+      dashboard/analytics/history, archived retention, and paginated history
 - [ ] E2E: 18-step workflow plus listed edge cases
-- [~] All critical tests green (11 files, 81 unit/integration tests pass; E2E and packaging
+- [~] All critical tests green (13 files, 97 unit/integration tests pass; E2E and packaging
       smoke still open)
 
 ## Deliverables/docs
@@ -165,7 +170,7 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Source, architecture, schema, migrations, JSON schema, samples, import docs
 - [~] Setup, development, production, Windows/Linux/Android/PWA build docs (LAN dev scripts
       are documented in `AGENTS.md`; production build docs pending)
-- [~] Test docs, automated suite, environment config, Git-ready structure (81 tests plus
+- [~] Test docs, automated suite, environment config, Git-ready structure (97 tests plus
       `docs/PLAN.md` evidence; a dedicated test guide is pending)
 - [x] Docker only where appropriate (not desktop SQLite runtime)
 - [~] Phase reports (implemented/decisions/files/tests/results/issues/remaining)

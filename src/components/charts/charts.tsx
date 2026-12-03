@@ -10,6 +10,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import type { ScoreBucket, TimePerTest } from '@/domain/analytics';
+import { formatDuration } from '@/lib/format';
 import type { TrendPoint } from '@/services/analyticsService';
 
 const axisStyle = { fontSize: 12, fill: '#64748b' } as const;
@@ -129,6 +131,69 @@ export function SubjectBarChart({
               <Cell key={entry.subject} fill={barColors[index % barColors.length]} />
             ))}
           </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export function ScoreDistributionChart({ data }: { data: ScoreBucket[] }) {
+  return (
+    <div className="h-64 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" strokeOpacity={0.2} vertical={false} />
+          <XAxis
+            dataKey="label"
+            tick={axisStyle}
+            tickLine={false}
+            axisLine={false}
+            interval={0}
+          />
+          <YAxis
+            allowDecimals={false}
+            tick={axisStyle}
+            tickLine={false}
+            axisLine={false}
+          />
+          <Tooltip
+            contentStyle={tooltipStyle}
+            formatter={(value) => [`${String(value)} attempt${String(value) === '1' ? '' : 's'}`, 'Count']}
+          />
+          <Bar dataKey="count" fill="#a78bfa" radius={[6, 6, 0, 0]} barSize={36} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export function TimePerTestChart({ data }: { data: TimePerTest[] }) {
+  const height = Math.max(180, data.length * 40);
+  return (
+    <div className="w-full" style={{ height }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} layout="vertical" margin={{ top: 4, right: 20, left: 8, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" strokeOpacity={0.2} horizontal={false} />
+          <XAxis
+            type="number"
+            tick={axisStyle}
+            tickLine={false}
+            axisLine={false}
+            tickFormatter={(value: number) => formatDuration(value)}
+          />
+          <YAxis
+            type="category"
+            dataKey="testTitle"
+            width={150}
+            tick={axisStyle}
+            tickLine={false}
+            axisLine={false}
+          />
+          <Tooltip
+            contentStyle={tooltipStyle}
+            formatter={(value) => [formatDuration(Number(value)), 'Average time']}
+          />
+          <Bar dataKey="averageTimeSeconds" fill="#fb923c" radius={[0, 6, 6, 0]} barSize={18} />
         </BarChart>
       </ResponsiveContainer>
     </div>

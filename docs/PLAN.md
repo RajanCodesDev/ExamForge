@@ -235,14 +235,55 @@ renders the exact snapshot used for scoring. **Verified 2026-12-03.**
 
 ## Phase 5 — Dashboard, analytics, history
 
-- [ ] Real dashboard metrics from persisted results
-- [ ] Recent attempts, resume interrupted attempts, weak topics
-- [ ] Recharts score trend, accuracy, distribution, subject performance, time usage
-- [ ] Analytics page with date/test filters and empty states
-- [ ] Attempt history with drill-down
-- [ ] Unit tests for metric aggregation; E2E for charts with seeded attempts
+- [x] Real dashboard metrics from persisted results
+- [x] Recent attempts, resume interrupted attempts, weak topics
+- [x] Recharts score trend, accuracy, distribution, subject performance, time usage
+- [x] Analytics page with date/test filters and empty states
+- [x] Attempt history with drill-down
+- [~] Unit tests for metric aggregation complete; E2E for charts still blocked (manual
+      disposable-origin browser journey used instead)
 
 **Exit criteria:** every number and chart traces to database rows; no placeholder data.
+
+- `src/domain/analytics.ts` defines the metric semantics: unweighted average attempt
+  percentage, marks-weighted percentage, pooled answer accuracy (unanswered excluded),
+  average attempt accuracy, pooled subject/topic accuracy, time per test, score
+  distribution, and progression. Topics with no attempted answers are excluded from the
+  weak-topic ranking.
+- `AttemptRepository.listResultDetails` joins results to the immutable version
+  definition (`json_extract(definition_json, '$.title'/'$.subject')`), so later renames
+  and archiving cannot relabel historical attempts. `listHistoryPage` performs
+  database-side search, status filtering, total counting, and stable
+  `started_at DESC, id DESC` pagination; the history page renders 20 rows per page.
+- `analyticsService` filters calendar-day ranges in local time, orders results by
+  `created_at`/`attempt_id`, returns explicit metric fields, and drops the duplicate test
+  library fetch.
+- Dashboard gained completed-test/attempt/in-progress counts, weighted score, subject
+  performance, quick access, and a version-aware recent list. Analytics gained improvement
+  and regression, correct/incorrect/unanswered breakdown, score distribution, and time
+  per test. History gained version labels, status badges, search/status filters, and
+  pagination.
+- `tests/domain/analytics.test.ts` (9 tests) covers empty history, differing max marks,
+  unweighted vs weighted vs accuracy semantics, negative marks, duplicate/zero-attempt
+  tags, subject pooling, time aggregation, distribution boundaries, and progression
+  directions.
+- `tests/services/analyticsFlow.test.ts` (7 tests) covers a persisted multi-version flow:
+  archived tests retained in history/analytics but excluded from availability, interrupted
+  attempts resumable, version-snapshot labels, subject/topic/outcome totals, local date
+  filters, deterministic tie ordering over 27 attempts, history search/status/pagination,
+  user isolation, and previous-attempt comparison.
+- Gates: `npm run typecheck`, `npm run lint`, `npm test` (13 files, 97 tests),
+  `npm run build:web`, and `npm run build:desktop` all pass.
+- Browser smoke on a disposable `127.0.0.1:5173` origin (`phase5.audit`): imported
+  `sample-general-knowledge`, left and resumed an interrupted attempt, submitted 4/16
+  (25%, 66.7% accuracy), retook it for 6/16 (37.5%, 100% accuracy), and verified the
+  dashboard (31.3% average and weighted, 83.3% pooled accuracy, 1 in-progress), analytics
+  (+12.5 points vs previous; all charts, response totals, score bands, subject and time
+  sections), history (three rows, in-progress Resume, Review drill-down, search and status
+  filters, paging controls), a `2026-12-04` date filter empty state, and archive behavior
+  (available tests 0 while all attempts remained readable and the archived in-progress
+  attempt still resumed). The disposable IndexedDB was removed afterwards.
+- Open: Playwright E2E still has no config/browsers, so the journey was manual.
 
 ## Phase 6 — Accounts and local leaderboard
 
@@ -303,7 +344,7 @@ Android project syncs. APK/AAB is only marked done if actually built.
 | `chore(dev): LAN dev/preview scripts and plain-HTTP crypto` | dev tooling | done — LAN smoke + crypto tests |
 | `feat(exam): renderers, palette, timer, autosave, recovery` | Phase 3 | done — 56 tests + browser smoke |
 | `feat(scoring): submission, results, review` | Phase 4 | done — 81 tests + browser smoke |
-| `feat(analytics): dashboard, analytics, history` | Phase 5 | metric tests |
+| `feat(analytics): dashboard, analytics, history` | Phase 5 | done — 97 tests + browser smoke |
 | `feat(accounts): local auth, profile, leaderboard` | Phase 6 | auth tests |
 | `build(platforms): PWA, Electron, Capacitor packaging` | Phase 7 | available smoke tests |
 | `test(qa): E2E coverage and release fixes` | Phase 8 | full suite |
