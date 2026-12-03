@@ -35,6 +35,7 @@ import { useCurrentUser } from '@/stores/auth';
 import { QuestionReview } from '@/features/exam/QuestionView';
 import { cn } from '@/lib/cn';
 import { findPreviousAttempt } from './comparison';
+import { ExportResultButton } from './ExportResultButton';
 import {
   buildReviewCounts,
   filterReviewQuestions,
@@ -159,6 +160,7 @@ function ResultsContent({
                   Test details
                 </Link>
               </Button>
+              <ExportResultButton attemptId={result.attemptId} />
               <Button onClick={() => onRetake(context.test.id)} disabled={retaking}>
                 {retaking ? <Spinner /> : <RotateCcw />}
                 Retake test

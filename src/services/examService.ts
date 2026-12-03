@@ -10,9 +10,16 @@ import type {
   AttemptWithContext,
   ResumedAttempt,
   TestVersion,
+  User,
 } from '@/domain/entities';
 import { AlreadySubmittedError, AppError, NotFoundError } from '@/domain/errors';
 import { aggregateAttemptResult } from '@/domain/scoring';
+import {
+  buildResultExport,
+  resultExportFileName,
+  serialiseResultExport,
+  type ResultExport,
+} from '@/domain/resultExport';
 import { buildQuestionSnapshots } from '@/domain/test/snapshots';
 import { createDeadlineIso, timeTakenSeconds } from '@/domain/timer';
 import { isoAt, nowIso, uuid } from '@/lib/id';
@@ -196,6 +203,29 @@ export class ExamService {
     const result = await this.attempts.getResult(attemptId, userId);
     if (!result) throw new NotFoundError('That result could not be found');
     return result;
+  }
+
+  /**
+   * Builds a validated, versioned export from the immutable attempt snapshot. The
+   * current `tests` row is never consulted, so a later test update cannot rewrite a
+   * historical result.
+   */
+  async exportResult(
+    userId: string,
+    attemptId: string,
+    user: Pick<User, 'username' | 'profileCode'>,
+    appVersion: string,
+  ): Promise<{ payload: ResultExport; json: string; fileName: string }> {
+    const [context, result] = await Promise.all([
+      this.getAttempt(userId, attemptId),
+      this.getResult(userId, attemptId),
+    ]);
+    const payload = buildResultExport({ context, result, user, appVersion });
+    return {
+      payload,
+      json: serialiseResultExport(payload),
+      fileName: resultExportFileName(payload),
+    };
   }
 
   async history(userId: string): Promise<AttemptHistoryItem[]> {

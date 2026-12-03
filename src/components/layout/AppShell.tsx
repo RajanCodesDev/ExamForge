@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
   BookOpenCheck,
+  HelpCircle,
   History,
   LayoutDashboard,
   LogOut,
@@ -30,7 +31,6 @@ interface NavItem {
   label: string;
   icon: LucideIcon;
   end?: boolean;
-  adminOnly?: boolean;
 }
 
 const primaryNav: NavItem[] = [
@@ -39,11 +39,12 @@ const primaryNav: NavItem[] = [
   { to: '/history', label: 'Attempt history', icon: History },
   { to: '/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
-  { to: '/import', label: 'Import tests', icon: Upload, adminOnly: true },
+  { to: '/import', label: 'Import tests', icon: Upload },
 ];
 
 const secondaryNav: NavItem[] = [
   { to: '/profile', label: 'Profile', icon: UserRound },
+  { to: '/help', label: 'Help', icon: HelpCircle },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -84,11 +85,9 @@ function Brand() {
 }
 
 function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
-  const user = useAuthStore((state) => state.user);
   return (
     <nav className="space-y-1" aria-label="Primary">
       {items.map((item) => {
-        if (item.adminOnly && user?.role !== 'admin') return null;
         const Icon = item.icon;
         return (
           <NavLink
@@ -156,7 +155,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
             }}
           >
             <LogOut />
-            Sign out
+            Switch profile / sign out
           </Button>
         </div>
       ) : null}

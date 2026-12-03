@@ -8,17 +8,20 @@ describe('database migrations', () => {
     const driver = await createMemoryDriver();
 
     const first = await migrate(driver);
-    expect(first.appliedVersions).toEqual([1]);
-    expect(first.currentVersion).toBe(1);
+    expect(first.appliedVersions).toEqual([1, 2]);
+    expect(first.currentVersion).toBe(2);
 
     const second = await migrate(driver);
     expect(second.appliedVersions).toEqual([]);
-    expect(second.currentVersion).toBe(1);
+    expect(second.currentVersion).toBe(2);
 
     const applied = await driver.select<{ version: number; name: string }>(
       'SELECT version, name FROM schema_migrations ORDER BY version',
     );
-    expect(applied).toEqual([{ version: 1, name: 'initial_schema' }]);
+    expect(applied).toEqual([
+      { version: 1, name: 'initial_schema' },
+      { version: 2, name: 'local_profiles_and_attempt_integrity' },
+    ]);
 
     const tables = await driver.select<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -65,7 +68,7 @@ describe('database migrations', () => {
     await migrate(driver);
     const users = await driver.select<{ count: number }>('SELECT COUNT(*) AS count FROM users');
     expect(users[0]?.count).toBe(1);
-    expect(migrations).toHaveLength(1);
+    expect(migrations).toHaveLength(2);
 
     await driver.close();
   });
@@ -80,17 +83,17 @@ describe('database migrations', () => {
                '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
     );
 
-    // The release ships schema v1 only. This synthetic v2 exercises the production
+    // The release ships schema v2. This synthetic v3 exercises the production
     // migration runner's forward path, ordering, transaction, and data preservation.
-    const versionTwo: Migration = {
-      version: 2,
+    const versionThree: Migration = {
+      version: 3,
       name: 'synthetic_forward_migration',
       statements: ['ALTER TABLE users ADD COLUMN nickname TEXT'],
     };
 
-    const result = await migrate(driver, [...migrations, versionTwo]);
-    expect(result.appliedVersions).toEqual([2]);
-    expect(result.currentVersion).toBe(2);
+    const result = await migrate(driver, [...migrations, versionThree]);
+    expect(result.appliedVersions).toEqual([3]);
+    expect(result.currentVersion).toBe(3);
 
     const users = await driver.select<{ id: string; username: string; nickname: string | null }>(
       'SELECT id, username, nickname FROM users ORDER BY id',
@@ -102,7 +105,8 @@ describe('database migrations', () => {
     );
     expect(applied).toEqual([
       { version: 1, name: 'initial_schema' },
-      { version: 2, name: 'synthetic_forward_migration' },
+      { version: 2, name: 'local_profiles_and_attempt_integrity' },
+      { version: 3, name: 'synthetic_forward_migration' },
     ]);
 
     await driver.close();

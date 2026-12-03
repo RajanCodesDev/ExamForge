@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { writeFile } from 'node:fs/promises';
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import Database from 'better-sqlite3';
 import { migrate } from '../src/data/sqlite/migrate';
@@ -112,9 +113,10 @@ function registerIpc(): void {
     async (event, suggestedName: string): Promise<{ saved: boolean; path?: string }> => {
       assertTrustedSender(event);
       if (!database) throw new Error('Database is not ready');
+      if (typeof suggestedName !== 'string') throw new Error('Backup name must be a string');
       const options = {
         title: 'Save ExamForge database backup',
-        defaultPath: suggestedName,
+        defaultPath: path.basename(suggestedName),
         filters: [{ name: 'SQLite database', extensions: ['sqlite', 'db'] }],
       };
       const result = mainWindow
@@ -122,6 +124,41 @@ function registerIpc(): void {
         : await dialog.showSaveDialog(options);
       if (result.canceled || !result.filePath) return { saved: false };
       await database.backup(result.filePath);
+      return { saved: true, path: result.filePath };
+    },
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.saveText,
+    async (
+      event,
+      suggestedName: string,
+      content: string,
+      options?: { title?: string; mimeType?: string },
+    ): Promise<{ saved: boolean; path?: string }> => {
+      assertTrustedSender(event);
+      if (typeof suggestedName !== 'string' || typeof content !== 'string') {
+        throw new Error('File exports require a name and text content');
+      }
+      // The renderer chooses a display name only; it can never choose the directory.
+      // eslint-disable-next-line no-control-regex
+      const fileName = path.basename(suggestedName).replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-');
+      if (!fileName || fileName.startsWith('.')) throw new Error('Invalid file name');
+      if (content.length > 25_000_000) throw new Error('File export exceeds the 25 MB limit');
+      const extension = path.extname(fileName).replace('.', '') || 'json';
+      const result = mainWindow
+        ? await dialog.showSaveDialog(mainWindow, {
+            title: options?.title ?? 'Save ExamForge export',
+            defaultPath: path.join(app.getPath('documents'), fileName),
+            filters: [{ name: 'ExamForge export', extensions: [extension] }],
+          })
+        : await dialog.showSaveDialog({
+            title: options?.title ?? 'Save ExamForge export',
+            defaultPath: path.join(app.getPath('documents'), fileName),
+            filters: [{ name: 'ExamForge export', extensions: [extension] }],
+          });
+      if (result.canceled || !result.filePath) return { saved: false };
+      await writeFile(result.filePath, content, 'utf8');
       return { saved: true, path: result.filePath };
     },
   );

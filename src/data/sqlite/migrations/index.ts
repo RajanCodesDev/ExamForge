@@ -205,11 +205,62 @@ const initialSchema: string[] = [
     BEGIN SELECT RAISE(ABORT, 'answers of a submitted attempt cannot be deleted'); END`,
 ];
 
+/**
+ * Local profiles add optional passwordless identities, initials, a short public profile
+ * code, and an optional PIN hash. Existing rows are backfilled in place: no table is
+ * dropped or recreated, so every attempt, version, and result keeps its foreign keys.
+ *
+ * The partial unique index closes the race that allowed two concurrent starts to create
+ * duplicate in-progress attempts for one profile and test. Older duplicates (if any) are
+ * preserved as abandoned attempts rather than deleted.
+ */
+const localProfilesAndIntegrity: string[] = [
+  `ALTER TABLE users ADD COLUMN initials TEXT`,
+  `ALTER TABLE users ADD COLUMN profile_code TEXT`,
+  `ALTER TABLE users ADD COLUMN pin_hash TEXT`,
+  `ALTER TABLE users ADD COLUMN is_passwordless INTEGER NOT NULL DEFAULT 0 CHECK (is_passwordless IN (0, 1))`,
+
+  `UPDATE users
+   SET initials = UPPER(SUBSTR(REPLACE(username, ' ', ''), 1, 2))
+   WHERE initials IS NULL OR TRIM(initials) = ''`,
+  `UPDATE users
+   SET profile_code = 'P-' || UPPER(SUBSTR(REPLACE(id, '-', ''), 1, 8))
+   WHERE profile_code IS NULL OR TRIM(profile_code) = ''`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_profile_code ON users (profile_code)`,
+
+  `CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY NOT NULL,
+    value_json TEXT NOT NULL CHECK (json_valid(value_json)),
+    updated_at TEXT NOT NULL
+  )`,
+
+  `UPDATE test_attempts
+   SET status = 'abandoned'
+   WHERE status = 'in_progress'
+     AND EXISTS (
+       SELECT 1 FROM test_attempts newer
+       WHERE newer.user_id = test_attempts.user_id
+         AND newer.test_id = test_attempts.test_id
+         AND newer.status = 'in_progress'
+         AND (
+           newer.started_at > test_attempts.started_at
+           OR (newer.started_at = test_attempts.started_at AND newer.id > test_attempts.id)
+         )
+     )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_attempts_one_in_progress
+   ON test_attempts (user_id, test_id) WHERE status = 'in_progress'`,
+];
+
 export const migrations: Migration[] = [
   {
     version: 1,
     name: 'initial_schema',
     statements: initialSchema,
+  },
+  {
+    version: 2,
+    name: 'local_profiles_and_attempt_integrity',
+    statements: localProfilesAndIntegrity,
   },
 ];
 

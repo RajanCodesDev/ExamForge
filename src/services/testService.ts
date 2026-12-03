@@ -11,7 +11,6 @@ import type {
   TestPreview,
   TestSummary,
 } from '@/domain/entities';
-import { assertAdmin } from '@/domain/authz';
 import { AppError, NotFoundError } from '@/domain/errors';
 import {
   buildPreview,
@@ -49,9 +48,14 @@ export class TestService {
     private readonly users: UserRepository,
   ) {}
 
-  private async requireAdmin(userId: string): Promise<StoredUser> {
+  /**
+   * Import and library management are available to every local profile. The service
+   * still verifies that the caller is a real stored user so a fabricated id cannot
+   * write rows that point at a missing foreign key.
+   */
+  private async requireUser(userId: string): Promise<StoredUser> {
     const user = await this.users.findById(userId);
-    assertAdmin(user);
+    if (!user) throw new AppError('Sign in with a local profile first', 'forbidden');
     return user;
   }
 
@@ -68,7 +72,7 @@ export class TestService {
   }
 
   async imports(userId: string, limit = 100): Promise<TestImportRecord[]> {
-    await this.requireAdmin(userId);
+    await this.requireUser(userId);
     return this.tests.listImports(limit);
   }
 
@@ -144,7 +148,7 @@ export class TestService {
   }
 
   async import(text: string, userId: string): Promise<ImportServiceResult> {
-    await this.requireAdmin(userId);
+    await this.requireUser(userId);
     const inspection = await this.inspect(text);
     if (!inspection.ok || !inspection.preview) {
       const message =
@@ -183,7 +187,7 @@ export class TestService {
   }
 
   async setArchived(actorId: string, testId: string, archived: boolean): Promise<void> {
-    await this.requireAdmin(actorId);
+    await this.requireUser(actorId);
     await this.tests.setArchived(testId, archived ? nowIso() : null);
   }
 
@@ -196,7 +200,7 @@ export class TestService {
     testId: string,
     versionNumber?: number,
   ): Promise<TestExportResult> {
-    await this.requireAdmin(actorId);
+    await this.requireUser(actorId);
     const detail = await this.tests.getDetail(actorId, testId);
     if (!detail) throw new NotFoundError('That test no longer exists');
 

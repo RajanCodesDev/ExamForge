@@ -7,7 +7,7 @@ import { NativeLifecycle } from '@/app/NativeLifecycle';
 import { ServiceWorkerUpdateNotice } from '@/app/ServiceWorkerUpdateNotice';
 import { ServicesProvider } from '@/app/ServicesProvider';
 import { ThemeManager } from '@/app/ThemeManager';
-import { RedirectIfAuthed, RequireAdmin, RequireAuth } from '@/app/guards';
+import { RedirectIfAuthed, RequireAuth } from '@/app/guards';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/feedback';
@@ -27,6 +27,9 @@ const ExamPage = lazy(async () => ({
 }));
 const HistoryPage = lazy(async () => ({
   default: (await import('@/features/history/HistoryPage')).HistoryPage,
+}));
+const HelpPage = lazy(async () => ({
+  default: (await import('@/features/help/HelpPage')).HelpPage,
 }));
 const ImportPage = lazy(async () => ({
   default: (await import('@/features/import/ImportPage')).ImportPage,
@@ -125,18 +128,12 @@ export function App() {
               <Route index element={<DashboardPage />} />
               <Route path="/tests" element={<TestsPage />} />
               <Route path="/tests/:testId" element={<TestDetailPage />} />
-              <Route
-                path="/import"
-                element={
-                  <RequireAdmin>
-                    <ImportPage />
-                  </RequireAdmin>
-                }
-              />
+              <Route path="/import" element={<ImportPage />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/analytics" element={<AnalyticsPage />} />
               <Route path="/leaderboard" element={<LeaderboardPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/help" element={<HelpPage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>
 

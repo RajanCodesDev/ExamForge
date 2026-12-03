@@ -34,12 +34,21 @@ export interface UserRepository {
     passwordHash: string;
     createdAt: string;
   }): Promise<UserRole>;
+  createPasswordless(input: {
+    id: string;
+    username: string;
+    email: string;
+    initials: string;
+    createdAt: string;
+    pinHash: string | null;
+  }): Promise<User>;
   findById(id: string): Promise<StoredUser | null>;
   findByUsernameOrEmail(identifier: string): Promise<StoredUser | null>;
   listPublic(): Promise<User[]>;
   usernameExists(username: string): Promise<boolean>;
   emailExists(email: string): Promise<boolean>;
   updatePassword(userId: string, passwordHash: string, updatedAt: string): Promise<void>;
+  updatePin(userId: string, pinHash: string | null, updatedAt: string): Promise<void>;
 }
 
 export interface ImportDefinitionInput {

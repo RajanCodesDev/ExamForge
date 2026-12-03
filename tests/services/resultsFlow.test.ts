@@ -4,6 +4,7 @@ import type { WebSqliteDriver } from '@/data/sqlite/webDriver';
 import type { User } from '@/domain/entities';
 import { AlreadySubmittedError } from '@/domain/errors';
 import { testDefinitionSchema } from '@/domain/test/schema';
+import { resultExportSchema } from '@/domain/resultExport';
 import { createAppServices, type AppServices } from '@/services';
 import { correctResponse, readSample, readSampleText } from '../helpers/samples';
 import { createMemoryDriver } from '../helpers/sqlite';
@@ -454,5 +455,63 @@ describe('result persistence and immutability', () => {
     expect(history.filter((item) => item.testId === testId).map((item) => item.testVersion)).toEqual(
       [2, 1],
     );
+  });
+});
+
+describe('versioned result export', () => {
+  it('exports the immutable attempt snapshot and validates every field', async () => {
+    const definition = mixedDefinition();
+    definition.id = 'phase4-export';
+    definition.title = '??????? ???????';
+    const testId = await importDefinition(definition);
+
+    const started = await services.exam.startOrResume(student.id, testId);
+    await saveResponse(started.attemptId, 'q1', { optionId: 'a' });
+    const opened = await services.exam.getAttempt(student.id, started.attemptId);
+    const submitted = await services.exam.submit(
+      student.id,
+      started.attemptId,
+      'manual',
+      Date.parse(opened.attempt.startedAt) + 30_000,
+    );
+
+    // Change the live library title and import a v2 with different wording. The export
+    // must still describe the v1 snapshot that scored this attempt.
+    const v2 = structuredClone(definition);
+    v2.version = 2;
+    v2.title = 'Renamed after the attempt';
+    await services.testLibrary.import(JSON.stringify(v2), admin.id);
+
+    const exported = await services.exam.exportResult(
+      student.id,
+      submitted.attemptId,
+      student,
+      '1.1.0-test',
+    );
+
+    expect(exported.fileName).toMatch(/^examforge-result-.+-v1-.+\.json$/);
+    expect(exported.payload.test.title).toBe('??????? ???????');
+    expect(exported.payload.test.version).toBe(1);
+    expect(exported.payload.attempt.timeTakenSeconds).toBe(30);
+    expect(exported.payload.questions).toHaveLength(6);
+    expect(exported.payload.questions[0]).toMatchObject({
+      questionId: 'q1',
+      status: 'correct',
+      marksAwarded: 4,
+      selectedAnswer: { optionId: 'a' },
+      correctAnswer: { optionId: 'a' },
+    });
+    expect(exported.payload.questions[3]).toMatchObject({
+      questionId: 'q4',
+      status: 'unanswered',
+      selectedAnswer: null,
+    });
+
+    const roundTrip: unknown = JSON.parse(exported.json);
+    expect(resultExportSchema.safeParse(roundTrip).success).toBe(true);
+    expect(exported.json).toContain('??????? ???????');
+    expect(exported.json).not.toContain('Renamed after the attempt');
+    expect(exported.json).not.toContain('password');
+    expect(exported.json).not.toContain('@example.com');
   });
 });

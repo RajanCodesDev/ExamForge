@@ -10,10 +10,18 @@ export interface User {
   email: string;
   role: UserRole;
   createdAt: string;
+  /** Short public code shown on profile cards (for example P-1A2B3C4D). */
+  profileCode: string;
+  initials: string;
+  /** Passwordless local profiles switch without entering a password. */
+  passwordless: boolean;
+  /** True when the profile has an optional PIN configured. The hash is never exposed. */
+  hasPin: boolean;
 }
 
 export interface StoredUser extends User {
   passwordHash: string;
+  pinHash: string | null;
 }
 
 export type AttemptStatus = 'in_progress' | 'submitted' | 'abandoned';

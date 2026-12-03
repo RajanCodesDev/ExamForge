@@ -28,6 +28,12 @@ leaderboard, platform packaging, and QA/release.
 - SQLite schema v1 with forward-only migrations, foreign keys, indexes, and immutability
   triggers.
 
+## 1.1 deferred administrator features
+
+Import and library access are intentionally available to every local profile. Administrator
+accounts, an administrator dashboard, distribution workflows, user management, and global
+permissions remain intentionally deferred.
+
 ## Quick start
 
 Prerequisites: Node.js 24+ and npm 11+.

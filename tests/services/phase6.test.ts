@@ -217,48 +217,54 @@ describe('accounts and session identity', () => {
   });
 });
 
-describe('administrator authorization at the service boundary', () => {
-  it('rejects imports, import history, archive, and export for students', async () => {
-    const text = JSON.stringify(definition('phase6-denied', 'Denied', 'General Knowledge'));
+describe('library access for every local profile', () => {
+  it('allows a student profile to import, read history, archive, and export', async () => {
+    const text = JSON.stringify(definition('phase6-shared', 'Shared library', 'General Knowledge'));
 
-    await expect(services.testLibrary.import(text, student.id)).rejects.toMatchObject({
-      code: 'forbidden',
-    });
-    await expect(services.testLibrary.imports(student.id)).rejects.toMatchObject({
+    const imported = await services.testLibrary.import(text, student.id);
+    expect(imported.status).toBe('imported');
+    expect(await services.testLibrary.imports(student.id)).not.toHaveLength(0);
+
+    await services.testLibrary.setArchived(student.id, imported.testId, true);
+    expect(
+      (await services.testLibrary.list(student.id, { includeArchived: true })).find(
+        (row) => row.id === imported.testId,
+      )?.archivedAt,
+    ).not.toBeNull();
+    await services.testLibrary.setArchived(student.id, imported.testId, false);
+
+    const exported = await services.testLibrary.exportDefinition(
+      student.id,
+      imported.testId,
+      1,
+    );
+    expect(JSON.parse(exported.json)).toMatchObject({ id: 'phase6-shared', version: 1 });
+  });
+
+  it('still rejects writes that name a profile which does not exist', async () => {
+    await expect(services.testLibrary.imports('missing-profile-id')).rejects.toMatchObject({
       code: 'forbidden',
     });
     await expect(
-      services.testLibrary.setArchived(student.id, testId, true),
-    ).rejects.toMatchObject({ code: 'forbidden' });
-    await expect(
-      services.testLibrary.exportDefinition(student.id, testId),
+      services.testLibrary.import(
+        JSON.stringify(definition('phase6-ghost', 'Ghost', 'General Knowledge')),
+        'missing-profile-id',
+      ),
     ).rejects.toMatchObject({ code: 'forbidden' });
   });
 
-  it('exports the immutable version definition for an administrator', async () => {
-    const exported = await services.testLibrary.exportDefinition(admin.id, testId, 1);
-    const parsed = JSON.parse(exported.json) as { id: string; title: string; version: number };
-    expect(exported.fileName).toBe('phase-6-general-v1.json');
-    expect(exported.version).toBe(1);
-    expect(parsed).toMatchObject({
-      id: 'phase6-general',
-      title: 'Phase 6 General',
-      version: 1,
-    });
-  });
-
-  it('allows an administrator to archive and restore without deleting history', async () => {
+  it('archives and restores without deleting history', async () => {
     await services.testLibrary.setArchived(admin.id, testId, true);
-    expect(await services.testLibrary.list(student.id)).toHaveLength(0);
+    expect(await services.testLibrary.list(student.id)).toHaveLength(1);
     expect(
       await services.testLibrary.list(student.id, { includeArchived: true }),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
     await expect(services.exam.startOrResume(other.id, testId)).rejects.toMatchObject({
       code: 'test_archived',
     });
 
     await services.testLibrary.setArchived(admin.id, testId, false);
-    expect(await services.testLibrary.list(student.id)).toHaveLength(1);
+    expect(await services.testLibrary.list(student.id)).toHaveLength(2);
   });
 });
 
@@ -368,7 +374,7 @@ describe('user isolation, profile metrics, and leaderboard', () => {
 describe('authorization error type', () => {
   it('is a typed application error rather than a thrown string', async () => {
     try {
-      await services.testLibrary.imports(student.id);
+      await services.testLibrary.imports('missing-profile-id');
       throw new Error('Expected authorization to fail');
     } catch (error) {
       expect(error).toBeInstanceOf(AppError);

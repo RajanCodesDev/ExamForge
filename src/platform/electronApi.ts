@@ -17,6 +17,13 @@ export interface ElectronDbBridge {
 export interface ElectronApi {
   platform: 'electron';
   db: ElectronDbBridge;
+  files: {
+    saveText(
+      suggestedName: string,
+      content: string,
+      options?: { title?: string; mimeType?: string },
+    ): Promise<{ saved: boolean; path?: string }>;
+  };
 }
 
 declare global {

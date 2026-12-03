@@ -9,10 +9,28 @@ interface UserRow {
   passwordHash: string;
   role: string;
   createdAt: string;
+  initials: string | null;
+  profileCode: string | null;
+  pinHash: string | null;
+  isPasswordless: number | boolean;
+}
+
+function toBoolean(value: number | boolean | null | undefined): boolean {
+  return value === true || value === 1;
+}
+
+function defaultInitials(username: string): string {
+  const cleaned = username.replace(/[^A-Za-z0-9]/g, '');
+  return (cleaned.slice(0, 2) || 'EF').toUpperCase();
+}
+
+export function publicProfileCode(id: string): string {
+  return `P-${id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 }
 
 function mapUser(row: UserRow): StoredUser {
   const role: UserRole = row.role === 'admin' ? 'admin' : 'student';
+  const passwordless = toBoolean(row.isPasswordless);
   return {
     id: row.id,
     username: row.username,
@@ -20,6 +38,11 @@ function mapUser(row: UserRow): StoredUser {
     passwordHash: row.passwordHash,
     role,
     createdAt: row.createdAt,
+    initials: row.initials?.trim() || defaultInitials(row.username),
+    profileCode: row.profileCode?.trim() || publicProfileCode(row.id),
+    passwordless,
+    hasPin: Boolean(row.pinHash),
+    pinHash: row.pinHash,
   };
 }
 
@@ -30,11 +53,17 @@ function toPublicUser(user: StoredUser): User {
     email: user.email,
     role: user.role,
     createdAt: user.createdAt,
+    initials: user.initials,
+    profileCode: user.profileCode,
+    passwordless: user.passwordless,
+    hasPin: user.hasPin,
   };
 }
 
 const SELECT_USER = `
-  SELECT id, username, email, password_hash AS passwordHash, role, created_at AS createdAt
+  SELECT id, username, email, password_hash AS passwordHash, role, created_at AS createdAt,
+         initials, profile_code AS profileCode, pin_hash AS pinHash,
+         is_passwordless AS isPasswordless
   FROM users
 `;
 
@@ -54,18 +83,58 @@ export class SqliteUserRepository implements UserRepository {
     createdAt: string;
   }): Promise<UserRole> {
     await this.db.execute(
-      `INSERT INTO users (id, username, email, password_hash, role, created_at, updated_at)
+      `INSERT INTO users
+         (id, username, email, password_hash, role, created_at, updated_at,
+          initials, profile_code, pin_hash, is_passwordless)
        VALUES (
          ?, ?, ?, ?,
          (SELECT CASE WHEN COUNT(*) = 0 THEN 'admin' ELSE 'student' END FROM users),
-         ?, ?
+         ?, ?, ?, ?, NULL, 0
        )`,
-      [input.id, input.username, input.email, input.passwordHash, input.createdAt, input.createdAt],
+      [
+        input.id,
+        input.username,
+        input.email,
+        input.passwordHash,
+        input.createdAt,
+        input.createdAt,
+        defaultInitials(input.username),
+        publicProfileCode(input.id),
+      ],
     );
     const rows = await this.db.select<{ role: string }>('SELECT role FROM users WHERE id = ?', [
       input.id,
     ]);
     return rows[0]?.role === 'admin' ? 'admin' : 'student';
+  }
+
+  async createPasswordless(input: {
+    id: string;
+    username: string;
+    email: string;
+    initials: string;
+    createdAt: string;
+    pinHash: string | null;
+  }): Promise<User> {
+    await this.db.execute(
+      `INSERT INTO users
+         (id, username, email, password_hash, role, created_at, updated_at,
+          initials, profile_code, pin_hash, is_passwordless)
+       VALUES (?, ?, ?, '!passwordless', 'student', ?, ?, ?, ?, ?, 1)`,
+      [
+        input.id,
+        input.username,
+        input.email,
+        input.createdAt,
+        input.createdAt,
+        input.initials,
+        publicProfileCode(input.id),
+        input.pinHash,
+      ],
+    );
+    const created = await this.findById(input.id);
+    if (!created) throw new Error('Profile creation failed');
+    return toPublicUser(created);
   }
 
   async findById(id: string): Promise<StoredUser | null> {
@@ -113,8 +182,29 @@ export class SqliteUserRepository implements UserRepository {
       throw new Error('The account no longer exists');
     }
   }
+
+  async updatePin(userId: string, pinHash: string | null, updatedAt: string): Promise<void> {
+    const result = await this.db.execute(
+      'UPDATE users SET pin_hash = ?, updated_at = ? WHERE id = ?',
+      [pinHash, updatedAt, userId],
+    );
+    if (result.changes === 0) {
+      throw new Error('The account no longer exists');
+    }
+  }
 }
 
 export function userParams(user: StoredUser): SqlValue[] {
-  return [user.id, user.username, user.email, user.passwordHash, user.role, user.createdAt];
+  return [
+    user.id,
+    user.username,
+    user.email,
+    user.passwordHash,
+    user.role,
+    user.createdAt,
+    user.initials,
+    user.profileCode,
+    user.pinHash,
+    user.passwordless ? 1 : 0,
+  ];
 }

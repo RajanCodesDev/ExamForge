@@ -19,6 +19,7 @@ import { PageLoading, Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { ImportValidationResult } from '@/domain/entities';
 import { errorMessage } from '@/domain/errors';
+import { testSamples, type TestSample } from '@/domain/test/samples';
 import type { ImportServiceResult } from '@/services/testService';
 import { useAsync } from '@/hooks/useAsync';
 import { formatDateTime } from '@/lib/format';
@@ -90,6 +91,17 @@ export function ImportPage() {
     }
   }
 
+  function loadSample(sample: TestSample) {
+    // Samples are local data, not downloads: they populate the editor in place and clear
+    // any validation belonging to the previous text before validating the new content.
+    setText(sample.json);
+    setFileName(`${sample.key}.json`);
+    setInspection(null);
+    setResult(null);
+    toast.success(`${sample.name} sample loaded into the editor`);
+    void inspect(sample.json);
+  }
+
   const preview = inspection?.ok ? inspection.preview : undefined;
   const canImport = Boolean(preview) && inspection?.ok === true && !inspection.existingImport?.identical;
 
@@ -99,20 +111,43 @@ export function ImportPage() {
         title="Import a test"
         description="Select or paste a versioned JSON test. Validation runs before anything touches the database, and the write is atomic."
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" asChild>
-              <a href={`${import.meta.env.BASE_URL}samples/sample-general-knowledge.json`} download>
-                Sample: general
-              </a>
-            </Button>
-            <Button variant="outline" asChild>
-              <a href={`${import.meta.env.BASE_URL}samples/sample-technical.json`} download>
-                Sample: technical
-              </a>
+              <Link to="/help#json-format">Get JSON format</Link>
             </Button>
           </div>
         }
       />
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Load a sample into the editor</CardTitle>
+          <CardDescription>
+            Samples are stored inside the app, so they work offline and never open a download
+            or navigate away. Loading one replaces the editor text and resets old validation.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {testSamples.map((sample) => (
+            <div key={sample.key} className="flex flex-col gap-2 rounded-lg border p-3">
+              <div>
+                <p className="text-sm font-medium">{sample.name}</p>
+                <p className="text-xs text-muted-foreground">{sample.description}</p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-auto self-start"
+                onClick={() => loadSample(sample)}
+              >
+                <FileJson />
+                Load {sample.name}
+              </Button>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

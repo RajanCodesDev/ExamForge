@@ -5,4 +5,5 @@ export const IPC_CHANNELS = {
   export: 'examforge:db:export',
   info: 'examforge:db:info',
   saveBackup: 'examforge:db:save-backup',
+  saveText: 'examforge:files:save-text',
 } as const;

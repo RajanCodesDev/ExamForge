@@ -13,6 +13,7 @@ import { useAsync } from '@/hooks/useAsync';
 import { formatDateTime, formatDuration, formatPercent } from '@/lib/format';
 import { useCurrentUser } from '@/stores/auth';
 import type { AttemptStatus } from '@/domain/entities';
+import { ExportResultButton } from '@/features/results/ExportResultButton';
 
 const PAGE_SIZE = 20;
 
@@ -156,12 +157,20 @@ export function HistoryPage() {
                         </TableCell>
                         <TableCell className="text-right">
                           {item.status === 'submitted' ? (
-                            <Button variant="ghost" size="sm" asChild>
-                              <Link to={`/results/${item.attemptId}`}>
-                                Review
-                                <ArrowRight />
-                              </Link>
-                            </Button>
+                            <div className="flex justify-end gap-1">
+                              <ExportResultButton
+                                attemptId={item.attemptId}
+                                label="Export"
+                                variant="ghost"
+                                size="sm"
+                              />
+                              <Button variant="ghost" size="sm" asChild>
+                                <Link to={`/results/${item.attemptId}`}>
+                                  Review
+                                  <ArrowRight />
+                                </Link>
+                              </Button>
+                            </div>
                           ) : item.status === 'in_progress' ? (
                             <Button variant="ghost" size="sm" asChild>
                               <Link to={`/exam/${item.attemptId}`}>

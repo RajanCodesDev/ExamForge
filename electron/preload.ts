@@ -21,6 +21,13 @@ const api: ElectronApi = {
         path?: string;
       }>,
   },
+  files: {
+    saveText: (suggestedName: string, content: string, options?: { title?: string; mimeType?: string }) =>
+      ipcRenderer.invoke(IPC_CHANNELS.saveText, suggestedName, content, options) as Promise<{
+        saved: boolean;
+        path?: string;
+      }>,
+  },
 };
 
 contextBridge.exposeInMainWorld('examforge', api);
