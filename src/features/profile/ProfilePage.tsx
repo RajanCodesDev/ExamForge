@@ -22,7 +22,7 @@ import { PageLoading, Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { errorMessage } from '@/domain/errors';
 import { useAsync } from '@/hooks/useAsync';
-import { formatDate, formatPercent, initials } from '@/lib/format';
+import { formatDate, formatPercent } from '@/lib/format';
 import { useCurrentUser } from '@/stores/auth';
 
 export function ProfilePage() {
@@ -41,6 +41,21 @@ export function ProfilePage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [changing, setChanging] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [pin, setPin] = useState('');
+  const [pinBusy, setPinBusy] = useState(false);
+
+  async function handlePin(savePin: string | null) {
+    setPinBusy(true);
+    try {
+      await auth.setPin(user.id, savePin);
+      setPin('');
+      toast.success(savePin ? 'Profile PIN updated' : 'Profile PIN removed');
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setPinBusy(false);
+    }
+  }
 
   async function handlePasswordChange(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -82,7 +97,7 @@ export function ProfilePage() {
           <Card>
             <CardContent className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center">
               <div className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-xl font-semibold text-primary">
-                {initials(user.username)}
+                {user.initials}
               </div>
               <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -93,7 +108,7 @@ export function ProfilePage() {
                   </Badge>
                 </div>
                 <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
-                  <span className="flex items-center gap-1.5">
+                   <span className="flex items-center gap-1.5">
                     <Mail className="size-3.5" />
                     {user.email}
                   </span>
@@ -101,10 +116,49 @@ export function ProfilePage() {
                     <Calendar className="size-3.5" />
                     Account created {formatDate(user.createdAt)}
                   </span>
+                  <span className="font-mono text-xs">ID {user.profileCode}</span>
                 </div>
               </div>
             </CardContent>
           </Card>
+
+          {user.passwordless ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Optional profile PIN</CardTitle>
+                <CardDescription>
+                  PINs protect quick profile switching on this device. Only a salted hash is stored.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                <div className="flex-1 space-y-1.5">
+                  <Label htmlFor="profile-pin">New PIN (4–8 digits)</Label>
+                  <Input
+                    id="profile-pin"
+                    type="password"
+                    inputMode="numeric"
+                    value={pin}
+                    onChange={(event) => setPin(event.target.value)}
+                    maxLength={8}
+                    placeholder={user.hasPin ? 'Enter a new PIN' : 'Leave blank for no PIN'}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  disabled={pinBusy || !pin}
+                  onClick={() => void handlePin(pin)}
+                >
+                  {pinBusy ? <Spinner /> : <Lock />}
+                  Set PIN
+                </Button>
+                {user.hasPin ? (
+                  <Button type="button" variant="outline" disabled={pinBusy} onClick={() => void handlePin(null)}>
+                    Remove PIN
+                  </Button>
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : null}
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <StatCard

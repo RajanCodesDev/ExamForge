@@ -110,6 +110,7 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
   const submittedRef = useRef(false);
   const autoSubmitStarted = useRef(false);
   const saveSequence = useRef(0);
+  const pendingSave = useRef<Promise<void> | null>(null);
 
   const current = questions[currentIndex];
   const currentAnswer = current ? answers[current.id] ?? emptyAnswer() : emptyAnswer();
@@ -121,22 +122,33 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
       const sequence = ++saveSequence.current;
       setSaveState('saving');
       setSaveError(null);
-      try {
-        await exam.saveAnswer({
-          userId: user.id,
-          attemptId: attempt.id,
-          sourceQuestionId,
-          answer: value.answer,
-          isMarked: value.isMarked,
-          isVisited: value.isVisited,
-          currentQuestionIndex: index,
-        });
-        if (sequence === saveSequence.current) setSaveState('saved');
-      } catch (error) {
-        if (sequence === saveSequence.current) {
-          setSaveState('error');
-          setSaveError(errorMessage(error));
+      const operation = (async () => {
+        try {
+          await exam.saveAnswer({
+            userId: user.id,
+            attemptId: attempt.id,
+            sourceQuestionId,
+            answer: value.answer,
+            isMarked: value.isMarked,
+            isVisited: value.isVisited,
+            currentQuestionIndex: index,
+          });
+          if (sequence === saveSequence.current) setSaveState('saved');
+        } catch (error) {
+          if (sequence === saveSequence.current) {
+            setSaveState('error');
+            setSaveError(errorMessage(error));
+          }
+          throw error;
         }
+      })();
+      pendingSave.current = operation;
+      try {
+        await operation;
+      } catch {
+        // The error is shown in the save indicator; navigation/submit remains usable.
+      } finally {
+        if (pendingSave.current === operation) pendingSave.current = null;
       }
     },
     [attempt.id, exam, user.id],
@@ -149,6 +161,9 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
       setSubmitting(true);
       setTimerSubmitError(null);
       try {
+        // A click/expiry can race the last answer autosave. Flush it before scoring so
+        // the result includes the answer the student just entered.
+        await pendingSave.current;
         const result = await exam.submit(user.id, attempt.id, via);
         if (via === 'timer') toast.info('Time is up — your attempt was submitted automatically.');
         navigate(`/results/${result.attemptId}`, { replace: true });
