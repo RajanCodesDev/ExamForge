@@ -397,7 +397,7 @@ Android project syncs. APK/AAB is only marked done if actually built.
   JSON snapshot through the system share sheet and does not implement restore. Linux
   interactive UI testing and a true non-WSL Linux runner remain release follow-ups.
 
-Build instructions are recorded in [`BUILD.md`](BUILD.md).
+Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b8`.
 
 ## Phase 8 — QA and release
 
@@ -436,7 +436,7 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md).
 | `feat(scoring): submission, results, review` | Phase 4 | done — 81 tests + browser smoke |
 | `feat(analytics): dashboard, analytics, history` | Phase 5 | done — `be00c00`, 97 tests + browser smoke |
 | `feat(accounts): local auth, profile, leaderboard` | Phase 6 | done — `b70509c`, 110 tests + browser smoke |
-| `build(platforms): PWA, Electron, Capacitor packaging` | Phase 7 | available smoke tests |
+| `build(platforms): PWA, Electron, Capacitor packaging` | Phase 7 | done — `fd307b8`, platform smoke tests |
 | `test(qa): E2E coverage and release fixes` | Phase 8 | full suite |
 
 ## Open decisions / follow-ups
