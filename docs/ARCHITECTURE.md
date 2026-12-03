@@ -231,10 +231,15 @@ part of the future sync design.
   16-byte salt, Web Crypto) and stored as `pbkdf2_sha256$iterations$salt$hash`.
 - Constant-time comparison; passwords never leave the device or enter logs.
 - Session is a local user-id reference in `localStorage`; it is validated against the DB
-  at startup. There is no fake token auth.
-- First registered account is `admin`; later accounts are `student`. Admin owns import
-  and archive operations. Server mode will replace this with server-issued sessions.
+  at startup. There is no fake token auth. Password changes verify the current password
+  and re-hash with a fresh salt; the session itself is unchanged.
+- First registered account is `admin`; later accounts are `student`. Admin owns import,
+  archive/restore, import history, and test export. Authorization is enforced inside
+  `TestService` through `UserRepository`/`assertAdmin`, not only by route guards. Server
+  mode will replace this with server-issued sessions and role claims.
 - Every user-owned query takes `userId`; attempts/results are never read across users.
+  Registration and login use generic duplicate/credential messages to limit account
+  enumeration on a shared device.
 
 ## 9. Sync-ready future design
 
@@ -245,6 +250,11 @@ part of the future sync design.
 - Local writes are not gated on connectivity. A future outbox table can be added by
   migration without changing the exam engine.
 - Global leaderboard will be a server concern; the current UI labels rankings as local.
+  Local ranking keeps one best result per account and orders by the selected metric.
+  Raw score, accuracy, and completion time require a specific test because content and
+  maximum marks differ between tests; percentage may rank across tests. Test, subject,
+  and local-calendar-day filters are supported, with total deterministic tie-breaking by
+  percentage, score, accuracy, time, submission time, then attempt id.
 
 ## 10. UI architecture
 

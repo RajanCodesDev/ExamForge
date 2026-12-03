@@ -122,24 +122,26 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 
 ## Accounts
 
-- [~] Create, username, email, password, login, logout, profile, settings (register/login/
-      logout verified; profile/settings and two-user isolation pending)
-- [~] No plaintext passwords; secure hashing; input validation; isolation (hash and
-      validation verified; two-user isolation test pending)
+- [x] Create, username, email, password, login, logout, profile, settings (first-admin
+      provisioning, profile metrics, password change, theme persistence, and two-user
+      isolation verified)
+- [x] No plaintext passwords; secure hashing; input validation; isolation (PBKDF2-HMAC-
+      SHA256 with per-password salt, generic login/duplicate errors, service-boundary
+      authorization, ownership-scoped queries)
 - [x] Replaceable with server auth
 
 ## Leaderboard
 
-- [~] Rank by score/percentage/accuracy/time; configurable (percentage verified; other
-      metrics implemented, not exercised)
-- [~] Filter by test/subject/date
+- [x] Rank by score/percentage/accuracy/time; configurable (best result per account;
+      raw score/accuracy/time restricted to one test; percentage valid across tests)
+- [x] Filter by test/subject/date (local-calendar-day boundaries; deterministic tie-breaks)
 - [x] Clearly local-only; no global claims
 
 ## Admin/import UI
 
 - [x] Upload, validate, preview test/questions, errors/warnings, import
-- [~] Imported list, archive, export, versions, import history (history, versions, and
-      archive/retention UI verified; test export still pending)
+- [x] Imported list, archive/restore, export, versions, import history (admin enforced in
+      `TestService`, not only route guards; export uses the immutable stored version)
 - [x] No destructive modification when attempts exist (versions and attempt snapshots are
       immutable; v1 remained readable after a v2 import)
 
@@ -160,9 +162,12 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Integration: migrations, import transaction, attempt creation, autosave, recovery,
       submission, duplicate/abandoned submission, result persistence, ownership isolation,
       historical retrieval, v1 snapshot survival after a v2 import, version-aware
-      dashboard/analytics/history, archived retention, and paginated history
+      dashboard/analytics/history, archived retention, paginated history, first-admin
+      provisioning, duplicate accounts, generic credential errors, password change,
+      service-boundary admin authorization, immutable export, leaderboard metrics/filters/
+      tie-breaking, and profile metric persistence
 - [ ] E2E: 18-step workflow plus listed edge cases
-- [~] All critical tests green (13 files, 97 unit/integration tests pass; E2E and packaging
+- [~] All critical tests green (14 files, 110 unit/integration tests pass; E2E and packaging
       smoke still open)
 
 ## Deliverables/docs

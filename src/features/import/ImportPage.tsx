@@ -34,7 +34,7 @@ export function ImportPage() {
   const [result, setResult] = useState<ImportServiceResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
-  const imports = useAsync(() => testLibrary.imports(50), []);
+  const imports = useAsync(() => testLibrary.imports(user.id, 50), [user.id]);
 
   async function inspect(value: string) {
     setBusy(true);

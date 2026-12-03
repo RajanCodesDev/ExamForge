@@ -292,7 +292,7 @@ describe('dashboard, analytics, and history over persisted results', () => {
       startedAt: '2026-06-04T09:59:50.000Z',
       answer: (question) => correctResponse(question),
     });
-    await services.testLibrary.setArchived(historyTestId, true);
+    await services.testLibrary.setArchived(admin.id, historyTestId, true);
 
     other = await completeAttempt(services, otherStudent.id, algebraTestId, {
       submittedAt: '2026-06-05T10:00:00.000Z',

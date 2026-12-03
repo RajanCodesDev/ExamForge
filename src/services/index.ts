@@ -32,7 +32,7 @@ export async function createAppServices(driver: SqlDriver): Promise<AppServices>
   return {
     driver,
     auth: new AuthService(users),
-    testLibrary: new TestService(tests),
+    testLibrary: new TestService(tests, users),
     exam: new ExamService(tests, attempts),
     analytics: new AnalyticsService(tests, attempts),
     leaderboard: new LeaderboardService(leaderboardRepository),

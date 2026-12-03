@@ -1,12 +1,26 @@
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, Mail, Settings, ShieldCheck, Target, Trophy, UserRound } from 'lucide-react';
+import {
+  Calendar,
+  CheckCircle2,
+  Lock,
+  Mail,
+  Settings,
+  ShieldCheck,
+  Target,
+  Trophy,
+  UserRound,
+} from 'lucide-react';
+import { toast } from 'sonner';
 import { useServices } from '@/app/ServicesProvider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ErrorPanel, PageHeader, StatCard } from '@/components/ui/feedback';
-import { PageLoading } from '@/components/ui/spinner';
+import { Input, Label } from '@/components/ui/input';
+import { PageLoading, Spinner } from '@/components/ui/spinner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { errorMessage } from '@/domain/errors';
 import { useAsync } from '@/hooks/useAsync';
 import { formatDate, formatPercent, initials } from '@/lib/format';
 import { useCurrentUser } from '@/stores/auth';
@@ -21,6 +35,29 @@ export function ProfilePage() {
     ]);
     return { dashboard, users };
   }, [user.id, user.role]);
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changing, setChanging] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+
+  async function handlePasswordChange(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPasswordError(null);
+    setChanging(true);
+    try {
+      await auth.changePassword(user.id, { currentPassword, newPassword, confirmPassword });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      toast.success('Password changed. Use the new password next time you sign in.');
+    } catch (error) {
+      setPasswordError(errorMessage(error));
+    } finally {
+      setChanging(false);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -69,8 +106,17 @@ export function ProfilePage() {
             </CardContent>
           </Card>
 
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Completed attempts" value={state.data.dashboard.completedCount} icon={Target} />
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <StatCard
+              label="Tests completed"
+              value={state.data.dashboard.completedTestCount}
+              icon={CheckCircle2}
+            />
+            <StatCard
+              label="Total attempts"
+              value={state.data.dashboard.attemptCount}
+              icon={Target}
+            />
             <StatCard
               label="Average score"
               value={formatPercent(state.data.dashboard.averagePercentage)}
@@ -82,11 +128,79 @@ export function ProfilePage() {
               icon={Trophy}
             />
             <StatCard
+              label="Answer accuracy"
+              value={formatPercent(state.data.dashboard.accuracy)}
+              icon={CheckCircle2}
+            />
+            <StatCard
               label="Available tests"
               value={state.data.dashboard.testCount}
               icon={UserRound}
             />
           </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Lock className="size-4" />
+                Change password
+              </CardTitle>
+              <CardDescription>
+                Passwords are stored only as a salted PBKDF2-HMAC-SHA256 hash. Changing the
+                password does not affect existing attempts or results.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form className="grid gap-4 md:grid-cols-3" onSubmit={handlePasswordChange} noValidate>
+                <div className="space-y-1.5">
+                  <Label htmlFor="current-password">Current password</Label>
+                  <Input
+                    id="current-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={currentPassword}
+                    onChange={(event) => setCurrentPassword(event.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="new-password">New password</Label>
+                  <Input
+                    id="new-password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    minLength={8}
+                    maxLength={128}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="confirm-new-password">Confirm new password</Label>
+                  <Input
+                    id="confirm-new-password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    required
+                  />
+                </div>
+                {passwordError ? (
+                  <p role="alert" className="text-sm text-destructive md:col-span-3">
+                    {passwordError}
+                  </p>
+                ) : null}
+                <div className="md:col-span-3">
+                  <Button type="submit" disabled={changing}>
+                    {changing ? <Spinner /> : <Lock />}
+                    Update password
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
 
           {user.role === 'admin' ? (
             <Card>

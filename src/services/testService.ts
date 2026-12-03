@@ -1,12 +1,18 @@
-import type { TestRepository, TestListFilters } from '@/data/repositories/interfaces';
+import type {
+  TestRepository,
+  TestListFilters,
+  UserRepository,
+} from '@/data/repositories/interfaces';
 import type {
   ImportValidationResult,
+  StoredUser,
   TestDetail,
   TestImportRecord,
   TestPreview,
   TestSummary,
 } from '@/domain/entities';
-import { AppError } from '@/domain/errors';
+import { assertAdmin } from '@/domain/authz';
+import { AppError, NotFoundError } from '@/domain/errors';
 import {
   buildPreview,
   parseImportText,
@@ -22,8 +28,32 @@ export interface ImportServiceResult {
   warnings: string[];
 }
 
+export interface TestExportResult {
+  fileName: string;
+  json: string;
+  version: number;
+}
+
+function exportFileName(title: string, version: number): string {
+  const slug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+  return `${slug || 'test'}-v${version}.json`;
+}
+
 export class TestService {
-  constructor(private readonly tests: TestRepository) {}
+  constructor(
+    private readonly tests: TestRepository,
+    private readonly users: UserRepository,
+  ) {}
+
+  private async requireAdmin(userId: string): Promise<StoredUser> {
+    const user = await this.users.findById(userId);
+    assertAdmin(user);
+    return user;
+  }
 
   async list(userId: string, filters?: TestListFilters): Promise<TestSummary[]> {
     return this.tests.list(userId, filters);
@@ -37,7 +67,8 @@ export class TestService {
     return this.tests.getDetail(userId, testId);
   }
 
-  async imports(limit = 100): Promise<TestImportRecord[]> {
+  async imports(userId: string, limit = 100): Promise<TestImportRecord[]> {
+    await this.requireAdmin(userId);
     return this.tests.listImports(limit);
   }
 
@@ -113,6 +144,7 @@ export class TestService {
   }
 
   async import(text: string, userId: string): Promise<ImportServiceResult> {
+    await this.requireAdmin(userId);
     const inspection = await this.inspect(text);
     if (!inspection.ok || !inspection.preview) {
       const message =
@@ -150,8 +182,34 @@ export class TestService {
     };
   }
 
-  async setArchived(testId: string, archived: boolean): Promise<void> {
+  async setArchived(actorId: string, testId: string, archived: boolean): Promise<void> {
+    await this.requireAdmin(actorId);
     await this.tests.setArchived(testId, archived ? nowIso() : null);
+  }
+
+  /**
+   * Exports the immutable stored definition rather than the current `tests` row, so the
+   * file can reproduce exactly the version that was imported and attempted.
+   */
+  async exportDefinition(
+    actorId: string,
+    testId: string,
+    versionNumber?: number,
+  ): Promise<TestExportResult> {
+    await this.requireAdmin(actorId);
+    const detail = await this.tests.getDetail(actorId, testId);
+    if (!detail) throw new NotFoundError('That test no longer exists');
+
+    const version = versionNumber
+      ? detail.versions.find((candidate) => candidate.version === versionNumber)
+      : detail.versions[0];
+    if (!version) throw new NotFoundError('That test version does not exist');
+
+    return {
+      fileName: exportFileName(version.definition.title, version.version),
+      json: `${JSON.stringify(version.definition, null, 2)}\n`,
+      version: version.version,
+    };
   }
 
   async revalidate(text: string): Promise<ImportValidationResult['errors']> {

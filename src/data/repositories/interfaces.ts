@@ -39,6 +39,7 @@ export interface UserRepository {
   listPublic(): Promise<User[]>;
   usernameExists(username: string): Promise<boolean>;
   emailExists(email: string): Promise<boolean>;
+  updatePassword(userId: string, passwordHash: string, updatedAt: string): Promise<void>;
 }
 
 export interface ImportDefinitionInput {
@@ -125,6 +126,7 @@ export interface LeaderboardFilter {
 }
 
 export interface LeaderboardRow {
+  attemptId: string;
   userId: string;
   username: string;
   testId: string;

@@ -5,6 +5,7 @@ import {
   ArchiveRestore,
   ArrowLeft,
   Clock,
+  Download,
   FileText,
   History,
   PlayCircle,
@@ -72,9 +73,28 @@ export function TestDetailPage() {
   async function toggleArchive(archived: boolean) {
     if (!testId) return;
     try {
-      await testLibrary.setArchived(testId, archived);
+      await testLibrary.setArchived(user.id, testId, archived);
       toast.success(archived ? 'Test archived' : 'Test restored');
       reload();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+
+  async function handleExport() {
+    if (!testId) return;
+    try {
+      const exported = await testLibrary.exportDefinition(user.id, testId);
+      const blob = new Blob([exported.json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = exported.fileName;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`Exported version ${exported.version}`);
     } catch (error) {
       toast.error(errorMessage(error));
     }
@@ -122,6 +142,12 @@ export function TestDetailPage() {
           description={detail.description || 'No description was provided for this test.'}
           actions={
             <>
+              {user.role === 'admin' ? (
+                <Button variant="outline" onClick={() => void handleExport()}>
+                  <Download />
+                  Export JSON
+                </Button>
+              ) : null}
               {user.role === 'admin' ? (
                 <AlertDialog>
                   <AlertDialogTrigger asChild>

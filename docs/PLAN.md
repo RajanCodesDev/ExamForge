@@ -287,14 +287,53 @@ renders the exact snapshot used for scoring. **Verified 2026-12-03.**
 
 ## Phase 6 — Accounts and local leaderboard
 
-- [ ] Register/login/logout with PBKDF2-HMAC-SHA256, validation, account isolation
-- [ ] First user admin, subsequent users students; guarded admin routes
-- [ ] Profile and settings; theme persistence
-- [ ] Local leaderboard with score/percentage/accuracy/time ranking and filters
-- [ ] Explicit "local device only" labeling
-- [ ] Unit tests for hashing; integration tests for isolation and leaderboard ranking
+- [x] Register/login/logout with PBKDF2-HMAC-SHA256, validation, account isolation
+- [x] First user admin, subsequent users students; admin checks at route and service boundary
+- [x] Profile metrics and password change; settings and theme persistence
+- [x] Local leaderboard with score/percentage/accuracy/time ranking and filters
+- [x] Explicit "local device only" labeling
+- [x] Unit/integration tests for hashing, sessions, authorization, isolation, and ranking
 
 **Exit criteria:** two local users cannot see each other's attempts; rankings are correct.
+
+**Verification (2026-12-03):**
+
+- `src/services/authService.ts` verifies the current password before a PBKDF2 password
+  change, rejects an unchanged password, and returns a generic duplicate-account message
+  so registration does not disclose whether an email exists. Login returns the same
+  `Invalid username or password` for unknown identifiers and wrong passwords.
+- `src/domain/authz.ts` and `TestService` enforce administrator authorization for import,
+  import history, archive/restore, and version-definition export. Route guards remain a UI
+  convenience, not the authorization boundary. Export serializes the immutable stored
+  version definition and names the download from the test/version.
+- Profile shows account metadata plus persisted completed tests, total attempts, average
+  score, highest score, and answer accuracy. The password form is available to every role
+  and does not alter attempts/results.
+- Leaderboard ranks one best result per local account. Raw score, accuracy, and completion
+  time require a specific test because tests have unrelated content and maximum marks;
+  percentage is valid across all tests. Test, subject, and local-calendar-day filters are
+  supported, with deterministic tie-breaking by percentage, score, accuracy, time,
+  submission time, then attempt id. The page labels rankings as local-device-only.
+- `tests/services/phase6.test.ts` (13 tests) covers first-admin/second-student
+  provisioning, duplicate username/email handling, salted hashes, generic login errors,
+  session lookup, password change, service-boundary admin rejection for import/history/
+  archive/export, immutable export, archive retention, per-user attempts/results/history/
+  dashboard metrics, percentage/score/accuracy/time ranking, a full tie broken by attempt
+  id, empty filtered rankings, and typed authorization errors.
+- Updated existing import and analytics integration tests for the admin-gated service
+  signatures; the import transaction/foreign-key rollback test still exercises the
+  repository directly.
+- Gates: `npm run typecheck`, `npm run lint`, `npm test` (14 files, 110 tests),
+  `npm run build:web`, and `npm run build:desktop` all pass.
+- Browser smoke on disposable `127.0.0.1:5174` (isolated Playwright context; the
+  `localhost` IndexedDB was untouched): first account became admin, imported a
+  two-question JSON, exported the stored v1 definition, archived and restored the test,
+  registered a student who had no import navigation, submitted a blank attempt (0/4),
+  verified reload-persisted profile metrics, saw only the student on the local
+  leaderboard, changed the password, received the generic invalid-login error for a wrong
+  password, and signed in successfully with the new password. The context storage was
+  discarded afterwards.
+- Open: the scripted Playwright E2E suite and packaging smoke tests are Phase 8/7 work.
 
 ## Phase 7 — Platforms and packaging
 

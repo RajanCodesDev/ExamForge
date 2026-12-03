@@ -18,8 +18,11 @@ export function LeaderboardPage() {
   const { leaderboard, testLibrary } = useServices();
   const [metric, setMetric] = useState<LeaderboardMetric>('percentage');
   const [testId, setTestId] = useState('all');
+  const [subject, setSubject] = useState('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+
+  const requiresTest = metric !== 'percentage' && testId === 'all';
 
   const { state, reload } = useAsync(async () => {
     const [tests, entries] = await Promise.all([
@@ -28,14 +31,20 @@ export function LeaderboardPage() {
         user.id,
         {
           testId: testId === 'all' ? undefined : testId,
-          from: from ? `${from}T00:00:00.000Z` : undefined,
-          to: to ? `${to}T23:59:59.999Z` : undefined,
+          subject: subject === 'all' ? undefined : subject,
+          from: from || undefined,
+          to: to || undefined,
         },
         metric,
       ),
     ]);
     return { tests, entries };
-  }, [user.id, metric, testId, from, to]);
+  }, [user.id, metric, testId, subject, from, to]);
+
+  const subjects =
+    state.status === 'success'
+      ? [...new Set(state.data.tests.map((test) => test.subject))].sort()
+      : [];
 
   return (
     <div className="space-y-6">
@@ -54,7 +63,7 @@ export function LeaderboardPage() {
       </div>
 
       <Card>
-        <CardContent className="grid gap-3 p-4 md:grid-cols-4">
+        <CardContent className="grid gap-3 p-4 md:grid-cols-5">
           <div className="space-y-1">
             <Label htmlFor="leaderboard-metric" className="text-xs text-muted-foreground">
               Rank by
@@ -65,9 +74,15 @@ export function LeaderboardPage() {
               onChange={(event) => setMetric(event.target.value as LeaderboardMetric)}
             >
               <option value="percentage">Best percentage</option>
-              <option value="score">Best raw score</option>
-              <option value="accuracy">Best accuracy</option>
-              <option value="time">Fastest completion</option>
+              <option value="score" disabled={testId === 'all'}>
+                Best raw score
+              </option>
+              <option value="accuracy" disabled={testId === 'all'}>
+                Best accuracy
+              </option>
+              <option value="time" disabled={testId === 'all'}>
+                Fastest completion
+              </option>
             </Select>
           </div>
           <div className="space-y-1">
@@ -77,7 +92,11 @@ export function LeaderboardPage() {
             <Select
               id="leaderboard-test"
               value={testId}
-              onChange={(event) => setTestId(event.target.value)}
+              onChange={(event) => {
+                const value = event.target.value;
+                setTestId(value);
+                if (value === 'all' && metric !== 'percentage') setMetric('percentage');
+              }}
             >
               <option value="all">All tests</option>
               {state.status === 'success'
@@ -87,6 +106,23 @@ export function LeaderboardPage() {
                     </option>
                   ))
                 : null}
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="leaderboard-subject" className="text-xs text-muted-foreground">
+              Subject
+            </Label>
+            <Select
+              id="leaderboard-subject"
+              value={subject}
+              onChange={(event) => setSubject(event.target.value)}
+            >
+              <option value="all">All subjects</option>
+              {subjects.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
             </Select>
           </div>
           <div className="space-y-1">
@@ -115,6 +151,13 @@ export function LeaderboardPage() {
           </div>
         </CardContent>
       </Card>
+
+      {requiresTest ? (
+        <p className="text-sm text-muted-foreground">
+          Raw score, accuracy, and completion time only compare fairly within one test. Select
+          a specific test to use those rankings.
+        </p>
+      ) : null}
 
       {state.status === 'loading' ? <PageLoading label="Calculating local rankings…" /> : null}
       {state.status === 'error' ? <ErrorPanel message={state.message} onRetry={reload} /> : null}

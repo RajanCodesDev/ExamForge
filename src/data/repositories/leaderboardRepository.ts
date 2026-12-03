@@ -6,6 +6,7 @@ import type {
 } from './interfaces';
 
 interface RankedRow {
+  attemptId: string;
   userId: string;
   username: string;
   testId: string;
@@ -42,14 +43,15 @@ export class SqliteLeaderboardRepository implements LeaderboardRepository {
     }
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const rows = await this.db.select<RankedRow>(
-      `SELECT u.id AS userId, u.username, r.test_id AS testId, t.title AS testTitle,
+      `SELECT r.attempt_id AS attemptId, u.id AS userId, u.username,
+              r.test_id AS testId, t.title AS testTitle,
               r.total_score AS totalScore, r.max_score AS maxScore, r.percentage,
               r.accuracy, r.time_taken_seconds AS timeTakenSeconds, r.created_at AS createdAt
        FROM attempt_results r
        JOIN users u ON u.id = r.user_id
        JOIN tests t ON t.id = r.test_id
        ${where}
-       ORDER BY r.percentage DESC, r.created_at ASC`,
+       ORDER BY r.percentage DESC, r.created_at ASC, r.attempt_id ASC`,
       params,
     );
     return rows;

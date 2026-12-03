@@ -103,6 +103,16 @@ export class SqliteUserRepository implements UserRepository {
     );
     return rows.length > 0;
   }
+
+  async updatePassword(userId: string, passwordHash: string, updatedAt: string): Promise<void> {
+    const result = await this.db.execute(
+      'UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?',
+      [passwordHash, updatedAt, userId],
+    );
+    if (result.changes === 0) {
+      throw new Error('The account no longer exists');
+    }
+  }
 }
 
 export function userParams(user: StoredUser): SqlValue[] {

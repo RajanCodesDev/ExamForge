@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { SqliteTestRepository } from '@/data/repositories/testRepository';
 import { createAppServices, type AppServices } from '@/services';
 import type { WebSqliteDriver } from '@/data/sqlite/webDriver';
 import { testDefinitionSchema, type TestDefinition } from '@/domain/test/schema';
@@ -92,8 +93,19 @@ describe('test import validation and atomicity', () => {
     definition.title = 'Rollback Test';
 
     const before = await counts();
+    const inspected = await services.testLibrary.inspect(JSON.stringify(definition));
+    if (!inspected.ok || !inspected.preview) throw new Error('Expected a valid preview');
+    // Exercise the repository transaction directly so the failure is a genuine foreign
+    // key violation (missing importer), not a service-level authorization rejection.
+    const repository = new SqliteTestRepository(driver);
     await expect(
-      services.testLibrary.import(JSON.stringify(definition), 'missing-user-id'),
+      repository.importDefinition({
+        definition: inspected.preview.definition,
+        contentHash: inspected.preview.contentHash,
+        importedBy: 'missing-user-id',
+        warnings: [],
+        createdAt: new Date().toISOString(),
+      }),
     ).rejects.toThrow(/foreign key/i);
     expect(await counts()).toEqual(before);
 
@@ -168,7 +180,7 @@ describe('versioned test import', () => {
     const afterUpdate = await services.exam.getAttempt(admin.id, started.attemptId);
     expect(afterUpdate.questions[0]?.prompt).toBe(firstPrompt);
 
-    const history = await services.testLibrary.imports();
+    const history = await services.testLibrary.imports(admin.id);
     expect(history.filter((record) => record.testId === imported.testId)).toHaveLength(2);
 
     const repeated = await services.testLibrary.import(JSON.stringify(v2), admin.id);
@@ -207,17 +219,17 @@ describe('test library filters and archive', () => {
     expect(subjects).toContain('General Knowledge');
     expect(subjects).toContain('Computer Science');
 
-    await services.testLibrary.setArchived(technical.testId, true);
+    await services.testLibrary.setArchived(admin.id, technical.testId, true);
     expect(await services.testLibrary.list(admin.id)).toHaveLength(1);
     const archived = await services.testLibrary.list(admin.id, { includeArchived: true });
     expect(archived).toHaveLength(2);
     expect(archived.find((test) => test.id === technical.testId)?.archivedAt).toBeTruthy();
     expect(await services.testLibrary.subjects()).not.toContain('Computer Science');
 
-    await services.testLibrary.setArchived(technical.testId, false);
+    await services.testLibrary.setArchived(admin.id, technical.testId, false);
     expect(await services.testLibrary.list(admin.id)).toHaveLength(2);
 
-    const imports = await services.testLibrary.imports();
+    const imports = await services.testLibrary.imports(admin.id);
     expect(imports).toHaveLength(2);
     for (const record of imports) {
       expect(record.version).toBe(1);

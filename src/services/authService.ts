@@ -1,5 +1,12 @@
 import type { UserRepository } from '@/data/repositories/interfaces';
-import { loginSchema, registerSchema, type LoginInput, type RegisterInput } from '@/domain/auth';
+import {
+  changePasswordSchema,
+  loginSchema,
+  registerSchema,
+  type ChangePasswordInput,
+  type LoginInput,
+  type RegisterInput,
+} from '@/domain/auth';
 import type { User } from '@/domain/entities';
 import {
   AppError,
@@ -35,7 +42,9 @@ export class AuthService {
       throw new DuplicateAccountError('That username is already taken');
     }
     if (await this.users.emailExists(email)) {
-      throw new DuplicateAccountError('An account with that email already exists');
+      // Do not confirm whether a specific email is registered; registration errors are
+      // visible before the account has proven ownership of the address.
+      throw new DuplicateAccountError('An account with those details already exists');
     }
 
     const passwordHash = await hashPassword(password);
@@ -49,7 +58,7 @@ export class AuthService {
         throw new DuplicateAccountError('That username is already taken');
       }
       if (message.includes('users.email')) {
-        throw new DuplicateAccountError('An account with that email already exists');
+        throw new DuplicateAccountError('An account with those details already exists');
       }
       throw error;
     }
@@ -96,9 +105,25 @@ export class AuthService {
     };
   }
 
+  async changePassword(userId: string, input: ChangePasswordInput): Promise<void> {
+    const parsed = changePasswordSchema.safeParse(input);
+    if (!parsed.success) {
+      throw new AppError(firstValidationMessage(parsed.error), 'validation');
+    }
+
+    const stored = await this.users.findById(userId);
+    if (!stored) throw new InvalidCredentialsError('Your account could not be found');
+
+    const valid = await verifyPassword(parsed.data.currentPassword, stored.passwordHash);
+    if (!valid) throw new InvalidCredentialsError('Your current password is incorrect');
+
+    const passwordHash = await hashPassword(parsed.data.newPassword);
+    await this.users.updatePassword(userId, passwordHash, nowIso());
+  }
+
   async listUsers(): Promise<User[]> {
     return this.users.listPublic();
   }
 }
 
-export type { LoginInput, RegisterInput };
+export type { ChangePasswordInput, LoginInput, RegisterInput };
