@@ -365,8 +365,8 @@ Android project syncs. APK/AAB is only marked done if actually built.
 - **Windows:** `release/ExamForge-1.0.0-Setup.exe` (~133.5 MB) and `release/win-unpacked/`
   built. The packaged app and the installed NSIS app each passed an 11-check smoke test:
   launch to sign-in, renderer isolation (`nodeIntegration=false`, `contextIsolation=true`,
-  `sandbox=true`, `webSecurity=true`), first-admin creation, isolated SQLite path, admin
-  role and PBKDF2 hash, versioned import, exam start, manual submission, persisted
+  `sandbox=true`, `webSecurity=true`), local-account creation, isolated SQLite path, local
+  profile role and PBKDF2 hash, versioned import, exam start, manual submission, persisted
   attempts/results/answers, full-restart session restoration, and history visibility.
   Reinstall over the existing installation kept the account and submitted attempt;
   uninstall exited 0, removed the installation, and preserved the isolated user database.
@@ -384,7 +384,7 @@ Android project syncs. APK/AAB is only marked done if actually built.
   Capacitor plugin permits one transaction per connection; this fixed the concurrent
   answer-save/navigation failure. The manifest disables cloud backup and omits `INTERNET`.
   Debug APK passed 11 real-WebView CDP checks on the API 34 emulator: launch to auth,
-  first-admin registration, import, logical JSON backup written to cache and handed to the
+  local-account registration, import, logical JSON backup written to cache and handed to the
   system share sheet, exam start, answer and index save, force-stop survival, resume at
   question 2, manual submission, result persistence, and native SQLite inspection (admin
   PBKDF2 hash, one immutable version, stored answer, submitted result).
@@ -398,8 +398,9 @@ Android project syncs. APK/AAB is only marked done if actually built.
 - **Gates:** `npm run typecheck`, `npm run lint`, `npm test` (14 files, 110 tests),
   `npm run build:web`, and `npm run build:desktop` pass.
 - **Limitation:** Android binary backup/restore is unsupported; the app exports a logical
-  JSON snapshot through the system share sheet and does not implement restore. Linux
-  interactive UI testing and a true non-WSL Linux runner remain release follow-ups.
+  JSON snapshot through the system share sheet, while logical file restore and fresh-install
+  portability remain 1.1 follow-ups. Linux interactive UI testing and a true non-WSL Linux
+  runner remain release follow-ups.
 
 Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b8`.
 
