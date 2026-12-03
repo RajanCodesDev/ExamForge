@@ -451,9 +451,11 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
   [`SECURITY.md`](SECURITY.md), [`RELEASE.md`](RELEASE.md), plus updated build/architecture
   links. Import format and schema documentation remain in [`IMPORT-FORMAT.md`](IMPORT-FORMAT.md)
   and [`ARCHITECTURE.md`](ARCHITECTURE.md).
-- **Release:** local tag `v1.0.0` points at the final docs commit. Artifacts are under
-  `release/` with SHA-256 values in [`RELEASE.md`](RELEASE.md); no remote CI or Git remote is
-  configured.
+- **Release:** tag `v1.0.0` marks commit `ea03809` and is pushed to origin. The GitHub
+  release publishes the Windows, Linux, and Android binaries plus SHA-256 checksums at
+  <https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.0.0>. The checked-in
+  [`RELEASE.md`](RELEASE.md) records paths and hashes; `release/` stays ignored by Git. No
+  remote CI is configured.
 - **Known gaps:** interactive Linux desktop UI, in-app/Android backup restore, a forced
   persistence-failure test for the timer retry panel, full WCAG 2.2 AA audit, and the
   real-device Markdown/image/zoom matrix.

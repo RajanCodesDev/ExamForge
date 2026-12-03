@@ -8,7 +8,10 @@ Electron desktop app, a Capacitor Android app, and a PWA, backed by SQLite via
 > exam engine (six renderers, keyboard flow, persisted deadline, one-shot expiry submission),
 > scoring/submission/results/review, accounts/analytics/history, platform packaging, and the
 > QA/release suite. See [`docs/PLAN.md`](docs/PLAN.md) for evidence and the known limitations
-> (interactive Linux UI, backup restore, and full accessibility audit).**
+> (interactive Linux UI, backup restore, and full accessibility audit). The verified 1.0.0
+> binaries and checksums are published at
+> [`v1.0.0`](https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.0.0); install notes
+> and hashes are in [`docs/RELEASE.md`](docs/RELEASE.md).**
 
 ## Installed skills (Antigravity)
 
@@ -114,6 +117,23 @@ The authoritative plan is [`docs/PLAN.md`](docs/PLAN.md); the requirement checkl
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Update the checklist only after a
 verification, never to make progress look better.
 
+### Documentation map
+
+| Document | Purpose |
+|---|---|
+| [`README.md`](README.md) | Setup, commands, data/privacy, release links |
+| [`CHANGELOG.md`](CHANGELOG.md) | Release history and user-visible changes |
+| [`docs/RELEASE.md`](docs/RELEASE.md) | Published assets, checksums, install notes, limitations |
+| [`docs/TESTING.md`](docs/TESTING.md) | Test matrix, E2E, performance, platform smoke evidence |
+| [`docs/SECURITY.md`](docs/SECURITY.md) | Threat model, controls, dependency-audit disposition |
+| [`docs/PLAN.md`](docs/PLAN.md) | Phase checklist and verification evidence |
+| [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) | Requirement-by-requirement status |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Modules, schema, exam lifecycle, packaging |
+| [`docs/BUILD.md`](docs/BUILD.md) | Windows/Linux/Android/PWA build and smoke instructions |
+| [`docs/IMPORT-FORMAT.md`](docs/IMPORT-FORMAT.md) | Versioned test JSON format and validation |
+
+Keep these documents current when behavior, verification, or release state changes.
+
 Work in the eight phases in `docs/PLAN.md`, one milestone at a time:
 
 1. Read the routed skill (one skill, `SKILL.md` only; open a reference only when needed).
@@ -154,6 +174,17 @@ Rules:
   or secrets.
 - Do not rewrite or force-push history.
 - Record the milestone commit in `docs/PLAN.md`.
+- Verify the tree is clean before tagging; never commit databases, installers, or secrets.
+
+### Release policy
+
+1. Run the gates in [`docs/TESTING.md`](docs/TESTING.md); do not tag a red build.
+2. Update [`CHANGELOG.md`](CHANGELOG.md), [`docs/RELEASE.md`](docs/RELEASE.md),
+   [`docs/PLAN.md`](docs/PLAN.md), and [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md).
+3. Commit, create an annotated `vX.Y.Z` tag, and push both the branch and tag to origin.
+4. Publish the Windows installer, Linux AppImage/`.deb`, Android APK/AAB, and
+   `SHA256SUMS-X.Y.Z.txt` as a GitHub release; verify the uploaded asset digests.
+5. Never move or delete a published tag. Ship corrections as a new version.
 
 ## Working rules
 

@@ -187,3 +187,5 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Docker only where appropriate (not desktop SQLite runtime)
 - [x] Phase reports (implemented/decisions/files/tests/results/issues/remaining; see
       `docs/PLAN.md` and `CHANGELOG.md`)
+- [x] Published GitHub release `v1.0.0` with Windows, Linux, and Android binaries plus
+      SHA-256 checksums (`https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.0.0`)

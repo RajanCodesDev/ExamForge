@@ -4,13 +4,21 @@ Release date: 2026-12-03. Version: `1.0.0`. Storage schema: `1`. Import schema:
 `schemaVersion: "1.0"`.
 
 This is a local-first, single-user release. It has no backend, telemetry, or runtime network
-dependency. Artifacts are built and verified locally; there is no remote CI, remote Git
-remote, or public signing service in this environment.
+dependency. Artifacts are built and verified locally and published on GitHub Releases;
+there is no remote CI or public signing service.
+
+## Published release
+
+- Release page: [`v1.0.0`](https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.0.0)
+- Tag: `v1.0.0` (annotated) at commit `ea03809`
+- Assets: Windows installer, Linux AppImage/`.deb`, Android APK/AAB, and
+  `SHA256SUMS-1.0.0.txt`
+- The release body is generated from the local, ignored `release/RELEASE_NOTES-1.0.0.md`
 
 ## Artifacts
 
 `release/` is ignored by Git, so binaries are not part of the repository history. The paths
-below are on the delivery machine.
+below are on the delivery machine; the same files are attached to the GitHub release.
 
 | Platform | Path | Size | SHA-256 |
 |---|---|---:|---|
@@ -119,8 +127,9 @@ Detailed evidence: [`PLAN.md`](PLAN.md), [`TESTING.md`](TESTING.md), and
 - Imported test documents carry an independent `schemaVersion: "1.0"`.
 - An application update must never delete local data. Back up the database before replacing
   an installation if the data matters.
-- The repository is tagged `v1.0.0` locally. No remote push or hosted release exists in this
-  environment.
+- The repository is tagged `v1.0.0`, the tag is pushed to origin, and the release is
+  published at <https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.0.0>. The tag
+  marks release commit `ea03809`; later documentation-only commits may follow on `main`.
 
 ## Known limitations
 

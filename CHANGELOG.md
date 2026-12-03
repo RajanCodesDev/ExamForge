@@ -5,7 +5,8 @@ All notable changes to ExamForge are recorded here. This project follows semanti
 ## 1.0.0 — 2026-12-03
 
 First verified release: installable PWA, Windows NSIS desktop app, Linux AppImage/`.deb`, and
-signed Android APK/AAB from one React + TypeScript + SQLite codebase.
+signed Android APK/AAB from one React + TypeScript + SQLite codebase. Published as
+[GitHub release v1.0.0](https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.0.0).
 
 ### Added
 

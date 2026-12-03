@@ -101,9 +101,11 @@ Verified 1.0.0 artifacts are under `release/` (ignored by Git):
 | Android | `release/android/ExamForge-1.0.0-release.apk`, `.aab` |
 | PWA | `dist/` served over HTTPS (or localhost) |
 
-Exact checksums, installation notes, and per-target verification evidence are in
-[`docs/RELEASE.md`](docs/RELEASE.md). Toolchain instructions live in
-[`docs/BUILD.md`](docs/BUILD.md).
+The tagged release is published at
+[`v1.0.0`](https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.0.0) with the five
+binaries and `SHA256SUMS-1.0.0.txt` attached. Exact checksums, installation notes, and
+per-target verification evidence are in [`docs/RELEASE.md`](docs/RELEASE.md). Toolchain
+instructions live in [`docs/BUILD.md`](docs/BUILD.md).
 
 ## Testing and security
 
@@ -119,8 +121,8 @@ Exact checksums, installation notes, and per-target verification evidence are in
 - Android cannot restore a backup; only logical JSON export/share is implemented.
 - Linux AppImage/`.deb` were built and the packaged main process/migrations verified under
   WSL2. Interactive window testing on a real Linux desktop is still pending.
-- No remote CI, remote Git, or code-signing service is configured. Android release signing
-  uses environment variables and a keystore stored outside the repository.
+- No remote CI or code-signing service is configured; releases are published on GitHub.
+  Android release signing uses environment variables and a keystore stored outside the repository.
 - The `.deb` maintainer/homepage use reserved `examforge.invalid` placeholders; replace them
   before public distribution.
 - PWA multi-tab protection uses the Web Locks API. Browsers without Web Locks fall back to an
@@ -144,4 +146,4 @@ Exact checksums, installation notes, and per-target verification evidence are in
 
 ## License
 
-Private, unlicensed source. Do not redistribute without permission.
+Unlicensed source. All rights reserved. Do not redistribute without permission.
