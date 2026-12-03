@@ -2,6 +2,33 @@
 
 All notable changes to ExamForge are recorded here. This project follows semantic versioning.
 
+## 1.1.0 — 2026-12-04
+
+### Added
+
+- Passwordless local profiles with optional PINs, profile switching, isolated attempts, and
+  preserved legacy password-account login.
+- Import, library, archive/restore, import history, and test export for every authenticated
+  local profile; central administration remains intentionally deferred.
+- Validated deterministic `examforge-result` `1.0` JSON exports from results and history,
+  including Unicode-safe historical question snapshots and answer/score details.
+- Help documentation with valid import/result examples and copy actions; sample buttons now
+  populate the import editor without navigation or downloads.
+- Automatic snapshots with retention metadata, SHA-256 sidecars, Electron staged restore,
+  browser SQLite restore, and Android logical JSON restore.
+- Safer service-worker update prompting, external Markdown image request blocking, and
+  StrictMode-safe storage-driver cleanup.
+
+### Verification
+
+- 117 Vitest tests, 12 Playwright E2E tests, typecheck, lint, PWA build, desktop build, Android
+  sync/debug build, and 11 native Android WebView smoke checks pass.
+
+### Known limitations
+
+- Fresh-install/cross-install backup portability is not yet verified.
+- Interactive Linux UI testing and the full WCAG 2.2 AA audit remain follow-ups.
+
 ## 1.0.0 — 2026-12-03
 
 First verified release: installable PWA, Windows NSIS desktop app, Linux AppImage/`.deb`, and

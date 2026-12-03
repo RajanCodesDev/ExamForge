@@ -1,6 +1,6 @@
 # Building and packaging ExamForge
 
-This guide records the commands and toolchains that produced the verified 1.0.0 artifacts.
+This guide records the commands and toolchains that produced the verified 1.1.0 local artifacts.
 All commands run from the repository root. Install dependencies once with `npm ci`.
 
 ## Prerequisites
