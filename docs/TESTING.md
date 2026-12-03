@@ -1,0 +1,128 @@
+# Testing and verification
+
+This guide records the 1.0.0 test strategy, commands, coverage, measured performance, and
+platform smoke evidence. Run all commands from the repository root.
+
+## Test layers
+
+| Layer | Command | Scope |
+|---|---|---|
+| Unit/domain | `npm test` | Zod schemas, scoring, timer, crypto, analytics, review helpers |
+| Integration | `npm test` | Real in-memory SQLite via sql.js, repositories, services, migrations |
+| Component | `npm test` | Question renderers and Markdown/math/accessibility behavior (Testing Library) |
+| End-to-end | `npm run test:e2e` | Production web build in Chromium through real user flows |
+| Performance | `npm run perf:large` | 100/500/1,000-question import and attempt operations |
+| Platform smoke | `scripts/smoke-*.mjs` | PWA, packaged Electron, Android WebView |
+
+`npm test` currently reports **15 files / 112 tests**; `npm run test:e2e` reports **12 tests**.
+The standard gate is:
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run build:web
+npm run build:desktop
+npm run test:e2e
+```
+
+## End-to-end suite
+
+`playwright.config.ts` runs a single Chromium project against `http://127.0.0.1:4173`. When no
+`E2E_BASE_URL` is supplied, it builds the production PWA and starts `vite preview` with
+`--host 127.0.0.1 --strictPort`. The suite uses two workers, and retains traces, screenshots,
+and video only on failure under `test-results/` and `playwright-report/`.
+
+Every test runs in an isolated Playwright browser context. IndexedDB therefore starts empty
+for each test, and no test touches a developer's real `localhost` profile or database.
+
+| Spec | Tests | Coverage |
+|---|---|---|
+| `tests/e2e/auth.spec.ts` | 3 | First-account admin, later students, session reload, logout/login, duplicate username/email, generic credential errors, password change with current-password check |
+| `tests/e2e/import.spec.ts` | 4 | Invalid JSON, duplicate question IDs, empty sections, identical re-import, immutable version export, archive/restore, v2 import with an in-progress v1 attempt |
+| `tests/e2e/exam-journey.spec.ts` | 1 | Named 18-step journey across all six renderers, reload persistence, keyboard navigation, leave/resume, marking, submission, review, history, profile, leaderboard |
+| `tests/e2e/exam-expiry.spec.ts` | 1 | 10-second deadline auto-submits once, shows `Submitted by timer`, survives reload |
+| `tests/e2e/leaderboard.spec.ts` | 1 | One best result per account, score ordering, 100%/0% rows, test/subject/date filters, empty state |
+| `tests/e2e/backup.spec.ts` | 1 | Settings download produces a valid SQLite file; reopening it finds the account, test, and version |
+| `tests/e2e/responsive.spec.ts` | 1 | Theme selection survives reload; mobile navigation opens, navigates, and closes |
+
+### The 18-step journey
+
+`exam-journey.spec.ts` labels each `test.step` so a failure identifies the exact milestone:
+
+1. Register the first admin
+2. Import the versioned eight-question paper
+3. Start a fresh attempt
+4. Answer single choice
+5. Answer multiple choice
+6. Answer true/false
+7. Reload and verify answer/index persistence
+8. Navigate with the keyboard
+9. Answer assertion/reason
+10. Leave without submitting
+11. Resume the interrupted attempt
+12. Answer match-the-following
+13. Answer ordering
+14. Answer the Hindi single-choice question
+15. Answer and mark the final multiple-choice question
+16. Submit and verify the immutable score (16/16)
+17. Filter review and reopen it from history
+18. Verify profile metrics and the local leaderboard
+
+### Edge-case mapping
+
+| Requirement | Evidence |
+|---|---|
+| Invalid JSON / duplicate IDs / zero questions | Import E2E validation test; schema and import integration tests |
+| Timer expiry | 10-second E2E fixture; timer/scoring unit tests |
+| Reload, restart, resume | Journey reload and leave/resume; Electron restart smoke; Android force-stop smoke |
+| Empty submission | Leaderboard E2E submits a blank attempt and expects 0/16 |
+| Negative score | Scoring unit suite (negative total, percentage, question override) |
+| Duplicate import | Identical re-import shows `Already imported` and disables import |
+| Updated test with attempts | v2 import leaves the in-progress v1 attempt and history intact |
+| Backup and restore | SQLite export/reopen unit test and E2E download/reopen; in-app restore is not implemented |
+| Migration from an older schema | Synthetic v2 forward-migration test preserves rows and records both versions (only schema v1 ships) |
+
+## Performance harness
+
+`vitest.perf.config.ts` runs `tests/perf/largeTests.perf.ts` in Node using the real in-memory
+sql.js driver and production services. It generates 100, 500, and 1,000 single-choice
+questions from the shipped sample, imports each paper, starts an attempt, opens all questions,
+saves one answer, and submits. Results are written to `test-results/perf-large-tests.json`
+(ignored by Git).
+
+Measured on 2026-12-03 (Windows, Node portable 24.x; rounded milliseconds):
+
+| Questions | Inspect | Import | Start | Open all | Save one | Submit |
+|---:|---:|---:|---:|---:|---:|---:|
+| 100 | 17 | 23 | 23 | 7 | 2 | 13 |
+| 500 | 21 | 69 | 43 | 13 | 1 | 16 |
+| 1,000 | 20 | 93 | 75 | 21 | 1 | 26 |
+
+The harness fails only on pathological regressions (30-second inspect/start/open bounds,
+60-second import/submit bounds), not normal machine variance. It measures service/data-layer
+work; browser rendering time for 1,000 questions is bounded by one-question-at-a-time
+navigation, not a full-page render.
+
+## Platform smoke evidence
+
+| Target | Script / artifact | Result |
+|---|---|---|
+| PWA | `scripts/smoke-pwa.mjs` on `127.0.0.1:4179` | 13 checks: installability, manifest/icons, service worker, single-writer lock, import, answer/index persistence, leave/resume, offline reload, update toast, post-update data, offline submit, result, reload persistence |
+| Windows | `release/ExamForge-1.0.0-Setup.exe` and `release/win-unpacked/` | Packaged app: 12 checks in the final rerun, including live window resize. Installer: 11 checks in Phase 7; reinstall retained data; uninstall preserved the isolated database |
+| Android debug | `android/app/build/outputs/apk/debug/app-debug.apk` | 11 checks including logical backup/share and native SQLite inspection |
+| Android release | `release/android/ExamForge-1.0.0-release.apk` | 10 UI/backup checks; native `run-as` inspection correctly skipped for a non-debuggable build |
+| Linux | AppImage and `.deb` packaged under WSL2 Kali | `.deb` metadata and packaged main process/migration/10-table schema verified; interactive window test pending |
+
+Commands and target prerequisites are in [`BUILD.md`](BUILD.md). PWA smoke is documented
+there; Electron/Android smoke scripts are invoked with the built artifact available.
+
+## What is not covered
+
+- Firefox/WebKit Playwright projects, remote CI, and cross-browser visual regression.
+- Interactive Linux desktop window behavior; WSL2 verified the packaged main process only.
+- Android backup restore (the product intentionally has no restore path).
+- A forced persistence-failure browser test for the timer-submit retry panel; the shared
+  submit path and service tests cover the logic, but no E2E fault injection exists.
+- Full WCAG 2.2 AA audit and real-device image/zoom/Markdown matrix.
+- Load testing with many simultaneous users (the app is single-user local-first by design).

@@ -6,9 +6,9 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 
 ## Platform
 
-- [~] Windows desktop (runtime + SQLite IPC + `file://` build verified; NSIS installer pending)
-- [ ] Linux desktop (AppImage and/or deb)
-- [ ] Android (Capacitor, native SQLite, APK, AAB-compatible, offline, lifecycle)
+- [x] Windows desktop (runtime + SQLite IPC + `file://` build + NSIS installer, installed/reinstalled smoke test)
+- [~] Linux desktop (AppImage and `.deb` built; packaged main process/migration verified under WSL2; interactive UI pending)
+- [x] Android (Capacitor, native SQLite, signed APK/AAB, offline, force-stop lifecycle, release smoke)
 - [x] Installable PWA (manifest, service worker, offline reload verified, responsive shell)
 - [x] LAN development access (`dev:lan` / `preview:lan`; plain HTTP, dev only)
 - [x] Shared React/TypeScript/Vite codebase
@@ -24,9 +24,9 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 ## UI/design
 
 - [x] Design system (type, spacing, color, buttons, cards, dialogs, status, charts, nav)
-- [~] Light and dark modes (implemented; only light mode exercised in smoke)
-- [~] Responsive and accessible (responsive shell implemented; exam keyboard flow verified,
-      full a11y audit pending)
+- [x] Light and dark modes (selection and reload persistence exercised in Playwright; light remains the default)
+- [~] Responsive and accessible (responsive shell and mobile navigation E2E; exam keyboard flow verified;
+      full WCAG 2.2 AA audit pending)
 - [x] All 11 required screens implemented and functional
 
 ## Dashboard
@@ -82,8 +82,8 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 
 - [x] Immediate persistence of answers, status, current question, mark, visit, timestamps
 - [~] Recovery after refresh, desktop/Android restart, crash, shutdown, disconnect
-      (refresh, tab close/reopen, and desktop reload verified; hard-crash/Android recovery
-      pending)
+      (refresh, tab close/reopen, desktop reload/full restart, and Android force-stop verified;
+      hard power-loss/crash fault injection still pending)
 - [x] React state is never the only persistence
 
 ## Database
@@ -92,8 +92,9 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Entities: users, tests, test_versions, test_sections, questions, test_attempts,
       attempt_answers, attempt_results, user_statistics (view), test_imports
 - [x] Foreign keys, UUID ids, indexes, transactional import/submission
-- [~] Backup, export, no auto-deletion, immutable attempts, version preservation (backup
-      code present; Android binary export unsupported; desktop save dialog not smoke-tested)
+- [~] Backup, export, no auto-deletion, immutable attempts, version preservation (web/Electron
+      SQLite export reopens with all data, Android exports a logical JSON snapshot; desktop save
+      dialog is implemented but not smoke-tested, and in-app restore is not implemented)
 - [x] Non-destructive migration mechanism
 
 ## Scoring
@@ -166,16 +167,23 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
       provisioning, duplicate accounts, generic credential errors, password change,
       service-boundary admin authorization, immutable export, leaderboard metrics/filters/
       tie-breaking, and profile metric persistence
-- [ ] E2E: 18-step workflow plus listed edge cases
-- [~] All critical tests green (14 files, 110 unit/integration tests pass; E2E and packaging
-      smoke still open)
+- [x] E2E: 18-step workflow plus listed edge cases (12 Playwright tests: auth, import,
+      invalid JSON/duplicate ids/empty paper, re-import, versions, archive/restore, expiry,
+      blank submission, leaderboard, backup/reopen, responsive navigation)
+- [x] All critical tests green (15 files / 112 unit/integration tests, 12 E2E tests, PWA 13,
+      Windows 12, Android debug 11 / release 10, Linux main-process migration checks)
+- [x] Performance sanity: 100/500/1,000-question harness; final 1,000-question run:
+      import 93 ms, start 75 ms, open 21 ms, submit 26 ms
+- [x] Security/threat-model review and dependency audit (`npm audit --omit=dev`: 0;
+      build-toolchain findings and residual risks documented in `docs/SECURITY.md`)
 
 ## Deliverables/docs
 
 - [x] Source, architecture, schema, migrations, JSON schema, samples, import docs
-- [~] Setup, development, production, Windows/Linux/Android/PWA build docs (LAN dev scripts
-      are documented in `AGENTS.md`; production build docs pending)
-- [~] Test docs, automated suite, environment config, Git-ready structure (97 tests plus
-      `docs/PLAN.md` evidence; a dedicated test guide is pending)
+- [x] Setup, development, production, Windows/Linux/Android/PWA build docs (`README.md`,
+      `docs/BUILD.md`, `docs/RELEASE.md`)
+- [x] Test docs, automated suite, environment config, Git-ready structure (`README.md`,
+      `docs/TESTING.md`, 112 unit/integration tests, 12 E2E tests, perf harness)
 - [x] Docker only where appropriate (not desktop SQLite runtime)
-- [~] Phase reports (implemented/decisions/files/tests/results/issues/remaining)
+- [x] Phase reports (implemented/decisions/files/tests/results/issues/remaining; see
+      `docs/PLAN.md` and `CHANGELOG.md`)

@@ -4,11 +4,11 @@ This repository is for a React + TypeScript exam/assessment application delivere
 Electron desktop app, a Capacitor Android app, and a PWA, backed by SQLite via
 `better-sqlite3`.
 
-> Status: **Phases 0–4 are verified (2026-12-03): foundation, versioned import/library,
-> the exam engine (six renderers, keyboard flow, persisted deadline, one-shot expiry
-> submission), and scoring/submission/results/review. Feature flows through accounts,
-> analytics, and results are implemented; phases 5–8 are still being verified phase by
-> phase. See [`docs/PLAN.md`](docs/PLAN.md) for evidence and open gates.**
+> Status: **Phases 0-8 are verified (2026-12-03): foundation, versioned import/library, the
+> exam engine (six renderers, keyboard flow, persisted deadline, one-shot expiry submission),
+> scoring/submission/results/review, accounts/analytics/history, platform packaging, and the
+> QA/release suite. See [`docs/PLAN.md`](docs/PLAN.md) for evidence and the known limitations
+> (interactive Linux UI, backup restore, and full accessibility audit).**
 
 ## Installed skills (Antigravity)
 
@@ -181,12 +181,13 @@ $env:Path="$env:LOCALAPPDATA\nodejs;$env:Path"
 
 ```bash
 npm run typecheck
-npm test            # Vitest (13 files, 97 tests currently)
+npm test            # Vitest (15 files, 112 tests currently)
 npm run lint
 npm run build:web         # PWA build (root base, service worker)
 npm run build:desktop     # Electron renderer (relative base) + main/preload
-npm run package:win       # Electron NSIS (not yet smoke-tested end to end)
-npm run test:e2e          # Playwright (config pending)
+npm run package:win       # Electron NSIS (built, installed, smoke-tested)
+npm run test:e2e          # Playwright (12 tests; production preview at 127.0.0.1:4173)
+npm run perf:large        # 100/500/1,000-question performance harness
 npm run dev:lan           # Vite on 0.0.0.0 for another device on the LAN
 npm run preview:lan       # production build + LAN preview
 ```

@@ -85,7 +85,8 @@ Still open after Phase 1:
 
 - Windows NSIS and Linux packages have not been built.
 - Capacitor/Android cannot be built without the Android SDK and JDK.
-- Playwright E2E configuration and the 18-step journey are not written yet.
+- Playwright E2E configuration and the 18-step journey are not written yet. *(Resolved in Phase 8:
+  `playwright.config.ts` and `tests/e2e/` now cover this.)*
 - Phases 2–6 have working screens and service tests, but their full exit criteria
   (edge cases, keyboard flow, expiry, multi-user isolation) are tracked below.
 
@@ -231,7 +232,8 @@ renders the exact snapshot used for scoring. **Verified 2026-12-03.**
   submitted attempt URL redirected to its immutable result. The disposable IndexedDB
   payload and local storage were removed, and the deleted account no longer authenticates.
 - Open: Playwright E2E still has no config/browsers, so the browser journey was manual.
-  Backup/restore and cross-platform packaging remain later phases.
+  Backup/restore and cross-platform packaging remain later phases. *(E2E and packaging were
+  completed in Phases 7-8.)*
 
 ## Phase 5 — Dashboard, analytics, history
 
@@ -283,7 +285,8 @@ renders the exact snapshot used for scoring. **Verified 2026-12-03.**
   filters, paging controls), a `2026-12-04` date filter empty state, and archive behavior
   (available tests 0 while all attempts remained readable and the archived in-progress
   attempt still resumed). The disposable IndexedDB was removed afterwards.
-- Open: Playwright E2E still has no config/browsers, so the journey was manual.
+- Open: Playwright E2E still has no config/browsers, so the journey was manual. *(Resolved in
+  Phase 8.)*
 
 ## Phase 6 — Accounts and local leaderboard
 
@@ -334,6 +337,7 @@ renders the exact snapshot used for scoring. **Verified 2026-12-03.**
   password, and signed in successfully with the new password. The context storage was
   discarded afterwards.
 - Open: the scripted Playwright E2E suite and packaging smoke tests are Phase 8/7 work.
+  *(Both are complete; see the Phase 7 and Phase 8 sections.)*
 
 ## Phase 7 — Platforms and packaging
 
@@ -401,16 +405,59 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
 
 ## Phase 8 — QA and release
 
-- [ ] Full unit suite, integration suite, Playwright E2E journey (18 steps)
-- [ ] Edge cases: invalid JSON, duplicate ids, zero questions, timer expiry, restart,
+- [x] Full unit suite, integration suite, Playwright E2E journey (18 steps)
+- [x] Edge cases: invalid JSON, duplicate ids, zero questions, timer expiry, restart,
       empty submission, negative score, duplicate import, updated test with attempts
-- [ ] Backup/restore and migration-from-old-schema test
-- [ ] Cross-target manual checklist (desktop resize, Android back/lifecycle, PWA offline)
-- [ ] Performance sanity check with 200-question test
-- [ ] Final docs: schema, import format, setup, dev, builds, testing, env config
-- [ ] Tag release and attach artifacts where the environment permits
+- [x] Backup export/reopen and migration-from-old-schema test
+- [x] Cross-target checklist (Electron resize/restart, Android lifecycle/back, PWA offline)
+- [x] Performance sanity check with 100/500/1,000-question harness (exceeds the 200-question target)
+- [x] Final docs: schema, import format, setup, dev, builds, testing, env config
+- [x] Tag release and attach artifacts where the environment permits
 
 **Exit criteria:** all critical tests green; no nonfunctional buttons; known issues listed.
+
+### Verified 2026-12-03
+
+- **Unit/integration:** `npm test` passes 15 files / 112 tests, including the new backup
+  export/reopen test and a synthetic v2 forward migration that preserves rows written under
+  schema v1. `npm run typecheck`, `npm run lint`, `npm run build:web`, and
+  `npm run build:desktop` pass.
+- **Playwright:** `npm run test:e2e` passes 12 tests against a production preview at
+  `127.0.0.1:4173`. `exam-journey.spec.ts` is split into 18 named steps covering admin
+  registration, import, all six renderers, reload persistence, keyboard navigation,
+  leave/resume, marking, submission (16/16), review filters, history, profile, and
+  leaderboard. `auth`, `import`, `exam-expiry`, `leaderboard`, `backup`, and `responsive`
+  specs cover the remaining acceptance edges. Every test uses an isolated context.
+- **Backup/restore:** settings downloads a valid SQLite file; the unit and E2E tests reopen
+  it and read the account, test, version, and question count. In-app restore remains
+  intentionally unsupported and is listed below.
+- **Platform checklist:** the packaged Windows app passed 12 checks in the final rerun,
+  including a live window resize (1086×663 content area) without losing the app. The
+  NSIS install/reinstall/uninstall flow was verified in Phase 7 (11 checks at that time);
+  the installed build was not reinstalled for the added resize check. The PWA passed 13
+  checks including offline reload and update preservation. Android debug passed 11 checks
+  including native SQLite, and the release APK passed 10 UI/backup checks including
+  force-stop recovery and the back key dismissing the system share sheet (Phase 7).
+  Linux packaging, `.deb` metadata, main process, migration 1, and the 10-table schema were
+  verified under WSL2; interactive UI remains open.
+- **Performance:** `npm run perf:large` passed at 100, 500, and 1,000 questions. Final run
+  at 1,000 questions: inspect 20 ms, import 93 ms, start 75 ms, open all 21 ms, save one
+  1 ms, submit 26 ms. Raw measurements are written to `test-results/perf-large-tests.json`.
+- **Security:** production dependency audit is clean (`npm audit --omit=dev`: 0). Full audit
+  reports 14 dev/build-toolchain advisories (1 high `tar`, 9 moderate packaging/PWA
+  tooling, 4 low KaTeX 0.16.47 transitive); dispositions and residual risks are documented
+  in [`SECURITY.md`](SECURITY.md).
+- **Docs:** `README.md`, `CHANGELOG.md`, and [`TESTING.md`](TESTING.md),
+  [`SECURITY.md`](SECURITY.md), [`RELEASE.md`](RELEASE.md), plus updated build/architecture
+  links. Import format and schema documentation remain in [`IMPORT-FORMAT.md`](IMPORT-FORMAT.md)
+  and [`ARCHITECTURE.md`](ARCHITECTURE.md).
+- **Release:** local tag `v1.0.0` points at the final docs commit. Artifacts are under
+  `release/` with SHA-256 values in [`RELEASE.md`](RELEASE.md); no remote CI or Git remote is
+  configured.
+- **Known gaps:** interactive Linux desktop UI, in-app/Android backup restore, a forced
+  persistence-failure test for the timer retry panel, full WCAG 2.2 AA audit, and the
+  real-device Markdown/image/zoom matrix.
+- Phase commit: `38f163b` (`test(qa): add E2E, backup, migration, and performance coverage`).
 
 ## Context and token discipline
 
@@ -437,7 +484,7 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
 | `feat(analytics): dashboard, analytics, history` | Phase 5 | done — `be00c00`, 97 tests + browser smoke |
 | `feat(accounts): local auth, profile, leaderboard` | Phase 6 | done — `b70509c`, 110 tests + browser smoke |
 | `build(platforms): PWA, Electron, Capacitor packaging` | Phase 7 | done — `fd307b8`, platform smoke tests |
-| `test(qa): E2E coverage and release fixes` | Phase 8 | full suite |
+| `test(qa): E2E coverage and release fixes` | Phase 8 | done — `38f163b`, 112 tests + 12 E2E + platform smoke |
 
 ## Open decisions / follow-ups
 
@@ -456,12 +503,17 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
   writer lock. Browsers without Web Locks fall back to an unsynchronized writer; treat a
   modern browser with Web Locks as the supported baseline and avoid multiple tabs on older
   engines.
-- Playwright E2E is being added in Phase 8; the smoke scripts remain the platform-level
-  evidence for packaged Electron and Android builds.
+- Playwright E2E configuration and 12 tests now live in `playwright.config.ts` and
+  `tests/e2e/`; the smoke scripts remain the platform-level evidence for packaged Electron
+  and Android builds.
 - LAN development runs over plain HTTP: service workers/PWA installation and secure-context
   Web Crypto are unavailable, and each origin keeps its own IndexedDB data. Use it only on
   a trusted network; production must serve HTTPS.
 - The timer-submit failure/retry panel is covered by the shared submit path and service
-  tests, but no browser test forces a persistence failure yet; add one with the E2E suite.
+  tests, but no browser test forces a persistence failure yet; add fault injection in a
+  future QA pass.
+- Backup restore is not an in-app feature. Exported SQLite files can be reopened with
+  standard tools, and the ship tests verify that path; restoring requires a manual file
+  replacement while the app is closed.
 - Global leaderboard and server sync are intentionally out of scope for the first release;
   the repository interfaces and UUIDs keep the path open.

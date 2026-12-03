@@ -1,0 +1,151 @@
+# Security review and threat model
+
+Scope: ExamForge 1.0.0, a single-user, offline-first application installed on a device the
+user controls. There is no backend, multi-tenant service, or remote sync in this release.
+
+## Assets and trust boundaries
+
+| Asset | Why it matters |
+|---|---|
+| Account credentials and sessions | Local administrator access controls test import/archive/export |
+| Imported test definitions | Determine questions, correct answers, and scoring |
+| Attempts, answers, and results | Assessment integrity and historical evidence |
+| Exported backups | Complete copy of the local database |
+| Renderer/main IPC | Carries SQL and the backup save dialog in Electron |
+
+Trust boundaries:
+
+1. **Imported JSON → application.** Admin-supplied content is untrusted input even when the
+   admin is trusted; it is parsed and validated before any write.
+2. **Renderer → Electron main.** The renderer is sandboxed but still the less-privileged
+   process. Every IPC request is checked for sender origin, parameter types, and SQL shape.
+3. **Browser/PWA origin → IndexedDB.** Any script running on the origin could read local data,
+   so the production CSP and dependency hygiene are part of the boundary.
+4. **Android WebView → native SQLite.** The WebView loads bundled assets only; the manifest
+   removes `INTERNET` and disables cloud backup.
+5. **Local device owner → database file.** The owner can read or edit the SQLite file with
+   external tools. This is explicitly outside the tamper-proof boundary.
+
+## Authentication and authorization
+
+- Passwords are hashed with PBKDF2-HMAC-SHA256, 600,000 iterations, a 16-byte random salt,
+  and a 256-bit derived key. Stored format is versioned; verification is timing-safe.
+  Plain-HTTP LAN development falls back to audited `@noble/hashes` with the same parameters.
+- Registration validates username/email/password with Zod. Duplicate username and duplicate
+  email return specific registration messages; login failures always return
+  `Invalid username or password`, whether the account is missing or the password is wrong.
+- The first account is provisioned as administrator atomically in SQL
+  (`CASE WHEN COUNT(*) = 0 THEN 'admin' ELSE 'student'`), not by a frontend flag. Later
+  accounts are students. No UI control can promote an account.
+- Admin operations (import, import history, archive/restore, version export) call
+  `TestService.requireAdmin`, which loads the stored user and runs `assertAdmin`. Hiding the
+  navigation item is only a convenience; direct route access renders an “Administrator only”
+  page and service calls still fail.
+- Sessions store only a user id in `localStorage`. On startup the id is resolved against the
+  database; role and identity are never trusted from storage. A missing/invalid user clears
+  the session.
+- Password change requires the current password, rejects an unchanged password, and stores
+  a fresh salted hash.
+- Attempt, answer, result, history, profile, and leaderboard reads are scoped by `user_id`.
+  Cross-user access is rejected in repositories/services and covered by integration tests.
+
+## Data integrity
+
+- Forward-only migrations run in transactions and record applied versions in
+  `schema_migrations`. Startup fails closed if migration fails; it never recreates the
+  database.
+- Imported versions, their sections/questions, submitted attempts, answers, and results are
+  protected by immutability triggers. Archiving sets `archived_at` and never deletes.
+- Every attempt snapshots the question, marks, scoring mode, and correct answer used for
+  review, so a later test version cannot rewrite history.
+- Answers/current index are persisted before the UI reports “All changes stored”; the timer
+  derives from a stored deadline. Submission is guarded and idempotent, including expiry.
+- Electron enables WAL, foreign keys, and a busy timeout. The web driver serializes writes and
+  uses the Web Locks API to prevent a second tab from overwriting the IndexedDB snapshot.
+- SQLite backups in Electron use `better-sqlite3`'s online backup API. Web exports the current
+  database bytes. Android exports a logical JSON snapshot through the system share sheet.
+
+## Electron hardening
+
+`electron/main.ts` and `electron/preload.ts` implement:
+
+- `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webSecurity: true`.
+- A narrow preload API; no raw `ipcRenderer` or Node primitives are exposed.
+- Permission request/check handlers always deny; webview attachment is blocked.
+- New windows are denied; HTTPS links may open in the system browser. In-app navigation is
+  restricted to the dev server URL in development and `file://` in production.
+- IPC sender-frame URL validation, SQL parameter type validation, and an allowlist that
+  accepts data/schema statements the app needs while rejecting `ATTACH`, `PRAGMA`, `VACUUM`,
+  `DROP`, `ALTER`, and extension loading.
+- Single-instance lock, bounds (`minWidth`/`minHeight`), and a save dialog owned by the main
+  process for backups.
+- Release packages include only `better-sqlite3` as a runtime dependency; DevTools are opened
+  only in development.
+
+These controls are defense in depth. A local user who controls the executable and database
+file can still bypass them; the design does not claim DRM or a server-grade trust boundary.
+
+## Web/PWA and content rendering
+
+- Production CSP: `default-src 'self'`; scripts self-hosted with `wasm-unsafe-eval` for
+  sql.js; styles allow inline attributes required by Radix/Recharts; connections limited to
+  self; `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`.
+- Deployment must send `Content-Security-Policy: frame-ancestors 'none'` (or
+  `X-Frame-Options: DENY`) as an HTTP header. A meta element cannot enforce frame ancestors.
+- Markdown never enables raw HTML (`skipHtml`); links are normalized by `react-markdown` and
+  open with `rel="noopener noreferrer"`. KaTeX runs with its default trust settings, so
+  `\href`/HTML trust commands are not enabled.
+- No runtime network calls, analytics, or remote fonts. Workbox caches only same-origin
+  assets.
+- Service-worker updates show an explicit reload notice; data remains in IndexedDB across the
+  update.
+
+## Android
+
+- App id `com.examforge.app`; min SDK 26, target/compile SDK 37.
+- Manifest removes `INTERNET` and sets `allowBackup=false`; the WebView serves bundled assets.
+- SQLite is native through the Capacitor plugin. The driver serializes native operations and
+  uses `transaction=false` inside explicit begin/commit to avoid concurrent transaction
+  failures.
+- Release signing uses a keystore and passwords supplied through `EXAMFORGE_*` environment
+  variables. The keystore, `key.properties`, and signing properties are outside Git and
+  excluded by `android/.gitignore`.
+- Release builds are not debuggable; `run-as` database inspection is a debug-build check.
+
+## Dependency audit (2026-12-03)
+
+Command: `npm audit --omit=dev` → **0 vulnerabilities** in production dependencies.
+
+Full `npm audit` (includes build/test tooling) → **14 advisories**:
+
+| Severity | Package | Context / disposition |
+|---|---|---|
+| High (1) | `tar` ≤8.0.1 via electron-builder/Capacitor CLI | Build-time archive extraction of trusted, lockfile-pinned packages; not reachable from app input. Upstream fix requires a major toolchain change; tracked for the next toolchain refresh. |
+| Moderate (9) | `electron-builder`, `electron-builder-squirrel-windows`, `app-builder-lib`, `dmg-builder`, `@electron/universal`, `minimatch`, `glob`, `vite-plugin-pwa`, `workbox-build` | Build/packaging only; npm's suggested “fix” is a major downgrade/upgrade. No runtime exposure. |
+| Low (4) | `katex` 0.16.47 nested under `rehype-katex`/`micromark-extension-math` | Bundled renderer dependency. Advisory concerns prototype pollution bypassing KaTeX trust restrictions; ExamForge disables raw HTML and KaTeX trust, and test content is administrator-imported. The direct `katex` dependency is 0.19.1; the nested 0.16.47 remains until `rehype-katex` widens its dependency range. |
+
+No `npm audit fix --force` was applied: it would downgrade core build/runtime packages and
+invalidate the verified artifact toolchain.
+
+## Residual risks and follow-ups
+
+1. **Local database tampering.** A device owner can edit scores/answers directly. Server-side
+   scoring or signed results would be required to prevent this.
+2. **Clock changes.** The deadline uses the device clock. A user who controls the clock can
+   extend an attempt; server-authoritative time is a future concern.
+3. **No at-rest encryption.** Accounts, tests, and results are stored in plain SQLite on the
+   device. OS full-disk encryption is the current mitigation.
+4. **PWA multi-tab fallback.** Web Locks is the supported single-writer mechanism. Older
+   browsers without it can race two tabs; use one tab.
+5. **Content rendering.** Markdown/KaTeX paths are sanitized/limited, but the full WCAG and
+   malicious-content matrix (very large images, zoom, complex math) is not exhaustively
+   fuzzed.
+6. **Android backup restore.** Not implemented; exported JSON is for retention/inspection,
+   not an in-app restore.
+7. **Linux UI.** Packaging and main-process migrations are verified under WSL2; an interactive
+   window check on a real desktop remains.
+8. **Placeholder package metadata.** `.deb` maintainer/homepage use `examforge.invalid`;
+   replace before public distribution and sign Windows/macOS artifacts with real certificates.
+
+Report a security issue privately to the maintainer; do not include database dumps,
+credentials, or personal attempt data in a public report.

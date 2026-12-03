@@ -51,6 +51,18 @@ service-worker control, the single-writer tab lock, import, answer persistence, 
 reload, the update notice, submission, and result persistence. Point it at another origin
 with `EXAMFORGE_PWA_URL=https://...`.
 
+## End-to-end and performance
+
+```bash
+npm run test:e2e    # builds the PWA, starts 127.0.0.1:4173, runs 12 Chromium tests
+npm run perf:large  # 100/500/1,000-question service-layer harness
+```
+
+`playwright.config.ts` uses isolated contexts, two workers, and retains traces/screenshots
+only on failure. Set `E2E_BASE_URL` to test an already-running production deployment. The
+performance harness writes `test-results/perf-large-tests.json`. Test coverage and measured
+timings are in [`TESTING.md`](TESTING.md).
+
 ## Windows desktop
 
 ```bash
@@ -69,8 +81,9 @@ node scripts/smoke-electron.mjs
 
 The script launches the packaged executable, checks renderer isolation
 (`nodeIntegration=false`, `contextIsolation=true`, `sandbox=true`, `webSecurity=true`),
-registers the first admin, imports a versioned test, starts and submits an attempt, verifies
-the isolated SQLite database, restarts the app, and confirms session/attempt restoration.
+resizes the window without losing the app, registers the first admin, imports a versioned
+test, starts and submits an attempt, verifies the isolated SQLite database, restarts the app,
+and confirms session/attempt restoration.
 The installer was also installed, reinstalled over itself, smoke-tested, and uninstalled;
 the isolated user database survived uninstall as intended.
 
