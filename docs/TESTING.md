@@ -50,7 +50,7 @@ for each test, and no test touches a developer's real `localhost` profile or dat
 
 `exam-journey.spec.ts` labels each `test.step` so a failure identifies the exact milestone:
 
-1. Register the first admin
+1. Register a local account
 2. Import the versioned eight-question paper
 3. Start a fresh attempt
 4. Answer single choice
@@ -110,7 +110,7 @@ navigation, not a full-page render.
 |---|---|---|
 | PWA | `scripts/smoke-pwa.mjs` on `127.0.0.1:4179` | 13 checks: installability, manifest/icons, service worker, single-writer lock, import, answer/index persistence, leave/resume, offline reload, update toast, post-update data, offline submit, result, reload persistence |
 | Windows | `release/ExamForge-1.0.0-Setup.exe` and `release/win-unpacked/` | Packaged app: 12 checks in the final rerun, including live window resize. Installer: 11 checks in Phase 7; reinstall retained data; uninstall preserved the isolated database |
-| Android debug | `android/app/build/outputs/apk/debug/app-debug.apk` | Debug APK rebuilt successfully with JDK 21; emulator UI journey not yet rerun against 1.1 |
+| Android debug | `android/app/build/outputs/apk/debug/app-debug.apk` | 11-check native WebView/CDP smoke passed after a JDK 21 rebuild: auth, import, share backup, exam save, force-stop resume, submit, restart history, and SQLite inspection |
 | Android release | `release/android/ExamForge-1.0.0-release.apk` | 10 UI/backup checks; native `run-as` inspection correctly skipped for a non-debuggable build |
 | Linux | AppImage and `.deb` packaged under WSL2 Kali | `.deb` metadata and packaged main process/migration/10-table schema verified; interactive window test pending |
 
@@ -121,7 +121,7 @@ there; Electron/Android smoke scripts are invoked with the built artifact availa
 
 - Firefox/WebKit Playwright projects, remote CI, and cross-browser visual regression.
 - Interactive Linux desktop window behavior; WSL2 verified the packaged main process only.
-- Android backup restore/import after reinstall; Android emulator/device UI verification of the 1.1 journey.
+- Android backup restore/import after reinstall and a fresh-install portability check.
 - A forced persistence-failure browser test for the timer-submit retry panel; the shared
   submit path and service tests cover the logic, but no E2E fault injection exists.
 - Full WCAG 2.2 AA audit and real-device image/zoom/Markdown matrix.

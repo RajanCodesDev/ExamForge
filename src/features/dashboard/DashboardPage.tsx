@@ -42,14 +42,12 @@ export function DashboardPage() {
                 Browse tests
               </Link>
             </Button>
-            {user.role === 'admin' ? (
-              <Button asChild>
-                <Link to="/import">
-                  <Upload />
-                  Import a test
-                </Link>
-              </Button>
-            ) : null}
+            <Button asChild>
+              <Link to="/import">
+                <Upload />
+                Import a test
+              </Link>
+            </Button>
           </>
         }
       />
@@ -58,7 +56,7 @@ export function DashboardPage() {
       {state.status === 'error' ? <ErrorPanel message={state.message} onRetry={reload} /> : null}
 
       {state.status === 'success' ? (
-        <DashboardContent data={state.data} isAdmin={user.role === 'admin'} />
+        <DashboardContent data={state.data} />
       ) : null}
     </div>
   );
@@ -66,10 +64,8 @@ export function DashboardPage() {
 
 function DashboardContent({
   data,
-  isAdmin,
 }: {
   data: DashboardData;
-  isAdmin: boolean;
 }) {
   return (
     <>
@@ -256,14 +252,12 @@ function DashboardContent({
                 Attempt history
               </Link>
             </Button>
-            {isAdmin ? (
-              <Button variant="outline" className="justify-start" asChild>
-                <Link to="/import">
-                  <Upload />
-                  Import a test
-                </Link>
-              </Button>
-            ) : null}
+            <Button variant="outline" className="justify-start" asChild>
+              <Link to="/import">
+                <Upload />
+                Import a test
+              </Link>
+            </Button>
           </CardContent>
         </Card>
       </div>
@@ -324,24 +318,14 @@ function DashboardContent({
             <EmptyState
               icon={FileText}
               title="Nothing submitted yet"
-              description={
-                isAdmin
-                  ? 'Import a test file to get started, then attempt it. Every result you see here will come from stored data.'
-                  : 'There are no submitted attempts yet. Choose an available test when your administrator imports one.'
-              }
+              description="Import a test file to get started, then attempt it. Every result you see here will come from stored data."
               action={
-                isAdmin ? (
-                  <Button asChild>
-                    <Link to="/import">
-                      <Upload />
-                      Import a test
-                    </Link>
-                  </Button>
-                ) : (
-                  <Button asChild>
-                    <Link to="/tests">Browse tests</Link>
-                  </Button>
-                )
+                <Button asChild>
+                  <Link to="/import">
+                    <Upload />
+                    Import a test
+                  </Link>
+                </Button>
               }
               className="border-0 bg-transparent"
             />

@@ -291,7 +291,7 @@ renders the exact snapshot used for scoring. **Verified 2026-12-03.**
 ## Phase 6 — Accounts and local leaderboard
 
 - [x] Register/login/logout with PBKDF2-HMAC-SHA256, validation, account isolation
-- [x] First user admin, subsequent users students; admin checks at route and service boundary
+- [x] Passwordless local profiles with optional PINs; password accounts remain supported
 - [x] Profile metrics and password change; settings and theme persistence
 - [x] Local leaderboard with score/percentage/accuracy/time ranking and filters
 - [x] Explicit "local device only" labeling
@@ -305,10 +305,10 @@ renders the exact snapshot used for scoring. **Verified 2026-12-03.**
   change, rejects an unchanged password, and returns a generic duplicate-account message
   so registration does not disclose whether an email exists. Login returns the same
   `Invalid username or password` for unknown identifiers and wrong passwords.
-- `src/domain/authz.ts` and `TestService` enforce administrator authorization for import,
-  import history, archive/restore, and version-definition export. Route guards remain a UI
-  convenience, not the authorization boundary. Export serializes the immutable stored
-  version definition and names the download from the test/version.
+- `TestService` verifies a real local user for import, import history, archive/restore, and
+  version-definition export. No administrator role is required; legacy role values remain
+  readable for compatibility. Export serializes the immutable stored version and names the
+  download from the test/version.
 - Profile shows account metadata plus persisted completed tests, total attempts, average
   score, highest score, and answer accuracy. The password form is available to every role
   and does not alter attempts/results.
@@ -317,21 +317,21 @@ renders the exact snapshot used for scoring. **Verified 2026-12-03.**
   percentage is valid across all tests. Test, subject, and local-calendar-day filters are
   supported, with deterministic tie-breaking by percentage, score, accuracy, time,
   submission time, then attempt id. The page labels rankings as local-device-only.
-- `tests/services/phase6.test.ts` (13 tests) covers first-admin/second-student
-  provisioning, duplicate username/email handling, salted hashes, generic login errors,
-  session lookup, password change, service-boundary admin rejection for import/history/
-  archive/export, immutable export, archive retention, per-user attempts/results/history/
+- `tests/services/phase6.test.ts` covers ordinary local-account provisioning, duplicate
+  username/email handling, salted hashes, generic login errors, session lookup, password
+  change, real-user validation for import/history/archive/export, immutable export, archive
+  retention, per-user attempts/results/history/
   dashboard metrics, percentage/score/accuracy/time ranking, a full tie broken by attempt
   id, empty filtered rankings, and typed authorization errors.
-- Updated existing import and analytics integration tests for the admin-gated service
+- Updated existing import and analytics integration tests for authenticated-user service
   signatures; the import transaction/foreign-key rollback test still exercises the
   repository directly.
-- Gates: `npm run typecheck`, `npm run lint`, `npm test` (14 files, 110 tests),
+- Gates: `npm run typecheck`, `npm run lint`, `npm test` (16 files, 117 tests),
   `npm run build:web`, and `npm run build:desktop` all pass.
 - Browser smoke on disposable `127.0.0.1:5174` (isolated Playwright context; the
-  `localhost` IndexedDB was untouched): first account became admin, imported a
-  two-question JSON, exported the stored v1 definition, archived and restored the test,
-  registered a student who had no import navigation, submitted a blank attempt (0/4),
+  `localhost` IndexedDB was untouched): registered ordinary local profiles, imported a
+  two-question JSON from the authenticated library, exported the stored v1 definition,
+  archived and restored the test, submitted a blank attempt (0/4),
   verified reload-persisted profile metrics, saw only the student on the local
   leaderboard, changed the password, received the generic invalid-login error for a wrong
   password, and signed in successfully with the new password. The context storage was
@@ -456,7 +456,7 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
   <https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.0.0>. The checked-in
   [`RELEASE.md`](RELEASE.md) records paths and hashes; `release/` stays ignored by Git. No
   remote CI is configured.
-- **Known gaps:** interactive Linux desktop UI, in-app/Android backup restore, a forced
+- **Known gaps:** interactive Linux desktop UI, cross-install Android/browser backup restore, a forced
   persistence-failure test for the timer retry panel, full WCAG 2.2 AA audit, and the
   real-device Markdown/image/zoom matrix.
 - Phase commit: `38f163b` (`test(qa): add E2E, backup, migration, and performance coverage`).
@@ -491,14 +491,16 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
 | `fix(exam): flush answer saves before submission` | 1.1 audit M2 | verified — `02d9446`, typecheck + lint + focused tests |
 | `test(data): update backup evidence for schema v2` | 1.1 migration evidence | verified — `5a1ba58`, backup test + typecheck |
 | `feat(backup): add snapshots and validated restore flow` | 1.1 portability, export schema, audit fixes | verified — `e9749e6`, 116 tests + typecheck/lint + web/desktop/Android debug builds |
+| `feat(ui): open library and import to every local profile` | 1.1 deferred administration and native verification | verified — pending commit, 117 tests + 12 E2E + 11 Android smoke checks |
 
 ## Open decisions / follow-ups
 
 - Android uses the portable JDK 21 at `%LOCALAPPDATA%\ExamForgeTools\jdk-21`; the system
   Java 8 was not modified. `android/` targets SDK 37 with min SDK 26 and builds debug,
   signed release APK, and signed AAB artifacts.
-- Capacitor cannot produce a binary SQLite backup; Android exports a logical JSON snapshot
-  through the system share sheet. Full in-app restore remains a 1.1 follow-up.
+- Capacitor cannot produce a binary SQLite backup; Android exports and restores a logical JSON
+  snapshot through the system share sheet/file picker. Fresh-install portability remains a
+  follow-up because app-private recovery snapshots do not survive uninstall.
 - Linux packaging was produced and inspected under WSL2 Kali, not on a separate Linux
   desktop. The packaged main process starts and migrates; an interactive window check on a
   real desktop is still required before calling Linux UI support fully verified.

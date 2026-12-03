@@ -8,8 +8,8 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 
 - [x] Windows desktop (runtime + SQLite IPC + `file://` build + NSIS installer, installed/reinstalled smoke test)
 - [~] Linux desktop (AppImage and `.deb` built; packaged main process/migration verified under WSL2; interactive UI pending)
-- [~] Android (Capacitor, native SQLite, signed APK/AAB, offline, force-stop lifecycle, debug build
-      verified; native 1.1 UI journey still pending)
+- [~] Android (Capacitor, native SQLite, signed APK/AAB, offline, force-stop lifecycle, and
+      11-check debug WebView journey verified; cross-install restore validation remains)
 - [x] Installable PWA (manifest, service worker, offline reload verified, responsive shell)
 - [x] LAN development access (`dev:lan` / `preview:lan`; plain HTTP, dev only)
 - [x] Shared React/TypeScript/Vite codebase
@@ -164,14 +164,14 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Integration: migrations, import transaction, attempt creation, autosave, recovery,
       submission, duplicate/abandoned submission, result persistence, ownership isolation,
       historical retrieval, v1 snapshot survival after a v2 import, version-aware
-      dashboard/analytics/history, archived retention, paginated history, first-admin
-      provisioning, duplicate accounts, generic credential errors, password change,
+       dashboard/analytics/history, archived retention, paginated history, ordinary local-profile
+       provisioning, duplicate accounts, generic credential errors, password change,
       any-user import authorization, immutable export, leaderboard metrics/filters/
       tie-breaking, and profile metric persistence
 - [x] E2E: 18-step workflow plus listed edge cases (12 Playwright tests: auth, import,
       invalid JSON/duplicate ids/empty paper, re-import, versions, archive/restore, expiry,
       blank submission, leaderboard, backup/reopen, responsive navigation)
-- [x] All critical tests green (16 files / 116 unit/integration tests, 12 E2E tests, PWA 13,
+- [x] All critical tests green (16 files / 117 unit/integration tests, 12 E2E tests, PWA 13,
       Windows 12, Android debug 11 / release 10, Linux main-process migration checks)
 - [x] Performance sanity: 100/500/1,000-question harness; final 1,000-question run:
       import 93 ms, start 75 ms, open 21 ms, submit 26 ms

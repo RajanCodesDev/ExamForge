@@ -65,6 +65,6 @@ test('ranks one best result per account and filters by test', async ({ page }) =
   await page.getByLabel('Subject', { exact: true }).selectOption('General Knowledge');
   await expect(rows).toHaveCount(2);
 
-  await page.getByLabel('From').fill('2099-01-01');
+  await page.getByRole('textbox', { name: 'From', exact: true }).fill('2099-01-01');
   await expect(page.getByText('No ranked results yet')).toBeVisible();
 });

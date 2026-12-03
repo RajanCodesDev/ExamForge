@@ -10,38 +10,38 @@ import {
 } from './support';
 
 test.describe('local accounts and authorization', () => {
-  test('provisions the first account as admin and later accounts as students', async ({ page }) => {
-    const admin = account('e2e.admin');
-    const student = account('e2e.student');
+  test('creates isolated local accounts without administrator provisioning', async ({ page }) => {
+    const first = account('e2e.first');
+    const second = account('e2e.second');
 
-    await register(page, admin);
+    await register(page, first);
 
     await expect(page.getByRole('link', { name: 'Import tests' })).toBeVisible();
-    await expect(page.getByText('admin', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('student', { exact: true }).first()).toBeVisible();
 
     // A reload restores the persisted session instead of asking for credentials again.
     await page.reload();
     await expect(
-      page.getByRole('heading', { name: `Welcome back, ${admin.username}` }),
+      page.getByRole('heading', { name: `Welcome back, ${first.username}` }),
     ).toBeVisible();
 
     await signOut(page);
-    await signIn(page, admin.email, admin.password);
+    await signIn(page, first.email, first.password);
     await expect(
-      page.getByRole('heading', { name: `Welcome back, ${admin.username}` }),
+      page.getByRole('heading', { name: `Welcome back, ${first.username}` }),
     ).toBeVisible();
     await signOut(page);
 
-    await register(page, student);
-    await expect(page.getByRole('link', { name: 'Import tests' })).toHaveCount(0);
+    await register(page, second);
+    await expect(page.getByRole('link', { name: 'Import tests' })).toBeVisible();
     await expect(page.getByText('student', { exact: true }).first()).toBeVisible();
 
-    // The guard is enforced by the route, not only by hiding the navigation item.
+    // Import is intentionally available to every authenticated local profile.
     await page.goto('/#/import');
-    await expect(page.getByRole('heading', { name: 'Administrator only' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Import a test' })).toBeVisible();
 
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Administrator only' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Import a test' })).toBeVisible();
   });
 
   test('rejects duplicate accounts and keeps login errors generic', async ({ page }) => {

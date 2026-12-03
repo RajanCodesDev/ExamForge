@@ -81,7 +81,7 @@ node scripts/smoke-electron.mjs
 
 The script launches the packaged executable, checks renderer isolation
 (`nodeIntegration=false`, `contextIsolation=true`, `sandbox=true`, `webSecurity=true`),
-resizes the window without losing the app, registers the first admin, imports a versioned
+resizes the window without losing the app, registers a local account, imports a versioned
 test, starts and submits an attempt, verifies the isolated SQLite database, restarts the app,
 and confirms session/attempt restoration.
 The installer was also installed, reinstalled over itself, smoke-tested, and uninstalled;

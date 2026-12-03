@@ -34,7 +34,7 @@ export function TestsPage() {
         testLibrary.list(user.id, { includeArchived: true }),
         exam.resumable(user.id),
       ]);
-      const active = tests.filter((test) => !test.archivedAt || user.role === 'admin');
+      const active = tests;
       const resumeByTest = new Map(resumable.map((item) => [item.test.id, item.attempt.id]));
       return { tests: active, resumeByTest };
     },
@@ -95,14 +95,12 @@ export function TestsPage() {
         title="Test library"
         description="Every available test version, with your personal attempt count and best score."
         actions={
-          user.role === 'admin' ? (
-            <Button asChild>
-              <Link to="/import">
-                <Upload />
-                Import test
-              </Link>
-            </Button>
-          ) : null
+          <Button asChild>
+            <Link to="/import">
+              <Upload />
+              Import test
+            </Link>
+          </Button>
         }
       />
 
@@ -159,17 +157,13 @@ export function TestsPage() {
                   </option>
                 ))}
               </Select>
-              {user.role === 'admin' ? (
-                <label className="flex items-center gap-2 text-sm">
-                  <Checkbox
-                    checked={showArchived}
-                    onChange={(event) => setShowArchived(event.target.checked)}
-                  />
-                  Archived
-                </label>
-              ) : (
-                <span />
-              )}
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={showArchived}
+                  onChange={(event) => setShowArchived(event.target.checked)}
+                />
+                Archived
+              </label>
             </CardContent>
           </Card>
 
@@ -271,14 +265,12 @@ export function TestsPage() {
               icon={BookOpenCheck}
               title={data.tests.length === 0 ? 'No tests have been imported yet' : 'No tests match these filters'}
               description={
-                data.tests.length === 0
-                  ? user.role === 'admin'
+                  data.tests.length === 0
                     ? 'Import a versioned JSON test file to make it available on this device.'
-                    : 'Your administrator has not imported any tests on this device yet.'
-                  : 'Adjust the search term, subject, difficulty, or archived filter.'
+                    : 'Adjust the search term, subject, difficulty, or archived filter.'
               }
               action={
-                user.role === 'admin' && data.tests.length === 0 ? (
+                data.tests.length === 0 ? (
                   <Button asChild>
                     <Link to="/import">
                       <FileText />

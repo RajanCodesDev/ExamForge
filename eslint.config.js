@@ -12,6 +12,8 @@ export default tseslint.config(
       'dist-electron/**',
       'release/**',
       'coverage/**',
+      'playwright-report/**',
+      'test-results/**',
       'android/**',
       'ios/**',
       'public/**',

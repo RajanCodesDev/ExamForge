@@ -9,7 +9,7 @@ Electron desktop app, a Capacitor Android app, and a PWA, backed by SQLite via
 > exam engine (six renderers, keyboard flow, persisted deadline, one-shot expiry submission),
 > scoring/submission/results/review, accounts/analytics/history, platform packaging, and the
 > QA/release suite. See [`docs/PLAN.md`](docs/PLAN.md) for evidence and the known limitations
-> (interactive Linux UI, Android 1.1 UI/restore journey, cross-install portable restore, and
+> (interactive Linux UI, Android cross-install restore, and
 > full accessibility audit). The verified 1.0.0
 > binaries and checksums are published at
 > [`v1.0.0`](https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.0.0); install notes

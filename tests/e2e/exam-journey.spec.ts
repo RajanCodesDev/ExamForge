@@ -18,16 +18,16 @@ import {
  */
 test('@journey completes the 18-step exam lifecycle across all six renderers', async ({ page }) => {
   test.setTimeout(120_000);
-  const admin = account('e2e.journey');
+  const user = account('e2e.journey');
   const definition = makeDefinition({
     id: 'e2e-journey',
     title: 'E2E Journey Paper',
     version: 1,
   });
 
-  await test.step('01 register the first admin account', async () => {
-    await register(page, admin);
-    await expect(page.getByText('admin', { exact: true }).first()).toBeVisible();
+  await test.step('01 register a local account', async () => {
+    await register(page, user);
+    await expect(page.getByText('student', { exact: true }).first()).toBeVisible();
   });
 
   await test.step('02 import the versioned eight-question paper', async () => {
@@ -90,7 +90,7 @@ test('@journey completes the 18-step exam lifecycle across all six renderers', a
 
   await test.step('10 leave the exam without submitting', async () => {
     await page.getByRole('button', { name: 'Save and leave the exam' }).click();
-    await expect(page.getByRole('heading', { name: `Welcome back, ${admin.username}` })).toBeVisible();
+    await expect(page.getByRole('heading', { name: `Welcome back, ${user.username}` })).toBeVisible();
   });
 
   await test.step('11 resume the interrupted attempt', async () => {
@@ -169,7 +169,7 @@ test('@journey completes the 18-step exam lifecycle across all six renderers', a
 
     await nav(page, 'Leaderboard');
     await expect(page.getByRole('heading', { name: 'Leaderboard' })).toBeVisible();
-    const leaderRow = page.getByRole('row', { name: new RegExp(admin.username) });
+    const leaderRow = page.getByRole('row', { name: new RegExp(user.username) });
     await expect(leaderRow).toContainText('1');
     await expect(leaderRow).toContainText('100%');
   });

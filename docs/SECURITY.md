@@ -122,7 +122,7 @@ Full `npm audit` (includes build/test tooling) → **14 advisories**:
 |---|---|---|
 | High (1) | `tar` ≤8.0.1 via electron-builder/Capacitor CLI | Build-time archive extraction of trusted, lockfile-pinned packages; not reachable from app input. Upstream fix requires a major toolchain change; tracked for the next toolchain refresh. |
 | Moderate (9) | `electron-builder`, `electron-builder-squirrel-windows`, `app-builder-lib`, `dmg-builder`, `@electron/universal`, `minimatch`, `glob`, `vite-plugin-pwa`, `workbox-build` | Build/packaging only; npm's suggested “fix” is a major downgrade/upgrade. No runtime exposure. |
-| Low (4) | `katex` 0.16.47 nested under `rehype-katex`/`micromark-extension-math` | Bundled renderer dependency. Advisory concerns prototype pollution bypassing KaTeX trust restrictions; ExamForge disables raw HTML and KaTeX trust, and test content is administrator-imported. The direct `katex` dependency is 0.19.1; the nested 0.16.47 remains until `rehype-katex` widens its dependency range. |
+| Low (4) | `katex` 0.16.47 nested under `rehype-katex`/`micromark-extension-math` | Bundled renderer dependency. Advisory concerns prototype pollution bypassing KaTeX trust restrictions; ExamForge disables raw HTML and KaTeX trust, and imported test content is validated before storage. The direct `katex` dependency is 0.19.1; the nested 0.16.47 remains until `rehype-katex` widens its dependency range. |
 
 No `npm audit fix --force` was applied: it would downgrade core build/runtime packages and
 invalidate the verified artifact toolchain.

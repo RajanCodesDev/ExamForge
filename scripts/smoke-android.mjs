@@ -179,11 +179,15 @@ async function main() {
   shell(['shell', 'pm', 'clear', appId]);
   let cdp = await launch();
 
-  await waitFor(cdp, `document.body.innerText.includes('Welcome back') || document.body.innerText.includes('Create your local account')`, 'sign-in screen');
+  await waitFor(
+    cdp,
+    `document.body.innerText.includes('Welcome back') || document.body.innerText.includes('Choose a local profile') || document.body.innerText.includes('Create password account')`,
+    'sign-in screen',
+  );
   pass('app launches to auth screen');
 
   await cdp.evaluate(`location.hash = '#/register'`);
-  await waitFor(cdp, `document.body.innerText.includes('Create your local account')`, 'registration screen');
+  await waitFor(cdp, `document.body.innerText.includes('Create password account')`, 'registration screen');
   await cdp.evaluate(`
     (() => {
       const set = (selector, value) => {
@@ -194,15 +198,15 @@ async function main() {
         Object.getOwnPropertyDescriptor(prototype, 'value').set.call(element, value);
         element.dispatchEvent(new Event('input', { bubbles: true }));
       };
-      set('#username', 'android-tester');
-      set('#email', 'android@example.test');
-      set('#password', 'Android-Smoke-Pass-1');
-      set('#confirmPassword', 'Android-Smoke-Pass-1');
+       set('#identifier', 'android-tester');
+       set('#email', 'android@example.test');
+       set('#password', 'Android-Smoke-Pass-1');
+       set('#confirm-password', 'Android-Smoke-Pass-1');
       document.querySelector('form').requestSubmit();
     })()
   `);
   await waitFor(cdp, `document.body.innerText.includes('Welcome back, android-tester')`, 'dashboard after registration');
-  pass('first account registered and admin signed in');
+  pass('local account registered and signed in');
 
   await cdp.evaluate(`location.hash = '#/import'`);
   await waitFor(cdp, `document.body.innerText.includes('Import a test')`, 'import screen');
@@ -347,7 +351,7 @@ async function main() {
       )
       .get();
     const versions = database.prepare('SELECT COUNT(*) AS count FROM test_versions').get();
-    if (user?.username !== 'android-tester' || user.role !== 'admin') {
+    if (user?.username !== 'android-tester' || user.role !== 'student') {
       throw new Error(`Unexpected native user row: ${JSON.stringify(user)}`);
     }
     if (!String(user.passwordHash).startsWith('pbkdf2')) {
@@ -359,7 +363,7 @@ async function main() {
     if (!answer?.answerJson) throw new Error('Native answer row is empty');
     if (versions?.count !== 1) throw new Error('Native test version count is not 1');
     pass(
-      'native SQLite holds admin hash, immutable version, answer, and submitted result',
+      'native SQLite holds local hash, immutable version, answer, and submitted result',
       `correct=${result.correct} incorrect=${result.incorrect} unanswered=${result.unanswered} index=${attempt.currentIndex}`,
     );
   } finally {

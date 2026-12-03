@@ -142,40 +142,36 @@ export function TestDetailPage() {
           description={detail.description || 'No description was provided for this test.'}
           actions={
             <>
-              {user.role === 'admin' ? (
-                <Button variant="outline" onClick={() => void handleExport()}>
-                  <Download />
-                  Export JSON
-                </Button>
-              ) : null}
-              {user.role === 'admin' ? (
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="outline">
-                      {detail.archivedAt ? <ArchiveRestore /> : <Archive />}
-                      {detail.archivedAt ? 'Restore' : 'Archive'}
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>
-                        {detail.archivedAt ? 'Restore this test?' : 'Archive this test?'}
-                      </AlertDialogTitle>
-                      <AlertDialogDescription>
-                        {detail.archivedAt
-                          ? 'The test will become available for new attempts again. Existing attempts and results are unchanged.'
-                          : 'Students will no longer be able to start new attempts. Existing attempts, results, and version history are preserved and remain readable.'}
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => void toggleArchive(!detail.archivedAt)}>
-                        {detail.archivedAt ? 'Restore test' : 'Archive test'}
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              ) : null}
+              <Button variant="outline" onClick={() => void handleExport()}>
+                <Download />
+                Export JSON
+              </Button>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="outline">
+                    {detail.archivedAt ? <ArchiveRestore /> : <Archive />}
+                    {detail.archivedAt ? 'Restore' : 'Archive'}
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>
+                      {detail.archivedAt ? 'Restore this test?' : 'Archive this test?'}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {detail.archivedAt
+                        ? 'The test will become available for new attempts again. Existing attempts and results are unchanged.'
+                        : 'This test will be hidden from the active library until restored. Existing attempts, results, and version history are preserved and remain readable.'}
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => void toggleArchive(!detail.archivedAt)}>
+                      {detail.archivedAt ? 'Restore test' : 'Archive test'}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
               {resumedAttempt ? (
                 <Button asChild>
                   <Link to={`/exam/${resumedAttempt.id}`}>

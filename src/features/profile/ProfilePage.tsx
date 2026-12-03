@@ -19,7 +19,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { ErrorPanel, PageHeader, StatCard } from '@/components/ui/feedback';
 import { Input, Label } from '@/components/ui/input';
 import { PageLoading, Spinner } from '@/components/ui/spinner';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { errorMessage } from '@/domain/errors';
 import { useAsync } from '@/hooks/useAsync';
 import { formatDate, formatPercent } from '@/lib/format';
@@ -29,12 +28,8 @@ export function ProfilePage() {
   const user = useCurrentUser();
   const { analytics, auth } = useServices();
   const { state, reload } = useAsync(async () => {
-    const [dashboard, users] = await Promise.all([
-      analytics.dashboard(user.id),
-      user.role === 'admin' ? auth.listUsers() : Promise.resolve([]),
-    ]);
-    return { dashboard, users };
-  }, [user.id, user.role]);
+    return { dashboard: await analytics.dashboard(user.id) };
+  }, [user.id]);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -256,50 +251,6 @@ export function ProfilePage() {
             </CardContent>
           </Card>
 
-          {user.role === 'admin' ? (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Local accounts on this device</CardTitle>
-                <CardDescription>
-                  Administrators can see which local accounts exist. Passwords and password hashes
-                  are never displayed.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Username</TableHead>
-                      <TableHead>Email</TableHead>
-                      <TableHead>Role</TableHead>
-                      <TableHead>Created</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {state.data.users.map((account) => (
-                      <TableRow key={account.id}>
-                        <TableCell className="font-medium">
-                          {account.username}
-                          {account.id === user.id ? (
-                            <Badge variant="outline" className="ml-2">
-                              You
-                            </Badge>
-                          ) : null}
-                        </TableCell>
-                        <TableCell>{account.email}</TableCell>
-                        <TableCell>
-                          <Badge variant={account.role === 'admin' ? 'warning' : 'secondary'}>
-                            {account.role}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>{formatDate(account.createdAt)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          ) : null}
         </>
       ) : null}
     </div>

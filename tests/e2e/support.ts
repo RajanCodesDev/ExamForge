@@ -62,7 +62,7 @@ export function makeDefinition(
 
 export async function register(page: Page, user: TestAccount): Promise<void> {
   await page.goto('/#/register');
-  await expect(page.getByRole('heading', { name: 'Create your local account' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Create password account' })).toBeVisible();
   await page.getByLabel('Username', { exact: true }).fill(user.username);
   await page.getByLabel('Email', { exact: true }).fill(user.email);
   await page.getByLabel('Password', { exact: true }).fill(user.password);
@@ -79,7 +79,11 @@ export async function signIn(
   password: string,
 ): Promise<void> {
   await page.goto('/#/login');
-  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  const picker = page.getByRole('heading', { name: 'Choose a local profile' });
+  if (await picker.isVisible()) {
+    await page.getByRole('button', { name: 'Sign in with a password account' }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await page.getByLabel('Username or email').fill(identifier);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -94,7 +98,11 @@ export async function attemptSignIn(
   password: string,
 ): Promise<void> {
   await page.goto('/#/login');
-  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  const picker = page.getByRole('heading', { name: 'Choose a local profile' });
+  if (await picker.isVisible()) {
+    await page.getByRole('button', { name: 'Sign in with a password account' }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await page.getByLabel('Username or email').fill(identifier);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -102,7 +110,7 @@ export async function attemptSignIn(
 
 export async function signOut(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Choose a local profile' })).toBeVisible();
 }
 
 export async function importDefinition(

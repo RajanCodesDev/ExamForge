@@ -312,7 +312,7 @@ higher version; the old version remains readable and old attempts still referenc
 
 ## Importing
 
-1. Sign in as the local administrator (the first account created on this device).
+1. Sign in with any local profile on this device.
 2. Open **Import a test**.
 3. Choose a `.json` file or paste its contents.
 4. Select **Validate and preview**. Check the computed questions, marks, sections,
