@@ -41,6 +41,7 @@ attempt was blocked by a missing Rolldown Linux optional binding in the shared W
 | `npm run test:e2e` | 12 Chromium tests pass |
 | `npm run build:web` | Pass |
 | `npm run package:win` | Pass; Windows NSIS installer generated |
+| Packaged Windows smoke | Pass; 12 checks including isolation, resize, persistence, submission, and restart |
 | Android `assembleRelease bundleRelease` | Pass; APK v2 signature verified |
 | Android native smoke | 11 WebView/CDP checks pass |
 
