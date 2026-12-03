@@ -41,21 +41,28 @@ function cspPlugin(isDev: boolean): Plugin {
 export default defineConfig(({ mode }) => {
   const isDev = mode === 'development';
   const isElectron = process.env.ELECTRON === '1';
+  const isCapacitor = process.env.CAPACITOR === '1';
+  const isNativeShell = isElectron || isCapacitor;
 
   return {
     plugins: [
       react(),
       cspPlugin(isDev),
-      // Electron loads index.html over file:// where service workers are unavailable.
-      // Building without the PWA plugin keeps the desktop bundle clean; the web build
-      // still precaches the entire app for offline use.
-      ...(isElectron
+      // Electron loads index.html over file:// and Capacitor serves assets from the
+      // native bundle; service workers add no value there. Building without the PWA
+      // plugin keeps those bundles clean while the web build precaches the entire app.
+      ...(isNativeShell
         ? []
         : [
             VitePWA({
               registerType: 'autoUpdate',
               injectRegister: 'auto',
-              includeAssets: ['favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png'],
+              includeAssets: [
+                'favicon.svg',
+                'icons/icon-192.png',
+                'icons/icon-512.png',
+                'icons/icon-maskable-512.png',
+              ],
               manifest: {
                 name: 'ExamForge — Offline Examination Platform',
                 short_name: 'ExamForge',
@@ -77,7 +84,13 @@ export default defineConfig(({ mode }) => {
                     src: 'icons/icon-512.png',
                     sizes: '512x512',
                     type: 'image/png',
-                    purpose: 'any maskable',
+                    purpose: 'any',
+                  },
+                  {
+                    src: 'icons/icon-maskable-512.png',
+                    sizes: '512x512',
+                    type: 'image/png',
+                    purpose: 'maskable',
                   },
                 ],
               },
@@ -111,7 +124,7 @@ export default defineConfig(({ mode }) => {
             }),
           ]),
     ],
-    base: isElectron ? './' : '/',
+    base: isNativeShell ? './' : '/',
     resolve: {
       alias: { '@': path.resolve(import.meta.dirname, 'src') },
     },
@@ -128,12 +141,9 @@ export default defineConfig(({ mode }) => {
           manualChunks(id: string) {
             if (!id.includes('node_modules')) return undefined;
             if (id.includes('recharts') || id.includes('d3-')) return 'charts';
-            if (
-              id.includes('react-markdown') ||
-              id.includes('remark-') ||
-              id.includes('rehype-') ||
-              id.includes('katex')
-            ) {
+            if (id.includes('katex')) return 'katex';
+            if (id.includes('highlight.js')) return 'highlight';
+            if (id.includes('react-markdown') || id.includes('remark-') || id.includes('rehype-')) {
               return 'markdown';
             }
             if (id.includes('react')) return 'react';

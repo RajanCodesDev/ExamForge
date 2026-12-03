@@ -1,0 +1,154 @@
+# Building and packaging ExamForge
+
+This guide records the commands and toolchains that produced the verified 1.0.0 artifacts.
+All commands run from the repository root. Install dependencies once with `npm ci`.
+
+## Prerequisites
+
+| Target | Required |
+|---|---|
+| Web/PWA, Windows, Linux | Node.js 24+, npm 11+ |
+| Windows installer | Windows 10/11 x64 |
+| Linux packages | Linux x64 (verified in WSL2 Kali); `build-essential` for the `better-sqlite3` fallback build |
+| Android | JDK 21, Android SDK platform 37, build-tools 36, Gradle 9.8.2 |
+| End-to-end tests | Playwright Chromium (`npx playwright install chromium`) |
+
+`better-sqlite3` 13 ships N-API prebuilds for Node, Electron, and the supported architectures.
+`electron-builder.yml` keeps `npmRebuild: false`; do not enable a source rebuild unless the
+prebuild for a target is genuinely missing. Android additionally bundles the SQLCipher-based
+Capacitor SQLite plugin, which is unrelated to the desktop `better-sqlite3` dependency.
+
+## Web and PWA
+
+```bash
+npm run build:web        # production PWA in dist/, root base, manifest + Workbox
+npm run preview          # serve dist/ on http://localhost:4173
+```
+
+PWA installation, service workers, and Web Crypto require a secure context (`https://` or
+`localhost`). The LAN scripts (`dev:lan`, `preview:lan`) use plain HTTP and are development
+aids only; they deliberately fall back to `@noble/hashes` for PBKDF2 and SHA-256.
+
+Deployment requirements:
+
+- Serve `dist/` over HTTPS.
+- Send `Content-Security-Policy: frame-ancestors 'none'` (and optionally
+  `X-Frame-Options: DENY`) as an HTTP header; a meta tag cannot enforce frame ancestors.
+- Do not cache `sw.js`, `manifest.webmanifest`, or `index.html` aggressively; Workbox
+  fingerprints the precached assets.
+- Keep each origin's IndexedDB data intact. The app is local-first and does not upload it.
+
+Verified smoke test (build and preview first):
+
+```bash
+npm run build:web
+npm run preview -- --host 127.0.0.1 --port 4179
+node scripts/smoke-pwa.mjs
+```
+
+The script uses a disposable browser context and checks installability, manifest icons,
+service-worker control, the single-writer tab lock, import, answer persistence, offline
+reload, the update notice, submission, and result persistence. Point it at another origin
+with `EXAMFORGE_PWA_URL=https://...`.
+
+## Windows desktop
+
+```bash
+npm run package:win
+```
+
+Artifact: `release/ExamForge-1.0.0-Setup.exe` (NSIS, per-user, selectable install directory)
+plus `release/win-unpacked/`.
+
+Packaged smoke test:
+
+```powershell
+$env:EXAMFORGE_USER_DATA = "$env:TEMP\examforge-smoke-$PID"
+node scripts/smoke-electron.mjs
+```
+
+The script launches the packaged executable, checks renderer isolation
+(`nodeIntegration=false`, `contextIsolation=true`, `sandbox=true`, `webSecurity=true`),
+registers the first admin, imports a versioned test, starts and submits an attempt, verifies
+the isolated SQLite database, restarts the app, and confirms session/attempt restoration.
+The installer was also installed, reinstalled over itself, smoke-tested, and uninstalled;
+the isolated user database survived uninstall as intended.
+
+## Linux desktop
+
+Build on Linux; WSL2 is a Linux kernel and produced the verified artifacts. Do not claim
+Windows-built Linux packages.
+
+```bash
+sudo apt-get install -y build-essential   # only if the better-sqlite3 prebuild is missing
+npm ci
+node node_modules/electron/install.js     # if npm blocked the Electron postinstall
+npm run package:linux
+```
+
+Artifacts: `release/ExamForge-1.0.0.AppImage` and `release/ExamForge-1.0.0.deb`.
+
+Checks used for 1.0.0:
+
+```bash
+dpkg-deb -f release/ExamForge-1.0.0.deb Package Version Maintainer Homepage
+./release/linux-unpacked/examforge          # applies migrations, then opens the window
+```
+
+The `.deb` metadata uses the reserved `examforge.invalid` homepage/maintainer address as a
+placeholder for local builds; replace both before a public distribution. The AppImage needs
+FUSE 2 on the target, or run it with `--appimage-extract-and-run`. WSL2 without a desktop
+session verified the packaged main process and 10-table schema creation; interactive window
+testing still belongs on a real Linux desktop.
+
+## Android
+
+Configure the SDK path in `android/local.properties` (ignored by Git), then:
+
+```bash
+npm run cap:sync
+```
+
+`cap:sync` builds the native web bundle with `CAPACITOR=1`, copies it into the Android
+project, and updates the Capacitor plugins. The Android WebView loads bundled assets only;
+the manifest removes `INTERNET` and disables cloud backup.
+
+Debug build:
+
+```bash
+gradle -p android assembleDebug
+```
+
+Release signing is supplied through four environment variables; no keystore or password is
+stored in the repository:
+
+```bash
+EXAMFORGE_KEYSTORE=/path/to/examforge-release.keystore
+EXAMFORGE_KEYSTORE_PASSWORD=...
+EXAMFORGE_KEY_ALIAS=examforge
+EXAMFORGE_KEY_PASSWORD=...
+gradle -p android assembleRelease bundleRelease
+```
+
+Artifacts:
+
+- `android/app/build/outputs/apk/release/app-release.apk`
+- `android/app/build/outputs/bundle/release/app-release.aab`
+
+Verify the APK signature with `apksigner verify --print-certs`. The release build enables R8;
+`android/app/proguard-rules.pro` contains the required `-dontwarn` rules for Google Tink's
+compile-time annotations.
+
+Device smoke test (emulator or USB device with the app installed):
+
+```bash
+node scripts/smoke-android.mjs
+```
+
+Set `EXAMFORGE_APK=/path/to/app-release.apk` to test the release build. The script drives the
+real WebView over raw CDP and checks registration, import, the logical backup share sheet,
+exam start, answer/index persistence, force-stop recovery, submission, result persistence,
+and (debug build only) the native SQLite schema, PBKDF2 hash, immutable version, and stored
+answer. Release APKs are not debuggable, so `run-as` native inspection is skipped there; the
+debug run covers it. The Android backup is a logical JSON snapshot shared through the system
+sheet because the plugin cannot produce a consistent binary copy. Restore is not implemented.

@@ -11,6 +11,11 @@ const devUrl = process.env.VITE_DEV_SERVER_URL;
 // esbuild outputs CommonJS, so __dirname is available at runtime.
 const __dirnameCjs = __dirname;
 
+// Packaged smoke tests and portable diagnostics can isolate their database without
+// touching the normal per-user application data directory.
+const userDataOverride = process.env.EXAMFORGE_USER_DATA;
+if (userDataOverride) app.setPath('userData', path.resolve(userDataOverride));
+
 let mainWindow: BrowserWindow | null = null;
 let database: Database.Database | null = null;
 let driver: BetterSqliteDriver | null = null;
@@ -44,6 +49,22 @@ function assertParams(params: unknown): asserts params is SqlValue[] | undefined
   }
 }
 
+const ALLOWED_SQL =
+  /^\s*(?:SELECT|WITH|INSERT\s+INTO|UPDATE|DELETE\s+FROM|CREATE\s+(?:UNIQUE\s+)?(?:TABLE|INDEX|VIEW|TRIGGER))\b/i;
+const FORBIDDEN_SQL = /\b(?:ATTACH|DETACH|PRAGMA|VACUUM|DROP|ALTER|LOAD_EXTENSION)\b/i;
+
+/**
+ * The renderer owns repositories and therefore sends SQL over IPC. Prepared statements
+ * already prevent stacked statements; this allowlist additionally blocks schema/file
+ * escape hatches that the application never needs. The local device owner can still open
+ * the database directly, so this is defense in depth, not a tamper-proof boundary.
+ */
+function assertSqlAllowed(sql: string): void {
+  if (!ALLOWED_SQL.test(sql) || FORBIDDEN_SQL.test(sql)) {
+    throw new Error('Rejected SQL statement outside the application allowlist');
+  }
+}
+
 function registerIpc(): void {
   const activeDriver = driver;
   if (!activeDriver) throw new Error('Database driver is not ready');
@@ -52,6 +73,7 @@ function registerIpc(): void {
     assertTrustedSender(event);
     assertParams(params);
     if (typeof sql !== 'string') throw new Error('SQL must be a string');
+    assertSqlAllowed(sql);
     return activeDriver.execute(sql, params);
   });
 
@@ -59,6 +81,7 @@ function registerIpc(): void {
     assertTrustedSender(event);
     assertParams(params);
     if (typeof sql !== 'string') throw new Error('SQL must be a string');
+    assertSqlAllowed(sql);
     return activeDriver.select(sql, params);
   });
 
@@ -68,6 +91,7 @@ function registerIpc(): void {
     for (const statement of statements) {
       if (typeof statement?.sql !== 'string') throw new Error('Statement SQL must be a string');
       assertParams(statement.params);
+      assertSqlAllowed(statement.sql);
     }
     return activeDriver.transaction(statements) as Promise<ExecResult[]>;
   });
@@ -123,6 +147,14 @@ function createWindow(): void {
   });
 
   mainWindow.once('ready-to-show', () => mainWindow?.show());
+
+  // The app needs no device permissions (camera, microphone, notifications, filesystem
+  // pickers beyond the explicit backup dialog) and embeds no webviews.
+  mainWindow.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => {
+    callback(false);
+  });
+  mainWindow.webContents.session.setPermissionCheckHandler(() => false);
+  mainWindow.webContents.on('will-attach-webview', (event) => event.preventDefault());
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) void shell.openExternal(url);

@@ -337,16 +337,67 @@ renders the exact snapshot used for scoring. **Verified 2026-12-03.**
 
 ## Phase 7 — Platforms and packaging
 
-- [ ] PWA manifest, icons, Workbox precache/runtime caching, offline fallback
-- [ ] Electron main/preload, secure config, better-sqlite3 IPC driver, backup export
-- [ ] electron-builder NSIS (Windows) and AppImage/deb (Linux)
-- [ ] Capacitor Android project, native SQLite driver, app lifecycle handling
-- [ ] Service-worker update flow and install prompt
-- [ ] Build documentation for Windows, Linux, Android (APK/AAB), PWA deployment
-- [ ] Smoke tests on available targets; record unavailable toolchains honestly
+- [x] PWA manifest, icons, Workbox precache/runtime caching, offline fallback
+- [x] Electron main/preload, secure config, better-sqlite3 IPC driver, backup export
+- [x] electron-builder NSIS (Windows) and AppImage/deb (Linux)
+- [x] Capacitor Android project, native SQLite driver, app lifecycle handling
+- [x] Service-worker update flow and install prompt
+- [x] Build documentation for Windows, Linux, Android (APK/AAB), PWA deployment
+- [x] Smoke tests on available targets; record unavailable toolchains honestly
 
 **Exit criteria:** web build is offline-installable; Electron packages launch and persist;
 Android project syncs. APK/AAB is only marked done if actually built.
+
+### Verified 2026-12-03
+
+- **PWA:** `npm run build:web` produces `dist/` with a standalone manifest, separate any and
+  maskable 512px icons, and Workbox precache. `scripts/smoke-pwa.mjs` passed 13 checks on a
+  disposable Playwright context at `127.0.0.1:4179`: first-account registration, service
+  worker control, manifest/icon/installability validation, second-tab rejection by the Web
+  Locks single-writer guard, versioned import, answer/index persistence, leave/resume,
+  offline reload with IndexedDB data intact, update toast after a changed service worker,
+  account/attempt preservation through the update reload, offline submission, result
+  rendering, and result survival across a full reload.
+- **Windows:** `release/ExamForge-1.0.0-Setup.exe` (~133.5 MB) and `release/win-unpacked/`
+  built. The packaged app and the installed NSIS app each passed an 11-check smoke test:
+  launch to sign-in, renderer isolation (`nodeIntegration=false`, `contextIsolation=true`,
+  `sandbox=true`, `webSecurity=true`), first-admin creation, isolated SQLite path, admin
+  role and PBKDF2 hash, versioned import, exam start, manual submission, persisted
+  attempts/results/answers, full-restart session restoration, and history visibility.
+  Reinstall over the existing installation kept the account and submitted attempt;
+  uninstall exited 0, removed the installation, and preserved the isolated user database.
+- **Linux:** AppImage and `.deb` built from the WSL2 Kali copy with Node 24.21.0, npm 12.2.0,
+  Electron 45.6.0, and `build-essential`: `release/ExamForge-1.0.0.AppImage` (136 MB, SHA-256
+  `242c78bf…e3af`) and `release/ExamForge-1.0.0.deb` (110 MB, SHA-256 `97279c0a…7a52`).
+  `.deb` metadata reports package/version 1.0.0 with the documented placeholder maintainer
+  and homepage. The packaged `linux-unpacked/examforge` main process launched without a
+  desktop session, applied migration 1, and created the 10-table schema at
+  `~/.config/examforge/examforge.sqlite`; `ELECTRON_RUN_AS_NODE=1` loaded the packaged
+  better-sqlite3 N-API binary and executed a query. Interactive window testing remains a
+  real-desktop follow-up.
+- **Android:** Capacitor 8 project in `android/` with application id `com.examforge.app`,
+  compile/target SDK 37, min SDK 26. Native SQLite operations are serialized because the
+  Capacitor plugin permits one transaction per connection; this fixed the concurrent
+  answer-save/navigation failure. The manifest disables cloud backup and omits `INTERNET`.
+  Debug APK passed 11 real-WebView CDP checks on the API 34 emulator: launch to auth,
+  first-admin registration, import, logical JSON backup written to cache and handed to the
+  system share sheet, exam start, answer and index save, force-stop survival, resume at
+  question 2, manual submission, result persistence, and native SQLite inspection (admin
+  PBKDF2 hash, one immutable version, stored answer, submitted result).
+  Signed release APK and AAB built with R8 and a 4096-bit RSA key; `apksigner` verifies the
+  v2 signature, signer `CN=ExamForge`. The release APK passed the same 10 UI/backup checks;
+  native `run-as` inspection is skipped because release builds are not debuggable (the debug
+  run covers it).
+- **Toolchain:** portable JDK 21 and Gradle 9.8.2 were used; the system Java 8 installation
+  was not changed. Signing credentials live outside the repository at
+  `%LOCALAPPDATA%\ExamForgeTools\android-signing.properties` and were never committed.
+- **Gates:** `npm run typecheck`, `npm run lint`, `npm test` (14 files, 110 tests),
+  `npm run build:web`, and `npm run build:desktop` pass.
+- **Limitation:** Android binary backup/restore is unsupported; the app exports a logical
+  JSON snapshot through the system share sheet and does not implement restore. Linux
+  interactive UI testing and a true non-WSL Linux runner remain release follow-ups.
+
+Build instructions are recorded in [`BUILD.md`](BUILD.md).
 
 ## Phase 8 — QA and release
 
@@ -390,21 +441,23 @@ Android project syncs. APK/AAB is only marked done if actually built.
 
 ## Open decisions / follow-ups
 
-- The Android SDK is installed at `%LOCALAPPDATA%\Android\Sdk` (platforms 29/32/34,
-  build-tools 34, ADB), but no JDK 21 is available (only JRE 1.8, no `javac`), and the
-  Capacitor `android/` project has not been generated. APK/AAB remains blocked on the JDK
-  and project generation.
-- Capacitor cannot produce a binary SQLite backup yet; Android backup fails with a clear
-  error instead of writing an unusable file.
-- Linux packaging must be produced on Linux (or a Linux CI runner); this Windows host can
-  build the Windows NSIS installer only.
-- Windows NSIS packaging has not been run yet; `package:win` now uses `build:desktop` so
-  the packaged renderer loads relative assets over `file://`.
+- Android uses the portable JDK 21 at `%LOCALAPPDATA%\ExamForgeTools\jdk-21`; the system
+  Java 8 was not modified. `android/` targets SDK 37 with min SDK 26 and builds debug,
+  signed release APK, and signed AAB artifacts.
+- Capacitor cannot produce a binary SQLite backup; Android exports a logical JSON snapshot
+  through the system share sheet and restore is not implemented.
+- Linux packaging was produced and inspected under WSL2 Kali, not on a separate Linux
+  desktop. The packaged main process starts and migrates; an interactive window check on a
+  real desktop is still required before calling Linux UI support fully verified.
+- Windows NSIS was built, installed, reinstalled over itself, smoke-tested, and uninstalled.
 - `frame-ancestors` cannot be enforced from a meta CSP; deployment must send it (or
   `X-Frame-Options`) as an HTTP header.
-- The PWA stores one whole SQLite image per tab; two open tabs can overwrite each other's
-  IndexedDB snapshot. Add cross-tab leadership/coordination during the PWA hardening pass.
-- Playwright E2E is installed but not configured; the 18-step journey is Phase 8 work.
+- The PWA uses the Web Locks API to reject a second tab while the first holds the database
+  writer lock. Browsers without Web Locks fall back to an unsynchronized writer; treat a
+  modern browser with Web Locks as the supported baseline and avoid multiple tabs on older
+  engines.
+- Playwright E2E is being added in Phase 8; the smoke scripts remain the platform-level
+  evidence for packaged Electron and Android builds.
 - LAN development runs over plain HTTP: service workers/PWA installation and secure-context
   Web Crypto are unavailable, and each origin keeps its own IndexedDB data. Use it only on
   a trusted network; production must serve HTTPS.

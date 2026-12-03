@@ -11,7 +11,10 @@ files:
 asar: true
 asarUnpack:
   - node_modules/better-sqlite3/**/*
-npmRebuild: true
+# better-sqlite3 13 ships N-API prebuilds for every supported Electron architecture
+# (`prebuilds/*.node`), so rebuilding from source (and requiring Visual Studio) is
+# unnecessary. Keep this false so packaging works on a machine without a C++ toolchain.
+npmRebuild: false
 win:
   target:
     - target: nsis

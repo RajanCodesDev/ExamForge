@@ -23,6 +23,7 @@ import { useThemeStore } from '@/stores/theme';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
+import { InstallAppButton } from './InstallAppButton';
 
 interface NavItem {
   to: string;
@@ -132,6 +133,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       </div>
       <Separator />
+      <InstallAppButton className="w-full justify-start" />
       {user ? (
         <div className="space-y-3">
           <div className="flex items-center gap-3">

@@ -1,25 +1,54 @@
+import { lazy, Suspense } from 'react';
 import { HashRouter, Link, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { Compass } from 'lucide-react';
 import { AuthBootstrap } from '@/app/AuthBootstrap';
+import { NativeLifecycle } from '@/app/NativeLifecycle';
+import { ServiceWorkerUpdateNotice } from '@/app/ServiceWorkerUpdateNotice';
 import { ServicesProvider } from '@/app/ServicesProvider';
 import { ThemeManager } from '@/app/ThemeManager';
 import { RedirectIfAuthed, RequireAdmin, RequireAuth } from '@/app/guards';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/feedback';
-import { AnalyticsPage } from '@/features/analytics/AnalyticsPage';
-import { AuthPage } from '@/features/auth/AuthPage';
-import { DashboardPage } from '@/features/dashboard/DashboardPage';
-import { ExamPage } from '@/features/exam/ExamPage';
-import { HistoryPage } from '@/features/history/HistoryPage';
-import { ImportPage } from '@/features/import/ImportPage';
-import { LeaderboardPage } from '@/features/leaderboard/LeaderboardPage';
-import { TestDetailPage } from '@/features/library/TestDetailPage';
-import { TestsPage } from '@/features/library/TestsPage';
-import { ProfilePage } from '@/features/profile/ProfilePage';
-import { ResultsPage } from '@/features/results/ResultsPage';
-import { SettingsPage } from '@/features/settings/SettingsPage';
+import { PageLoading } from '@/components/ui/spinner';
+
+const AnalyticsPage = lazy(async () => ({
+  default: (await import('@/features/analytics/AnalyticsPage')).AnalyticsPage,
+}));
+const AuthPage = lazy(async () => ({
+  default: (await import('@/features/auth/AuthPage')).AuthPage,
+}));
+const DashboardPage = lazy(async () => ({
+  default: (await import('@/features/dashboard/DashboardPage')).DashboardPage,
+}));
+const ExamPage = lazy(async () => ({
+  default: (await import('@/features/exam/ExamPage')).ExamPage,
+}));
+const HistoryPage = lazy(async () => ({
+  default: (await import('@/features/history/HistoryPage')).HistoryPage,
+}));
+const ImportPage = lazy(async () => ({
+  default: (await import('@/features/import/ImportPage')).ImportPage,
+}));
+const LeaderboardPage = lazy(async () => ({
+  default: (await import('@/features/leaderboard/LeaderboardPage')).LeaderboardPage,
+}));
+const TestDetailPage = lazy(async () => ({
+  default: (await import('@/features/library/TestDetailPage')).TestDetailPage,
+}));
+const TestsPage = lazy(async () => ({
+  default: (await import('@/features/library/TestsPage')).TestsPage,
+}));
+const ProfilePage = lazy(async () => ({
+  default: (await import('@/features/profile/ProfilePage')).ProfilePage,
+}));
+const ResultsPage = lazy(async () => ({
+  default: (await import('@/features/results/ResultsPage')).ResultsPage,
+}));
+const SettingsPage = lazy(async () => ({
+  default: (await import('@/features/settings/SettingsPage')).SettingsPage,
+}));
 
 function NotFoundPage() {
   return (
@@ -43,9 +72,12 @@ export function App() {
     <ServicesProvider>
       <ThemeManager />
       <Toaster richColors closeButton position="top-right" />
+      <ServiceWorkerUpdateNotice />
       <AuthBootstrap>
         <HashRouter>
-          <Routes>
+          <NativeLifecycle />
+          <Suspense fallback={<PageLoading label="Loading screen…" />}>
+            <Routes>
             <Route
               path="/login"
               element={
@@ -109,7 +141,8 @@ export function App() {
             </Route>
 
             <Route path="*" element={<NotFoundPage />} />
-          </Routes>
+            </Routes>
+          </Suspense>
         </HashRouter>
       </AuthBootstrap>
     </ServicesProvider>

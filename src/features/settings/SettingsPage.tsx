@@ -32,7 +32,11 @@ export function SettingsPage() {
       const result = await backup.exportDatabase();
       setLastBackup(result.location ?? result.fileName);
       toast.success(
-        result.method === 'electron' ? `Backup saved to ${result.location}` : 'Backup download started',
+        result.method === 'electron'
+          ? `Backup saved to ${result.location}`
+          : result.method === 'share'
+            ? 'Logical backup created. Choose where to save it.'
+            : 'Backup download started',
       );
     } catch (error) {
       toast.error(errorMessage(error));
@@ -123,8 +127,9 @@ export function SettingsPage() {
             <div>
               <p className="text-sm font-medium">Export a database backup</p>
               <p className="text-xs text-muted-foreground">
-                Creates a complete SQLite copy. On desktop you choose the destination; on the web a
-                file is downloaded.
+                Desktop and web export a complete SQLite copy. Android exports a portable JSON
+                snapshot through the system share sheet because the native plugin cannot produce a
+                consistent binary copy.
               </p>
               {lastBackup ? (
                 <p className="mt-1 break-all text-xs text-muted-foreground">Last export: {lastBackup}</p>
@@ -137,7 +142,8 @@ export function SettingsPage() {
           </div>
           <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-muted-foreground">
             Restoring from a backup file is not available in this release. Keep exported copies in a
-            safe location; the app never deletes attempts or results automatically.
+            safe location; the app never deletes attempts or results automatically. A desktop
+            SQLite copy can be opened with standard SQLite tools for inspection.
           </div>
         </CardContent>
       </Card>

@@ -9,7 +9,23 @@ import type { ExecResult, SqlDriver, SqlStatement, SqlValue } from '@/data/drive
 export class CapacitorSqliteDriver implements SqlDriver {
   readonly kind = 'capacitor' as const;
 
+  /**
+   * The native plugin exposes one transaction per connection, not per caller. Answer
+   * selection and navigation can issue overlapping saves, so every operation is queued;
+   * otherwise the second transaction fails with "Already in transaction".
+   */
+  private queue: Promise<void> = Promise.resolve();
+
   private constructor(private readonly database: SQLiteDBConnection) {}
+
+  private enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(operation, operation);
+    this.queue = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
 
   static async create(): Promise<CapacitorSqliteDriver> {
     const connection = new SQLiteConnection(CapacitorSQLite);
@@ -25,47 +41,67 @@ export class CapacitorSqliteDriver implements SqlDriver {
   }
 
   async execute(sql: string, params?: SqlValue[]): Promise<ExecResult> {
-    const result = await this.database.run(sql, (params ?? []) as unknown[]);
-    return {
-      changes: result.changes?.changes ?? 0,
-      lastInsertRowid: result.changes?.lastId ?? null,
-    };
+    return this.enqueue(async () => {
+      const result = await this.database.run(sql, (params ?? []) as unknown[]);
+      return {
+        changes: result.changes?.changes ?? 0,
+        lastInsertRowid: result.changes?.lastId ?? null,
+      };
+    });
   }
 
   async select<T>(sql: string, params?: SqlValue[]): Promise<T[]> {
-    const result = await this.database.query(sql, (params ?? []) as unknown[]);
-    return (result.values ?? []) as T[];
+    return this.enqueue(async () => {
+      const result = await this.database.query(sql, (params ?? []) as unknown[]);
+      return (result.values ?? []) as T[];
+    });
   }
 
   async transaction(statements: SqlStatement[]): Promise<ExecResult[]> {
-    await this.database.beginTransaction();
-    try {
-      const results: ExecResult[] = [];
-      for (const statement of statements) {
-        results.push(await this.execute(statement.sql, statement.params));
-      }
-      await this.database.commitTransaction();
-      return results;
-    } catch (error) {
+    return this.enqueue(async () => {
+      await this.database.beginTransaction();
       try {
-        await this.database.rollbackTransaction();
-      } catch {
-        // Preserve the original error.
+        const results: ExecResult[] = [];
+        for (const statement of statements) {
+          // The plugin's run() opens its own transaction unless told otherwise, which
+          // would fail with "Already in transaction" inside this explicit block.
+          const result = await this.database.run(
+            statement.sql,
+            (statement.params ?? []) as unknown[],
+            false,
+          );
+          results.push({
+            changes: result.changes?.changes ?? 0,
+            lastInsertRowid: result.changes?.lastId ?? null,
+          });
+        }
+        await this.database.commitTransaction();
+        return results;
+      } catch (error) {
+        try {
+          await this.database.rollbackTransaction();
+        } catch {
+          // Preserve the original error.
+        }
+        throw error;
       }
-      throw error;
-    }
+    });
   }
 
   async exportDatabase(): Promise<Uint8Array> {
-    // exportToJson() produces a logical JSON document, not a SQLite file. Returning
-    // those bytes under a .sqlite name would create a backup that cannot be opened.
-    // Binary export/restore on Android is tracked as a packaging-phase task.
-    throw new Error(
-      'Binary database backup is not available on Android yet. Your data remains stored on this device.',
-    );
+    // The native plugin exposes a logical JSON export rather than a consistent binary
+    // file copy. Return the JSON bytes explicitly so the backup service can name and
+    // share the file correctly; calling it a .sqlite backup would be misleading.
+    // TextEncoder is available in the Android WebView and avoids a polyfill.
+    return this.enqueue(async () => {
+      const exported = await this.database.exportToJson('full');
+      return new TextEncoder().encode(JSON.stringify(exported, null, 2));
+    });
   }
 
   async close(): Promise<void> {
-    await this.database.close();
+    return this.enqueue(async () => {
+      await this.database.close();
+    });
   }
 }

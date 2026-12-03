@@ -5,7 +5,7 @@ import { getElectronApi } from '@/platform/electronApi';
 export interface BackupExportResult {
   fileName: string;
   location?: string;
-  method: 'electron' | 'download';
+  method: 'electron' | 'download' | 'share';
 }
 
 export class BackupService {
@@ -13,7 +13,35 @@ export class BackupService {
 
   async exportDatabase(): Promise<BackupExportResult> {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    const fileName = `examforge-backup-${stamp}.sqlite`;
+    const logicalExport = this.driver.kind === 'capacitor';
+    const fileName = `examforge-backup-${stamp}.${logicalExport ? 'json' : 'sqlite'}`;
+
+    if (logicalExport) {
+      const bytes = await this.driver.exportDatabase();
+      const json = new TextDecoder().decode(bytes);
+      // Android has no reliable binary snapshot export in the native plugin, so the
+      // logical JSON export is written to the app cache and handed to the system share
+      // sheet. The user chooses where the backup lives; it is not silently uploaded.
+      const { Directory, Encoding, Filesystem } = await import('@capacitor/filesystem');
+      const { Share } = await import('@capacitor/share');
+      await Filesystem.writeFile({
+        path: fileName,
+        data: json,
+        directory: Directory.Cache,
+        encoding: Encoding.UTF8,
+      });
+      const uri = await Filesystem.getUri({
+        path: fileName,
+        directory: Directory.Cache,
+      });
+      await Share.share({
+        title: 'ExamForge logical backup',
+        text: 'ExamForge database export (JSON)',
+        url: uri.uri,
+        dialogTitle: 'Save ExamForge backup',
+      });
+      return { fileName, location: uri.uri, method: 'share' };
+    }
 
     const electron = getElectronApi();
     if (electron) {
