@@ -35,4 +35,25 @@ describe('database backup export', () => {
       await driver.close();
     }
   });
+
+  it('restores a validated SQLite image without losing the existing schema', async () => {
+    const driver = await createMemoryDriver();
+    await migrate(driver);
+    await driver.execute(
+      `INSERT INTO users (id, username, email, password_hash, role, created_at, updated_at)
+       VALUES ('restore-user', 'restore', 'restore@example.com', 'hash', 'student',
+               '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    );
+    const snapshot = await driver.exportDatabase();
+    await driver.execute(
+      `INSERT INTO users (id, username, email, password_hash, role, created_at, updated_at)
+       VALUES ('extra-user', 'extra', 'extra@example.com', 'hash', 'student',
+               '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    );
+
+    await driver.restoreDatabase?.(snapshot);
+    const users = await driver.select<{ id: string }>('SELECT id FROM users ORDER BY id');
+    expect(users).toEqual([{ id: 'restore-user' }]);
+    await driver.close();
+  });
 });

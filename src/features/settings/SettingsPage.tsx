@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import { Database, Download, Info, Monitor, Moon, RefreshCw, Sun } from 'lucide-react';
 import { toast } from 'sonner';
 import { useServices } from '@/app/ServicesProvider';
@@ -63,6 +63,22 @@ export function SettingsPage() {
       if (result.restored) {
         toast.success('Backup restored. ExamForge will restart now.');
       }
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setRestoring(false);
+    }
+  }
+
+  async function restoreSelectedFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setRestoring(true);
+    try {
+      const result = await backup.restoreBytes(new Uint8Array(await file.arrayBuffer()));
+      toast.success('Backup restored. Reloading ExamForge.');
+      if (result.requiresReload) window.location.reload();
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -174,7 +190,19 @@ export function SettingsPage() {
                    {restoring ? <Spinner /> : <RefreshCw />}
                    Restore backup
                  </Button>
-               ) : null}
+               ) : (
+                 <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent">
+                   {restoring ? <Spinner /> : <RefreshCw />}
+                   Restore backup
+                   <input
+                     type="file"
+                     accept=".db,.sqlite,.json,application/json,application/vnd.sqlite3"
+                     className="sr-only"
+                     disabled={restoring}
+                     onChange={(event) => void restoreSelectedFile(event)}
+                   />
+                 </label>
+               )}
              </div>
           </div>
            <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-muted-foreground">

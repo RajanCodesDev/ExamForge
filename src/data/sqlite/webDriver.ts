@@ -17,7 +17,7 @@ export class WebSqliteDriver implements SqlDriver {
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
-    private readonly database: Database,
+    private database: Database,
     private readonly persistence?: SqlitePersistence,
   ) {}
 
@@ -72,6 +72,22 @@ export class WebSqliteDriver implements SqlDriver {
     return this.enqueue(async () => this.database.export());
   }
 
+  async restoreDatabase(bytes: Uint8Array): Promise<void> {
+    return this.enqueue(async () => {
+      const SQL = await initSqlJs({ locateFile: () => wasmUrl });
+      const replacement = new SQL.Database(bytes);
+      replacement.run('PRAGMA foreign_keys = ON;');
+      const integrity = replacement.exec('PRAGMA integrity_check')[0]?.values[0]?.[0];
+      if (integrity !== 'ok') {
+        replacement.close();
+        throw new Error('The selected SQLite backup failed integrity validation');
+      }
+      this.database.close();
+      this.database = replacement;
+      await this.persist();
+    });
+  }
+
   async close(): Promise<void> {
     await this.enqueue(async () => {
       await this.persist();
@@ -98,7 +114,15 @@ export class WebSqliteDriver implements SqlDriver {
   }
 
   private readAll<T>(sql: string, params?: SqlValue[]): T[] {
-    const statement = this.database.prepare(sql);
+    return this.readAllFromDatabase(this.database, sql, params);
+  }
+
+  private readAllFromDatabase<T>(
+    database: Database,
+    sql: string,
+    params?: SqlValue[],
+  ): T[] {
+    const statement = database.prepare(sql);
     try {
       statement.bind(toSqlJsParams(params));
       const rows: T[] = [];

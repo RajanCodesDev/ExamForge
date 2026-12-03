@@ -99,6 +99,19 @@ export class CapacitorSqliteDriver implements SqlDriver {
     });
   }
 
+  async restoreDatabase(bytes: Uint8Array): Promise<void> {
+    return this.enqueue(async () => {
+      const json = new TextDecoder().decode(bytes);
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(json);
+      } catch {
+        throw new Error('The selected Android backup is not valid JSON');
+      }
+      await CapacitorSQLite.importFromJson({ jsonstring: JSON.stringify(parsed) });
+    });
+  }
+
   async close(): Promise<void> {
     return this.enqueue(async () => {
       await this.database.close();

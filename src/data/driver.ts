@@ -16,6 +16,8 @@ export interface SqlDriver {
   select<T>(sql: string, params?: SqlValue[]): Promise<T[]>;
   transaction(statements: SqlStatement[]): Promise<ExecResult[]>;
   exportDatabase(): Promise<Uint8Array>;
+  /** Platform-native restore hook for validated SQLite or logical JSON bytes. */
+  restoreDatabase?(bytes: Uint8Array): Promise<void>;
   close(): Promise<void>;
 }
 

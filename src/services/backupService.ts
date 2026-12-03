@@ -69,9 +69,18 @@ export class BackupService {
       return { restored: result.restored, location: result.path, requiresReload: result.restored };
     }
     throw new AppError(
-      'Restore is currently available in the Windows desktop app. Export a backup before reinstalling this device.',
+      'Choose a backup file with the Restore backup control.',
       'restore_unavailable',
     );
+  }
+
+  async restoreBytes(bytes: Uint8Array): Promise<RestoreResult> {
+    if (!this.driver.restoreDatabase) {
+      throw new AppError('This platform cannot restore the selected backup', 'restore_unavailable');
+    }
+    await this.createSnapshot('recovery');
+    await this.driver.restoreDatabase(bytes);
+    return { restored: true, requiresReload: true };
   }
 
   async exportDatabase(): Promise<BackupExportResult> {
