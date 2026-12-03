@@ -490,6 +490,7 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
 | `feat(profiles): add local profile switching and shared exports` | 1.1 profiles/import/help/export | verified — `2e1759c`, typecheck + lint + focused tests |
 | `fix(exam): flush answer saves before submission` | 1.1 audit M2 | verified — `02d9446`, typecheck + lint + focused tests |
 | `test(data): update backup evidence for schema v2` | 1.1 migration evidence | verified — `5a1ba58`, backup test + typecheck |
+| `feat(backup): add snapshots and validated restore flow` | 1.1 portability, export schema, audit fixes | verified — `e9749e6`, 116 tests + typecheck/lint + web/desktop/Android debug builds |
 
 ## Open decisions / follow-ups
 

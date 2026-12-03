@@ -1,7 +1,7 @@
 # ExamForge — Technical Architecture
 
-Status: approved for implementation (Phase 1)
-Last updated: 2026-12-02
+Status: approved for implementation (Phase 1; 1.1 portability work in progress)
+Last updated: 2026-12-04
 
 ## 1. Product and constraints
 
@@ -67,7 +67,7 @@ src/
   services/            use cases, transactions, orchestration
   stores/              Zustand auth/session/theme view state
   features/            dashboard, library, exam, results, analytics, history,
-                       leaderboard, profile, settings, admin
+                       leaderboard, profile, settings, help
   platform/            runtime detection, driver factory, Electron bridge types
   lib/                 password hashing, ids, markdown, formatting, errors
 electron/              main process, preload, IPC validation
@@ -143,6 +143,8 @@ Integrity rules enforced in SQL and services:
   (BEFORE UPDATE/DELETE triggers raise).
 - Archiving sets `tests.archived_at`; it never deletes.
 - Import writes the version, sections, and questions in one transaction.
+- Import and normal library access require an authenticated local user, not an administrator
+  role. New password accounts are ordinary local profiles; legacy role values remain readable.
 - Submission writes the attempt status and result in one transaction with a
   `WHERE status='in_progress'` guard; `attempt_results.attempt_id` is unique.
 
@@ -207,6 +209,24 @@ filters. Ordering is `started_at DESC, id DESC` so equal timestamps still page
 deterministically. Aggregations are pure domain functions fed by repository result rows;
 pages do not execute SQL or recompute per render.
 
+### 4.5 Result exports
+
+Completed attempts are exported as validated `examforge-result` schema `1.0` JSON. The
+exporter reads the immutable `AttemptWithContext` and `AttemptResultRecord`, including the
+historical question snapshots, never the mutable latest test definition. It includes display
+name, historical question content, answers, marks, sections, and correctness while excluding
+email, password/PIN hashes, sessions, and internal database fields.
+
+### 4.6 Backup lifecycle
+
+Electron uses SQLite's online backup API while WAL is active. Automatic snapshots run every
+15 minutes while the app is active under `Documents/ExamForge/Backups`, with timestamped
+names, SHA-256 sidecar metadata, and retention of ten periodic and five daily snapshots.
+Windows restore validates the SQLite header and integrity check, creates a recovery snapshot,
+stages the replacement, and restarts the app. Android app-private and browser IndexedDB
+snapshots are retention copies until explicitly exported; cross-install restore remains
+platform-specific follow-up work.
+
 ## 7. Exam lifecycle
 
 1. `startAttempt` selects a test version, creates an attempt with `started_at`,
@@ -233,10 +253,10 @@ part of the future sync design.
 - Session is a local user-id reference in `localStorage`; it is validated against the DB
   at startup. There is no fake token auth. Password changes verify the current password
   and re-hash with a fresh salt; the session itself is unchanged.
-- First registered account is `admin`; later accounts are `student`. Admin owns import,
-  archive/restore, import history, and test export. Authorization is enforced inside
-  `TestService` through `UserRepository`/`assertAdmin`, not only by route guards. Server
-  mode will replace this with server-issued sessions and role claims.
+- Normal local profiles are passwordless by default and may have an optional PBKDF2 PIN.
+  Existing password accounts remain supported. Import, archive/restore, import history, and
+  test export require a real local user but not an administrator role. Central administration
+  and server-side permissions are intentionally deferred.
 - Every user-owned query takes `userId`; attempts/results are never read across users.
   Registration and login use generic duplicate/credential messages to limit account
   enumeration on a shared device.
@@ -266,7 +286,7 @@ part of the future sync design.
 - Recharts for trend, distribution, subject, and time charts; empty states instead of
   fabricated series.
 - Markdown question content: `react-markdown` + GFM + KaTeX + sanitized HTML, syntax
-  highlighted code, data-URL/HTTPS images. No raw HTML from imports.
+  highlighted code, data-URL/blob images; external image URLs are blocked. No raw HTML from imports.
 
 ## 11. Packaging
 

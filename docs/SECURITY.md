@@ -1,13 +1,13 @@
 # Security review and threat model
 
-Scope: ExamForge 1.0.0, a single-user, offline-first application installed on a device the
-user controls. There is no backend, multi-tenant service, or remote sync in this release.
+Scope: ExamForge 1.1, a local-first multi-profile application installed on a device the user
+controls. There is no backend, multi-tenant service, or remote sync.
 
 ## Assets and trust boundaries
 
 | Asset | Why it matters |
 |---|---|
-| Account credentials and sessions | Local administrator access controls test import/archive/export |
+| Account credentials and sessions | Local profile access and data isolation |
 | Imported test definitions | Determine questions, correct answers, and scoring |
 | Attempts, answers, and results | Assessment integrity and historical evidence |
 | Exported backups | Complete copy of the local database |
@@ -15,8 +15,8 @@ user controls. There is no backend, multi-tenant service, or remote sync in this
 
 Trust boundaries:
 
-1. **Imported JSON → application.** Admin-supplied content is untrusted input even when the
-   admin is trusted; it is parsed and validated before any write.
+1. **Imported JSON → application.** User-supplied content is untrusted input; it is parsed and
+   validated before any write.
 2. **Renderer → Electron main.** The renderer is sandboxed but still the less-privileged
    process. Every IPC request is checked for sender origin, parameter types, and SQL shape.
 3. **Browser/PWA origin → IndexedDB.** Any script running on the origin could read local data,
@@ -34,13 +34,11 @@ Trust boundaries:
 - Registration validates username/email/password with Zod. Duplicate username and duplicate
   email return specific registration messages; login failures always return
   `Invalid username or password`, whether the account is missing or the password is wrong.
-- The first account is provisioned as administrator atomically in SQL
-  (`CASE WHEN COUNT(*) = 0 THEN 'admin' ELSE 'student'`), not by a frontend flag. Later
-  accounts are students. No UI control can promote an account.
-- Admin operations (import, import history, archive/restore, version export) call
-  `TestService.requireAdmin`, which loads the stored user and runs `assertAdmin`. Hiding the
-  navigation item is only a convenience; direct route access renders an “Administrator only”
-  page and service calls still fail.
+- New accounts are ordinary local profiles and are not promoted to administrator. Legacy role
+  values remain readable for migration compatibility. Central administrator functionality is
+  intentionally deferred.
+- Import, import history, archive/restore, and version export call `TestService.requireUser`,
+  which verifies that the caller exists. No administrator role is required.
 - Sessions store only a user id in `localStorage`. On startup the id is resolved against the
   database; role and identity are never trusted from storage. A missing/invalid user clears
   the session.
@@ -62,8 +60,9 @@ Trust boundaries:
   derives from a stored deadline. Submission is guarded and idempotent, including expiry.
 - Electron enables WAL, foreign keys, and a busy timeout. The web driver serializes writes and
   uses the Web Locks API to prevent a second tab from overwriting the IndexedDB snapshot.
-- SQLite backups in Electron use `better-sqlite3`'s online backup API. Web exports the current
-  database bytes. Android exports a logical JSON snapshot through the system share sheet.
+- SQLite backups in Electron use `better-sqlite3`'s online backup API and SHA-256 sidecar
+  metadata. Web stores automatic snapshots in a dedicated IndexedDB store. Android stores
+  app-private logical JSON snapshots and uses the system share sheet for user-controlled copies.
 
 ## Electron hardening
 
@@ -93,7 +92,8 @@ file can still bypass them; the design does not claim DRM or a server-grade trus
 - Deployment must send `Content-Security-Policy: frame-ancestors 'none'` (or
   `X-Frame-Options: DENY`) as an HTTP header. A meta element cannot enforce frame ancestors.
 - Markdown never enables raw HTML (`skipHtml`); links are normalized by `react-markdown` and
-  open with `rel="noopener noreferrer"`. KaTeX runs with its default trust settings, so
+  open with `rel="noopener noreferrer"`. Only data/blob images render; external image URLs are
+  replaced before the browser can request them. KaTeX runs with its default trust settings, so
   `\href`/HTML trust commands are not enabled.
 - No runtime network calls, analytics, or remote fonts. Workbox caches only same-origin
   assets.
@@ -140,8 +140,9 @@ invalidate the verified artifact toolchain.
 5. **Content rendering.** Markdown/KaTeX paths are sanitized/limited, but the full WCAG and
    malicious-content matrix (very large images, zoom, complex math) is not exhaustively
    fuzzed.
-6. **Android backup restore.** Not implemented; exported JSON is for retention/inspection,
-   not an in-app restore.
+6. **Portable restore.** Windows SQLite restore is staged and integrity-checked. Android and
+   browser cross-install restore still require platform-specific import adapters; app-private
+   snapshots alone do not survive uninstall.
 7. **Linux UI.** Packaging and main-process migrations are verified under WSL2; an interactive
    window check on a real desktop remains.
 8. **Placeholder package metadata.** `.deb` maintainer/homepage use `examforge.invalid`;

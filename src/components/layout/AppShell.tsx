@@ -134,18 +134,26 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
       <InstallAppButton className="w-full justify-start" />
       {user ? (
         <div className="space-y-3">
-          <div className="flex items-center gap-3">
+          <button
+            type="button"
+            className="flex w-full items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => {
+              signOut();
+              navigate('/login');
+            }}
+            aria-label={`Switch from ${user.username} profile`}
+          >
             <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
               {user.initials}
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{user.username}</p>
-               <p className="truncate text-xs text-muted-foreground">
-                 {user.passwordless ? user.profileCode : user.email}
-               </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {user.passwordless ? user.profileCode : user.email}
+              </p>
             </div>
             <Badge variant={user.role === 'admin' ? 'warning' : 'secondary'}>{user.role}</Badge>
-          </div>
+          </button>
           <Button
             variant="outline"
             size="sm"

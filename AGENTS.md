@@ -4,11 +4,13 @@ This repository is for a React + TypeScript exam/assessment application delivere
 Electron desktop app, a Capacitor Android app, and a PWA, backed by SQLite via
 `better-sqlite3`.
 
-> Status: **Phases 0-8 are verified (2026-12-03): foundation, versioned import/library, the
+> Status: **Phases 0-8 are verified (2026-12-03); 1.1 milestones are in progress (2026-12-04):
+> foundation, versioned import/library, the
 > exam engine (six renderers, keyboard flow, persisted deadline, one-shot expiry submission),
 > scoring/submission/results/review, accounts/analytics/history, platform packaging, and the
 > QA/release suite. See [`docs/PLAN.md`](docs/PLAN.md) for evidence and the known limitations
-> (interactive Linux UI, backup restore, and full accessibility audit). The verified 1.0.0
+> (interactive Linux UI, Android 1.1 UI/restore journey, cross-install portable restore, and
+> full accessibility audit). The verified 1.0.0
 > binaries and checksums are published at
 > [`v1.0.0`](https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.0.0); install notes
 > and hashes are in [`docs/RELEASE.md`](docs/RELEASE.md).**

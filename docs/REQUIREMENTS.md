@@ -8,7 +8,8 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 
 - [x] Windows desktop (runtime + SQLite IPC + `file://` build + NSIS installer, installed/reinstalled smoke test)
 - [~] Linux desktop (AppImage and `.deb` built; packaged main process/migration verified under WSL2; interactive UI pending)
-- [x] Android (Capacitor, native SQLite, signed APK/AAB, offline, force-stop lifecycle, release smoke)
+- [~] Android (Capacitor, native SQLite, signed APK/AAB, offline, force-stop lifecycle, debug build
+      verified; native 1.1 UI journey still pending)
 - [x] Installable PWA (manifest, service worker, offline reload verified, responsive shell)
 - [x] LAN development access (`dev:lan` / `preview:lan`; plain HTTP, dev only)
 - [x] Shared React/TypeScript/Vite codebase
@@ -92,9 +93,9 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Entities: users, tests, test_versions, test_sections, questions, test_attempts,
       attempt_answers, attempt_results, user_statistics (view), test_imports
 - [x] Foreign keys, UUID ids, indexes, transactional import/submission
-- [~] Backup, export, no auto-deletion, immutable attempts, version preservation (web/Electron
-      SQLite export reopens with all data, Android exports a logical JSON snapshot; desktop save
-      dialog is implemented but not smoke-tested, and in-app restore is not implemented)
+- [~] Backup, export, snapshots, immutable attempts, version preservation (web/Electron SQLite
+      export reopens with all data; periodic snapshots and Windows staged restore are implemented;
+      Android SAF import/restore and portable secret-free migration remain pending)
 - [x] Non-destructive migration mechanism
 
 ## Scoring
@@ -123,9 +124,9 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 
 ## Accounts
 
-- [x] Create, username, email, password, login, logout, profile, settings (first-admin
-      provisioning, profile metrics, password change, theme persistence, and two-user
-      isolation verified)
+- [~] Create, username, optional initials/PIN, password login, logout, profile, settings
+      (passwordless profile switching and two-user isolation are implemented; per-profile settings
+      and remove-profile UI remain pending)
 - [x] No plaintext passwords; secure hashing; input validation; isolation (PBKDF2-HMAC-
       SHA256 with per-password salt, generic login/duplicate errors, service-boundary
       authorization, ownership-scoped queries)
@@ -141,8 +142,8 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 ## Admin/import UI
 
 - [x] Upload, validate, preview test/questions, errors/warnings, import
-- [x] Imported list, archive/restore, export, versions, import history (admin enforced in
-      `TestService`, not only route guards; export uses the immutable stored version)
+- [x] Imported list, archive/restore, export, versions, import history available to every
+      authenticated local profile; export uses the immutable stored version
 - [x] No destructive modification when attempts exist (versions and attempt snapshots are
       immutable; v1 remained readable after a v2 import)
 
@@ -165,12 +166,12 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
       historical retrieval, v1 snapshot survival after a v2 import, version-aware
       dashboard/analytics/history, archived retention, paginated history, first-admin
       provisioning, duplicate accounts, generic credential errors, password change,
-      service-boundary admin authorization, immutable export, leaderboard metrics/filters/
+      any-user import authorization, immutable export, leaderboard metrics/filters/
       tie-breaking, and profile metric persistence
 - [x] E2E: 18-step workflow plus listed edge cases (12 Playwright tests: auth, import,
       invalid JSON/duplicate ids/empty paper, re-import, versions, archive/restore, expiry,
       blank submission, leaderboard, backup/reopen, responsive navigation)
-- [x] All critical tests green (15 files / 112 unit/integration tests, 12 E2E tests, PWA 13,
+- [x] All critical tests green (16 files / 116 unit/integration tests, 12 E2E tests, PWA 13,
       Windows 12, Android debug 11 / release 10, Linux main-process migration checks)
 - [x] Performance sanity: 100/500/1,000-question harness; final 1,000-question run:
       import 93 ms, start 75 ms, open 21 ms, submit 26 ms

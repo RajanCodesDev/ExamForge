@@ -1,6 +1,6 @@
 # Testing and verification
 
-This guide records the 1.0.0 test strategy, commands, coverage, measured performance, and
+This guide records the 1.1 test strategy, commands, coverage, measured performance, and
 platform smoke evidence. Run all commands from the repository root.
 
 ## Test layers
@@ -14,7 +14,7 @@ platform smoke evidence. Run all commands from the repository root.
 | Performance | `npm run perf:large` | 100/500/1,000-question import and attempt operations |
 | Platform smoke | `scripts/smoke-*.mjs` | PWA, packaged Electron, Android WebView |
 
-`npm test` currently reports **15 files / 112 tests**; `npm run test:e2e` reports **12 tests**.
+`npm test` currently reports **16 files / 116 tests**; `npm run test:e2e` reports **12 tests**.
 The standard gate is:
 
 ```bash
@@ -38,7 +38,7 @@ for each test, and no test touches a developer's real `localhost` profile or dat
 
 | Spec | Tests | Coverage |
 |---|---|---|
-| `tests/e2e/auth.spec.ts` | 3 | First-account admin, later students, session reload, logout/login, duplicate username/email, generic credential errors, password change with current-password check |
+| `tests/e2e/auth.spec.ts` | 3 | Local profiles, password login, session reload, logout/login, duplicate username/email, generic credential errors, password change with current-password check |
 | `tests/e2e/import.spec.ts` | 4 | Invalid JSON, duplicate question IDs, empty sections, identical re-import, immutable version export, archive/restore, v2 import with an in-progress v1 attempt |
 | `tests/e2e/exam-journey.spec.ts` | 1 | Named 18-step journey across all six renderers, reload persistence, keyboard navigation, leave/resume, marking, submission, review, history, profile, leaderboard |
 | `tests/e2e/exam-expiry.spec.ts` | 1 | 10-second deadline auto-submits once, shows `Submitted by timer`, survives reload |
@@ -80,8 +80,8 @@ for each test, and no test touches a developer's real `localhost` profile or dat
 | Negative score | Scoring unit suite (negative total, percentage, question override) |
 | Duplicate import | Identical re-import shows `Already imported` and disables import |
 | Updated test with attempts | v2 import leaves the in-progress v1 attempt and history intact |
-| Backup and restore | SQLite export/reopen unit test and E2E download/reopen; in-app restore is not implemented |
-| Migration from an older schema | Synthetic v2 forward-migration test preserves rows and records both versions (only schema v1 ships) |
+| Backup and restore | SQLite export/reopen unit test; Windows restore is integrity-checked/staged in the Electron main process; native cross-install restore remains pending |
+| Migration from an older schema | Forward migration test preserves rows and records schema v1/v2 |
 
 ## Performance harness
 
@@ -110,7 +110,7 @@ navigation, not a full-page render.
 |---|---|---|
 | PWA | `scripts/smoke-pwa.mjs` on `127.0.0.1:4179` | 13 checks: installability, manifest/icons, service worker, single-writer lock, import, answer/index persistence, leave/resume, offline reload, update toast, post-update data, offline submit, result, reload persistence |
 | Windows | `release/ExamForge-1.0.0-Setup.exe` and `release/win-unpacked/` | Packaged app: 12 checks in the final rerun, including live window resize. Installer: 11 checks in Phase 7; reinstall retained data; uninstall preserved the isolated database |
-| Android debug | `android/app/build/outputs/apk/debug/app-debug.apk` | 11 checks including logical backup/share and native SQLite inspection |
+| Android debug | `android/app/build/outputs/apk/debug/app-debug.apk` | Debug APK rebuilt successfully with JDK 21; emulator UI journey not yet rerun against 1.1 |
 | Android release | `release/android/ExamForge-1.0.0-release.apk` | 10 UI/backup checks; native `run-as` inspection correctly skipped for a non-debuggable build |
 | Linux | AppImage and `.deb` packaged under WSL2 Kali | `.deb` metadata and packaged main process/migration/10-table schema verified; interactive window test pending |
 
@@ -121,7 +121,7 @@ there; Electron/Android smoke scripts are invoked with the built artifact availa
 
 - Firefox/WebKit Playwright projects, remote CI, and cross-browser visual regression.
 - Interactive Linux desktop window behavior; WSL2 verified the packaged main process only.
-- Android backup restore (the product intentionally has no restore path).
+- Android backup restore/import after reinstall; Android emulator/device UI verification of the 1.1 journey.
 - A forced persistence-failure browser test for the timer-submit retry panel; the shared
   submit path and service tests cover the logic, but no E2E fault injection exists.
 - Full WCAG 2.2 AA audit and real-device image/zoom/Markdown matrix.
