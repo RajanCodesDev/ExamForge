@@ -344,7 +344,7 @@ Android project syncs. APK/AAB is only marked done if actually built.
 | `chore(dev): LAN dev/preview scripts and plain-HTTP crypto` | dev tooling | done — LAN smoke + crypto tests |
 | `feat(exam): renderers, palette, timer, autosave, recovery` | Phase 3 | done — 56 tests + browser smoke |
 | `feat(scoring): submission, results, review` | Phase 4 | done — 81 tests + browser smoke |
-| `feat(analytics): dashboard, analytics, history` | Phase 5 | done — 97 tests + browser smoke |
+| `feat(analytics): dashboard, analytics, history` | Phase 5 | done — `be00c00`, 97 tests + browser smoke |
 | `feat(accounts): local auth, profile, leaderboard` | Phase 6 | auth tests |
 | `build(platforms): PWA, Electron, Capacitor packaging` | Phase 7 | available smoke tests |
 | `test(qa): E2E coverage and release fixes` | Phase 8 | full suite |
