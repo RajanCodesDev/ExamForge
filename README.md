@@ -20,12 +20,12 @@ leaderboard, platform packaging, and QA/release.
   deletes history.
 - Scoring with negative marks, all-or-nothing and partial-credit modes, section/topic
   breakdowns, analytics, attempt history, and local leaderboard filters/ties.
-- First-account administrator provisioning, PBKDF2 password hashing, session restoration,
-  password change, and service-boundary admin authorization.
+- Local password accounts plus passwordless profiles with optional PINs, PBKDF2 hashing,
+  session restoration, password change, profile switching, and account-scoped authorization.
 - Installable PWA with Workbox offline precache and an update notice; Electron with
   `better-sqlite3` and an OS save dialog for SQLite backups; Android with native SQLite,
   force-stop recovery, and a logical JSON backup share sheet.
-- SQLite schema v1 with forward-only migrations, foreign keys, indexes, and immutability
+- SQLite schema v2 with forward-only migrations, local profile fields, foreign keys, indexes, and immutability
   triggers.
 
 ## 1.1 deferred administrator features

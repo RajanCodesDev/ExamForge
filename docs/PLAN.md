@@ -487,6 +487,9 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
 | `feat(accounts): local auth, profile, leaderboard` | Phase 6 | done — `b70509c`, 110 tests + browser smoke |
 | `build(platforms): PWA, Electron, Capacitor packaging` | Phase 7 | done — `fd307b8`, platform smoke tests |
 | `test(qa): E2E coverage and release fixes` | Phase 8 | done — `38f163b`, 112 tests + 12 E2E + platform smoke |
+| `feat(profiles): add local profile switching and shared exports` | 1.1 profiles/import/help/export | verified — `2e1759c`, typecheck + lint + focused tests |
+| `fix(exam): flush answer saves before submission` | 1.1 audit M2 | verified — `02d9446`, typecheck + lint + focused tests |
+| `test(data): update backup evidence for schema v2` | 1.1 migration evidence | verified — `5a1ba58`, backup test + typecheck |
 
 ## Open decisions / follow-ups
 
@@ -494,7 +497,7 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
   Java 8 was not modified. `android/` targets SDK 37 with min SDK 26 and builds debug,
   signed release APK, and signed AAB artifacts.
 - Capacitor cannot produce a binary SQLite backup; Android exports a logical JSON snapshot
-  through the system share sheet and restore is not implemented.
+  through the system share sheet. Full in-app restore remains a 1.1 follow-up.
 - Linux packaging was produced and inspected under WSL2 Kali, not on a separate Linux
   desktop. The packaged main process starts and migrates; an interactive window check on a
   real desktop is still required before calling Linux UI support fully verified.
