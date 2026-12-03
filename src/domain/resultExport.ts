@@ -2,116 +2,98 @@ import { z } from 'zod';
 import type { AttemptResultRecord, AttemptWithContext, User } from '@/domain/entities';
 import type { QuestionSnapshot } from '@/domain/questions/shared';
 import { questionTypes } from '@/domain/test/schema';
-import { isPassed } from '@/domain/scoring';
 
-export const RESULT_EXPORT_FORMAT = 'examforge-result' as const;
-export const RESULT_EXPORT_VERSION = 1 as const;
+export const RESULT_EXPORT_TYPE = 'examforge-result' as const;
+export const RESULT_EXPORT_SCHEMA_VERSION = '1.0' as const;
 
-const jsonAnswerSchema = z.json();
+const jsonValueSchema = z.json();
+const optionSchema = z.object({ id: z.string(), text: z.string() }).strict();
+const itemSchema = z.object({ id: z.string(), text: z.string() }).strict();
 
-const questionExportSchema = z
+const questionResultSchema = z
   .object({
     position: z.number().int().nonnegative(),
     questionId: z.string().min(1),
     type: z.enum(questionTypes),
     sectionId: z.string().min(1),
-    sectionTitle: z.string(),
-    tags: z.array(z.string()),
     prompt: z.string(),
-    maxMarks: z.number(),
-    status: z.enum(['correct', 'incorrect', 'unanswered']),
-    marksAwarded: z.number(),
-    isPartial: z.boolean(),
-    selectedAnswer: jsonAnswerSchema,
-    correctAnswer: jsonAnswerSchema,
+    options: z.array(optionSchema).optional(),
+    assertion: z.string().optional(),
+    reason: z.string().optional(),
+    leftItems: z.array(itemSchema).optional(),
+    rightItems: z.array(itemSchema).optional(),
+    items: z.array(itemSchema).optional(),
+    selectedAnswer: jsonValueSchema,
+    correctAnswer: jsonValueSchema,
     explanation: z.string().optional(),
+    marksAwarded: z.number(),
+    maximumMarks: z.number().nonnegative(),
+    status: z.enum(['correct', 'incorrect', 'unanswered']),
+    difficulty: z.enum(['easy', 'medium', 'hard']).optional(),
+    tags: z.array(z.string()),
+  })
+  .strict();
+
+const sectionResultSchema = z
+  .object({
+    sectionId: z.string().min(1),
+    sectionTitle: z.string(),
+    questionCount: z.number().int().nonnegative(),
+    correctCount: z.number().int().nonnegative(),
+    incorrectCount: z.number().int().nonnegative(),
+    unansweredCount: z.number().int().nonnegative(),
+    marksEarned: z.number(),
+    maximumMarks: z.number().nonnegative(),
+    percentage: z.number().nonnegative(),
   })
   .strict();
 
 export const resultExportSchema = z
   .object({
-    format: z.literal(RESULT_EXPORT_FORMAT),
-    formatVersion: z.literal(RESULT_EXPORT_VERSION),
+    exportSchemaVersion: z.literal(RESULT_EXPORT_SCHEMA_VERSION),
+    exportType: z.literal(RESULT_EXPORT_TYPE),
     exportedAt: z.string().datetime(),
-    appVersion: z.string().min(1),
-    profile: z
+    application: z
       .object({
-        username: z.string().min(1),
-        profileCode: z.string().min(1),
+        name: z.literal('ExamForge'),
+        version: z.string().min(1),
       })
       .strict(),
+    user: z.object({ username: z.string().min(1) }).strict(),
     test: z
       .object({
         id: z.string().min(1),
         title: z.string().min(1),
-        subject: z.string().min(1),
-        category: z.string().min(1),
-        difficulty: z.enum(['easy', 'medium', 'hard']),
         version: z.number().int().positive(),
-        contentHash: z.string().min(1),
+        subject: z.string().min(1),
+        totalQuestions: z.number().int().nonnegative(),
+        maximumMarks: z.number().nonnegative(),
         durationSeconds: z.number().int().positive(),
-        passingMarks: z.number().nonnegative(),
-        totalMarks: z.number().nonnegative(),
       })
       .strict(),
     attempt: z
       .object({
+        id: z.string().min(1),
+        status: z.literal('submitted'),
         startedAt: z.string().datetime(),
         submittedAt: z.string().datetime(),
-        submittedVia: z.enum(['manual', 'timer']),
-        durationSeconds: z.number().int().positive(),
         timeTakenSeconds: z.number().int().nonnegative(),
-      })
-      .strict(),
-    result: z
-      .object({
-        totalScore: z.number(),
-        maxScore: z.number().nonnegative(),
+        score: z.number(),
+        maximumMarks: z.number().nonnegative(),
         percentage: z.number(),
-        passed: z.boolean(),
+        accuracy: z.number().nonnegative(),
         correctCount: z.number().int().nonnegative(),
         incorrectCount: z.number().int().nonnegative(),
         unansweredCount: z.number().int().nonnegative(),
-        accuracy: z.number().nonnegative(),
       })
       .strict(),
-    sections: z.array(
-      z
-        .object({
-          sectionId: z.string(),
-          title: z.string(),
-          total: z.number().int().nonnegative(),
-          correct: z.number().int().nonnegative(),
-          incorrect: z.number().int().nonnegative(),
-          unanswered: z.number().int().nonnegative(),
-          score: z.number(),
-          maxScore: z.number().nonnegative(),
-        })
-        .strict(),
-    ),
-    topics: z.array(
-      z
-        .object({
-          topic: z.string(),
-          total: z.number().int().nonnegative(),
-          correct: z.number().int().nonnegative(),
-          incorrect: z.number().int().nonnegative(),
-          unanswered: z.number().int().nonnegative(),
-          score: z.number(),
-          maxScore: z.number().nonnegative(),
-        })
-        .strict(),
-    ),
-    questions: z.array(questionExportSchema),
+    sectionResults: z.array(sectionResultSchema),
+    questionResults: z.array(questionResultSchema),
   })
   .strict();
 
 export type ResultExport = z.infer<typeof resultExportSchema>;
 
-/**
- * The correct response is derived from the immutable per-attempt snapshot, not from the
- * current test row. `selectedAnswer` is copied from the stored result and may be null.
- */
 export function correctResponseFor(question: QuestionSnapshot): unknown {
   switch (question.type) {
     case 'single_choice':
@@ -129,17 +111,47 @@ export function correctResponseFor(question: QuestionSnapshot): unknown {
       };
     case 'ordering':
       return { order: [...question.correctOrder] };
-    default: {
-      const exhaustive: never = question;
-      throw new Error(`Unsupported question type: ${JSON.stringify(exhaustive)}`);
-    }
   }
+}
+
+function questionContent(question: QuestionSnapshot): {
+  options?: { id: string; text: string }[];
+  assertion?: string;
+  reason?: string;
+  leftItems?: { id: string; text: string }[];
+  rightItems?: { id: string; text: string }[];
+  items?: { id: string; text: string }[];
+} {
+  switch (question.type) {
+    case 'single_choice':
+    case 'multiple_choice':
+    case 'assertion_reason':
+      return {
+        options: question.options.map(({ id, text }) => ({ id, text })),
+        ...(question.type === 'assertion_reason'
+          ? { assertion: question.assertion, reason: question.reason }
+          : {}),
+      };
+    case 'true_false':
+      return {};
+    case 'match_the_following':
+      return {
+        leftItems: question.leftItems.map(({ id, text }) => ({ id, text })),
+        rightItems: question.rightItems.map(({ id, text }) => ({ id, text })),
+      };
+    case 'ordering':
+      return { items: question.items.map(({ id, text }) => ({ id, text })) };
+  }
+}
+
+function sectionPercentage(score: number, maximumMarks: number): number {
+  return maximumMarks > 0 ? Math.round((score / maximumMarks) * 10000) / 100 : 0;
 }
 
 export interface BuildResultExportInput {
   context: AttemptWithContext;
   result: AttemptResultRecord;
-  user: Pick<User, 'username' | 'profileCode'>;
+  user: Pick<User, 'username'>;
   appVersion: string;
   exportedAt?: string;
 }
@@ -152,77 +164,77 @@ export function buildResultExport(input: BuildResultExportInput): ResultExport {
     context.answers.map((answer) => [answer.questionSnapshot.id, answer.answer]),
   );
 
-  const questions = result.questionResults
+  const questionResults = result.questionResults
     .map((questionResult) => {
       const snapshot = snapshots.get(questionResult.questionId);
       if (!snapshot) {
-        throw new Error(
-          `Result references question "${questionResult.questionId}" which is not in the attempt snapshot`,
-        );
+        throw new Error(`Result references missing historical question "${questionResult.questionId}"`);
       }
-      const answer = answers.get(questionResult.questionId) ?? null;
       return {
         position: questionResult.position,
         questionId: questionResult.questionId,
         type: snapshot.type,
         sectionId: questionResult.sectionId,
-        sectionTitle: questionResult.sectionTitle,
-        tags: [...questionResult.tags],
         prompt: snapshot.prompt,
-        maxMarks: questionResult.maxMarks,
-        status: questionResult.status,
-        marksAwarded: questionResult.marksAwarded,
-        isPartial: questionResult.isPartial,
-        selectedAnswer: answer as z.infer<typeof jsonAnswerSchema>,
-        correctAnswer: correctResponseFor(snapshot) as z.infer<typeof jsonAnswerSchema>,
+        ...questionContent(snapshot),
+        selectedAnswer: answers.get(questionResult.questionId) ?? null,
+        correctAnswer: correctResponseFor(snapshot),
         ...(snapshot.explanation ? { explanation: snapshot.explanation } : {}),
+        marksAwarded: questionResult.marksAwarded,
+        maximumMarks: questionResult.maxMarks,
+        status: questionResult.status,
+        ...(snapshot.difficulty ? { difficulty: snapshot.difficulty } : {}),
+        tags: [...snapshot.tags],
       };
     })
     .sort((a, b) => a.position - b.position);
 
-  const payload = {
-    format: RESULT_EXPORT_FORMAT,
-    formatVersion: RESULT_EXPORT_VERSION,
+  const sectionResults = result.sectionStats
+    .map((section) => ({
+      sectionId: section.sectionId,
+      sectionTitle: section.title,
+      questionCount: section.total,
+      correctCount: section.correct,
+      incorrectCount: section.incorrect,
+      unansweredCount: section.unanswered,
+      marksEarned: section.score,
+      maximumMarks: section.maxScore,
+      percentage: sectionPercentage(section.score, section.maxScore),
+    }))
+    .sort((a, b) => a.sectionId.localeCompare(b.sectionId));
+
+  return resultExportSchema.parse({
+    exportSchemaVersion: RESULT_EXPORT_SCHEMA_VERSION,
+    exportType: RESULT_EXPORT_TYPE,
     exportedAt: input.exportedAt ?? new Date().toISOString(),
-    appVersion: input.appVersion,
-    profile: { username: user.username, profileCode: user.profileCode },
+    application: { name: 'ExamForge', version: input.appVersion },
+    user: { username: user.username },
     test: {
       id: definition.id,
       title: definition.title,
-      subject: definition.subject,
-      category: definition.category,
-      difficulty: definition.difficulty,
       version: context.testVersion.version,
-      contentHash: context.testVersion.contentHash,
+      subject: definition.subject,
+      totalQuestions: context.questions.length,
+      maximumMarks: context.testVersion.totalMarks,
       durationSeconds: context.testVersion.durationSeconds,
-      passingMarks: definition.passingMarks,
-      totalMarks: context.testVersion.totalMarks,
     },
     attempt: {
+      id: context.attempt.id,
+      status: 'submitted',
       startedAt: context.attempt.startedAt,
       submittedAt: context.attempt.submittedAt ?? result.createdAt,
-      submittedVia: context.attempt.submittedVia ?? 'manual',
-      durationSeconds: context.attempt.durationSeconds,
       timeTakenSeconds: result.timeTakenSeconds,
-    },
-    result: {
-      totalScore: result.totalScore,
-      maxScore: result.maxScore,
+      score: result.totalScore,
+      maximumMarks: result.maxScore,
       percentage: result.percentage,
-      passed: isPassed(result.percentage, result.totalScore, definition.passingMarks),
+      accuracy: result.accuracy,
       correctCount: result.correctCount,
       incorrectCount: result.incorrectCount,
       unansweredCount: result.unansweredCount,
-      accuracy: result.accuracy,
     },
-    sections: result.sectionStats.map((section) => ({ ...section })),
-    topics: result.topicStats.map((topic) => ({ ...topic })),
-    questions,
-  };
-
-  // Validation is part of construction: a caller can never serialise a payload that
-  // does not satisfy the published schema.
-  return resultExportSchema.parse(payload);
+    sectionResults,
+    questionResults,
+  });
 }
 
 function safeSlug(value: string): string {
@@ -241,7 +253,5 @@ export function resultExportFileName(payload: ResultExport): string {
 }
 
 export function serialiseResultExport(payload: ResultExport): string {
-  const validated = resultExportSchema.parse(payload);
-  // JSON.stringify preserves Unicode; no escaping or ASCII coercion is applied.
-  return `${JSON.stringify(validated, null, 2)}\n`;
+  return `${JSON.stringify(resultExportSchema.parse(payload), null, 2)}\n`;
 }

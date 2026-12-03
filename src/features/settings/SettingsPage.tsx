@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Database, Download, Info, Monitor, Moon, Sun } from 'lucide-react';
+import { Database, Download, Info, Monitor, Moon, RefreshCw, Sun } from 'lucide-react';
 import { toast } from 'sonner';
 import { useServices } from '@/app/ServicesProvider';
 import { Badge } from '@/components/ui/badge';
@@ -25,6 +25,7 @@ export function SettingsPage() {
   const setMode = useThemeStore((state) => state.setMode);
   const [exporting, setExporting] = useState(false);
   const [lastBackup, setLastBackup] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState(false);
 
   async function exportBackup() {
     setExporting(true);
@@ -42,6 +43,30 @@ export function SettingsPage() {
       toast.error(errorMessage(error));
     } finally {
       setExporting(false);
+    }
+  }
+
+  async function createSnapshot() {
+    try {
+      const result = await backup.createSnapshot('post-operation');
+      setLastBackup(result.location ?? result.fileName);
+      toast.success('A recovery snapshot was saved on this device.');
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+
+  async function restoreBackup() {
+    setRestoring(true);
+    try {
+      const result = await backup.restoreDatabase();
+      if (result.restored) {
+        toast.success('Backup restored. ExamForge will restart now.');
+      }
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setRestoring(false);
     }
   }
 
@@ -135,15 +160,29 @@ export function SettingsPage() {
                 <p className="mt-1 break-all text-xs text-muted-foreground">Last export: {lastBackup}</p>
               ) : null}
             </div>
-            <Button variant="outline" onClick={() => void exportBackup()} disabled={exporting}>
-              {exporting ? <Spinner /> : <Download />}
-              Export backup
-            </Button>
+             <div className="flex flex-wrap gap-2">
+               <Button variant="outline" onClick={() => void exportBackup()} disabled={exporting}>
+                 {exporting ? <Spinner /> : <Download />}
+                 Export backup
+               </Button>
+               <Button variant="outline" onClick={() => void createSnapshot()}>
+                 <Database />
+                 Snapshot now
+               </Button>
+               {detectRuntime() === 'electron' ? (
+                 <Button variant="outline" onClick={() => void restoreBackup()} disabled={restoring}>
+                   {restoring ? <Spinner /> : <RefreshCw />}
+                   Restore backup
+                 </Button>
+               ) : null}
+             </div>
           </div>
-          <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-muted-foreground">
-            Restoring from a backup file is not available in this release. Keep exported copies in a
-            safe location; the app never deletes attempts or results automatically. A desktop
-            SQLite copy can be opened with standard SQLite tools for inspection.
+           <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-muted-foreground">
+             Automatic snapshots run every 15 minutes while the app is open. Windows stores them in
+             <code className="mx-1">Documents\ExamForge\Backups</code>; Android keeps app-private
+             snapshots until you explicitly export through the system share sheet. Always keep a
+             user-controlled copy before uninstalling Android or clearing browser data. Windows
+             restore creates a recovery snapshot and restarts the app.
           </div>
         </CardContent>
       </Card>

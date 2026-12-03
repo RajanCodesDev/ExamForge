@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { errorMessage } from '@/domain/errors';
 import { createPlatformDriver } from '@/platform/createDriver';
+import type { SqlDriver } from '@/data/driver';
 import { createAppServices, type AppServices } from '@/services';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -31,17 +32,41 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    let activeDriver: SqlDriver | undefined;
+    let snapshotTimer: number | undefined;
+    let activeServices: AppServices | undefined;
+    const snapshotOnExit = () => {
+      if (activeServices) void activeServices.backup.createSnapshot('post-operation').catch(() => undefined);
+    };
     (async () => {
       try {
         const driver = await createPlatformDriver();
+        activeDriver = driver;
         const services = await createAppServices(driver);
-        if (!cancelled) setState({ status: 'ready', services });
+        if (!cancelled) {
+          activeServices = services;
+          setState({ status: 'ready', services });
+          snapshotTimer = window.setInterval(() => {
+            void services.backup.createSnapshot('periodic').catch(() => undefined);
+          }, 15 * 60 * 1000);
+          window.addEventListener('beforeunload', snapshotOnExit);
+        } else {
+          await driver.close();
+          activeDriver = undefined;
+        }
       } catch (error) {
         if (!cancelled) setState({ status: 'error', message: errorMessage(error) });
       }
     })();
     return () => {
       cancelled = true;
+      if (snapshotTimer !== undefined) window.clearInterval(snapshotTimer);
+      window.removeEventListener('beforeunload', snapshotOnExit);
+      if (activeDriver) {
+        const driver = activeDriver;
+        activeDriver = undefined;
+        void driver.close();
+      }
     };
   }, []);
 

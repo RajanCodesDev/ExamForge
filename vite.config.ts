@@ -55,7 +55,7 @@ export default defineConfig(({ mode }) => {
         ? []
         : [
             VitePWA({
-              registerType: 'autoUpdate',
+              registerType: 'prompt',
               injectRegister: 'auto',
               includeAssets: [
                 'favicon.svg',
@@ -99,8 +99,8 @@ export default defineConfig(({ mode }) => {
                 navigateFallback: 'index.html',
                 maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
                 cleanupOutdatedCaches: true,
-                clientsClaim: true,
-                skipWaiting: true,
+                clientsClaim: false,
+                skipWaiting: false,
                 runtimeCaching: [
                   {
                     urlPattern: /^https:\/\/fonts\./i,

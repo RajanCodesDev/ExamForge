@@ -8,8 +8,71 @@ export interface BackupExportResult {
   method: 'electron' | 'download' | 'share';
 }
 
+export type SnapshotType = 'periodic' | 'daily' | 'recovery' | 'post-operation';
+
+export interface SnapshotResult {
+  fileName: string;
+  location?: string;
+  type: SnapshotType;
+  method: 'electron' | 'capacitor' | 'indexeddb';
+}
+
+export interface RestoreResult {
+  restored: boolean;
+  location?: string;
+  requiresReload: boolean;
+}
+
 export class BackupService {
   constructor(private readonly driver: SqlDriver) {}
+
+  async createSnapshot(type: SnapshotType = 'periodic'): Promise<SnapshotResult> {
+    const electron = getElectronApi();
+    if (electron) {
+      const result = await electron.db.createSnapshot(type);
+      return {
+        fileName: result.path.split(/[\\/]/).pop() ?? 'ExamForge backup',
+        location: result.path,
+        type,
+        method: 'electron',
+      };
+    }
+
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const fileName = `ExamForge_Backup_${stamp}_${type}.json`;
+    const bytes = await this.driver.exportDatabase();
+
+    if (this.driver.kind === 'capacitor') {
+      const { Directory, Encoding, Filesystem } = await import('@capacitor/filesystem');
+      const json = new TextDecoder().decode(bytes);
+      await Filesystem.writeFile({
+        path: `ExamForge/Backups/${fileName}`,
+        data: json,
+        directory: Directory.Data,
+        encoding: Encoding.UTF8,
+        recursive: true,
+      });
+      return { fileName, type, method: 'capacitor', location: fileName };
+    }
+
+    if (typeof indexedDB === 'undefined') {
+      throw new AppError('Automatic snapshots require persistent browser storage', 'backup_unavailable');
+    }
+    await storeWebSnapshot({ fileName, type, createdAt: new Date().toISOString(), bytes: [...bytes] });
+    return { fileName, type, method: 'indexeddb', location: 'IndexedDB: examforge-backups' };
+  }
+
+  async restoreDatabase(): Promise<RestoreResult> {
+    const electron = getElectronApi();
+    if (electron) {
+      const result = await electron.db.restoreBackup();
+      return { restored: result.restored, location: result.path, requiresReload: result.restored };
+    }
+    throw new AppError(
+      'Restore is currently available in the Windows desktop app. Export a backup before reinstalling this device.',
+      'restore_unavailable',
+    );
+  }
 
   async exportDatabase(): Promise<BackupExportResult> {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
@@ -68,4 +131,34 @@ export class BackupService {
     URL.revokeObjectURL(url);
     return { fileName, method: 'download' };
   }
+}
+
+interface WebSnapshot {
+  fileName: string;
+  type: SnapshotType;
+  createdAt: string;
+  bytes: number[];
+}
+
+function storeWebSnapshot(snapshot: WebSnapshot): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('examforge-backups', 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore('snapshots', { keyPath: 'fileName' });
+    };
+    request.onerror = () => reject(request.error ?? new Error('Could not open backup storage'));
+    request.onsuccess = () => {
+      const database = request.result;
+      const transaction = database.transaction('snapshots', 'readwrite');
+      transaction.objectStore('snapshots').put(snapshot);
+      transaction.oncomplete = () => {
+        database.close();
+        resolve();
+      };
+      transaction.onerror = () => {
+        database.close();
+        reject(transaction.error ?? new Error('Could not save automatic snapshot'));
+      };
+    };
+  });
 }

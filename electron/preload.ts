@@ -20,6 +20,16 @@ const api: ElectronApi = {
         saved: boolean;
         path?: string;
       }>,
+    createSnapshot: (type: 'periodic' | 'daily' | 'recovery' | 'post-operation') =>
+      ipcRenderer.invoke(IPC_CHANNELS.snapshot, type) as Promise<{
+        path: string;
+        backupType: string;
+      }>,
+    restoreBackup: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.restoreBackup) as Promise<{
+        restored: boolean;
+        path?: string;
+      }>,
   },
   files: {
     saveText: (suggestedName: string, content: string, options?: { title?: string; mimeType?: string }) =>

@@ -120,8 +120,8 @@ beforeAll(async () => {
 });
 
 describe('accounts and session identity', () => {
-  it('provisions the first account as admin and later accounts as students', async () => {
-    expect(admin.role).toBe('admin');
+  it('creates all normal local accounts without admin provisioning', async () => {
+    expect(admin.role).toBe('student');
     expect(student.role).toBe('student');
     expect(other.role).toBe('student');
     expect(await services.auth.userCount()).toBe(3);

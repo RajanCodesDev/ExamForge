@@ -30,7 +30,7 @@ test('downloads a complete SQLite backup that reopens with app data intact', asy
   const restored = new SQL.Database(new Uint8Array(bytes));
   try {
     const users = restored.exec('SELECT username, role FROM users');
-    expect(users[0]?.values).toEqual([[admin.username, 'admin']]);
+    expect(users[0]?.values).toEqual([[admin.username, 'student']]);
 
     const tests = restored.exec('SELECT source_id, title FROM tests');
     expect(tests[0]?.values).toEqual([[definition.id, definition.title]]);

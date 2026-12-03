@@ -1,6 +1,15 @@
 import path from 'node:path';
-import { writeFile } from 'node:fs/promises';
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { createHash } from 'node:crypto';
+import { access, copyFile, mkdir, open, readFile, readdir, rename, rm, unlink, writeFile } from 'node:fs/promises';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  shell,
+  type OpenDialogOptions,
+  type SaveDialogOptions,
+} from 'electron';
 import Database from 'better-sqlite3';
 import { migrate } from '../src/data/sqlite/migrate';
 import type { ExecResult, SqlStatement, SqlValue } from '../src/data/driver';
@@ -23,6 +32,64 @@ let driver: BetterSqliteDriver | null = null;
 
 function databasePath(): string {
   return path.join(app.getPath('userData'), 'examforge.sqlite');
+}
+
+function backupDirectory(): string {
+  return path.join(app.getPath('documents'), 'ExamForge', 'Backups');
+}
+
+function backupStamp(): string {
+  return new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+}
+
+async function createSnapshot(type: 'periodic' | 'daily' | 'recovery' | 'post-operation') {
+  if (!database) throw new Error('Database is not ready');
+  const directory = backupDirectory();
+  await mkdir(directory, { recursive: true });
+  const prefix = `ExamForge_Backup_${backupStamp()}_${type}`;
+  let destination = path.join(directory, `${prefix}.db`);
+  let suffix = 1;
+  while (true) {
+    try {
+      await access(destination);
+      destination = path.join(directory, `${prefix}_${suffix++}.db`);
+    } catch {
+      break;
+    }
+  }
+  await database.backup(destination);
+  const backupBytes = await readFile(destination);
+  const checksum = createHash('sha256').update(backupBytes).digest('hex');
+  const migration = database
+    .prepare('SELECT MAX(version) AS version FROM schema_migrations')
+    .get() as { version?: number } | undefined;
+  await writeFile(
+    `${destination}.json`,
+    `${JSON.stringify({
+      format: 'examforge-backup',
+      formatVersion: '1.0',
+      backupType: type,
+      createdAt: new Date().toISOString(),
+      application: { name: 'ExamForge', version: app.getVersion() },
+      schemaVersion: migration?.version ?? 0,
+      checksum: { algorithm: 'sha256', value: checksum },
+      databaseFile: path.basename(destination),
+    }, null, 2)}\n`,
+    'utf8',
+  );
+
+  if (type === 'periodic' || type === 'daily') {
+    const files = (await readdir(directory))
+      .filter((file) => file.endsWith(`_${type}.db`) || file.includes(`_${type}_`))
+      .sort()
+      .reverse();
+    const keep = type === 'periodic' ? 10 : 5;
+    for (const file of files.slice(keep)) {
+      await unlink(path.join(directory, file)).catch(() => undefined);
+      await unlink(path.join(directory, `${file}.json`)).catch(() => undefined);
+    }
+  }
+  return { path: destination, backupType: type };
 }
 
 function isTrustedSender(frameUrl: string): boolean {
@@ -114,7 +181,7 @@ function registerIpc(): void {
       assertTrustedSender(event);
       if (!database) throw new Error('Database is not ready');
       if (typeof suggestedName !== 'string') throw new Error('Backup name must be a string');
-      const options = {
+      const options: SaveDialogOptions = {
         title: 'Save ExamForge database backup',
         defaultPath: path.basename(suggestedName),
         filters: [{ name: 'SQLite database', extensions: ['sqlite', 'db'] }],
@@ -125,6 +192,64 @@ function registerIpc(): void {
       if (result.canceled || !result.filePath) return { saved: false };
       await database.backup(result.filePath);
       return { saved: true, path: result.filePath };
+    },
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.snapshot,
+    async (
+      event,
+      type: 'periodic' | 'daily' | 'recovery' | 'post-operation',
+    ): Promise<{ path: string; backupType: string }> => {
+      assertTrustedSender(event);
+      if (!['periodic', 'daily', 'recovery', 'post-operation'].includes(type)) {
+        throw new Error('Invalid snapshot type');
+      }
+      return createSnapshot(type);
+    },
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.restoreBackup,
+    async (event): Promise<{ restored: boolean; path?: string }> => {
+      assertTrustedSender(event);
+      if (!database) throw new Error('Database is not ready');
+      const options: OpenDialogOptions = {
+        title: 'Restore ExamForge backup',
+        properties: ['openFile'],
+        filters: [{ name: 'SQLite backup', extensions: ['db', 'sqlite'] }],
+      };
+      const selected = mainWindow
+        ? await dialog.showOpenDialog(mainWindow, options)
+        : await dialog.showOpenDialog(options);
+      const source = selected.canceled ? undefined : selected.filePaths[0];
+      if (!source) return { restored: false };
+      const handle = await open(source, 'r');
+      const header = Buffer.alloc(16);
+      await handle.read(header, 0, header.length, 0);
+      await handle.close();
+      if (header.toString('ascii').startsWith('SQLite format 3') === false) {
+        throw new Error('The selected file is not a valid SQLite backup');
+      }
+      const check = new Database(source, { readonly: true });
+      try {
+        const integrity = check.pragma('integrity_check', { simple: true }) as string;
+        if (integrity !== 'ok') throw new Error('SQLite integrity check failed');
+      } finally {
+        check.close();
+      }
+      const recovery = await createSnapshot('recovery');
+      const target = databasePath();
+      const staged = `${target}.restore-${Date.now()}`;
+      await database.close();
+      database = null;
+      driver = null;
+      await copyFile(source, staged);
+      await rm(target, { force: true });
+      await rename(staged, target);
+      app.relaunch();
+      app.exit(0);
+      return { restored: true, path: recovery.path };
     },
   );
 

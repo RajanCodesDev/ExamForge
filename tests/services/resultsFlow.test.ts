@@ -493,15 +493,15 @@ describe('versioned result export', () => {
     expect(exported.payload.test.title).toBe('??????? ???????');
     expect(exported.payload.test.version).toBe(1);
     expect(exported.payload.attempt.timeTakenSeconds).toBe(30);
-    expect(exported.payload.questions).toHaveLength(6);
-    expect(exported.payload.questions[0]).toMatchObject({
+    expect(exported.payload.questionResults).toHaveLength(6);
+    expect(exported.payload.questionResults[0]).toMatchObject({
       questionId: 'q1',
       status: 'correct',
       marksAwarded: 4,
       selectedAnswer: { optionId: 'a' },
       correctAnswer: { optionId: 'a' },
     });
-    expect(exported.payload.questions[3]).toMatchObject({
+    expect(exported.payload.questionResults[3]).toMatchObject({
       questionId: 'q4',
       status: 'unanswered',
       selectedAnswer: null,

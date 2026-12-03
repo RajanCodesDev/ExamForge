@@ -12,6 +12,11 @@ export interface ElectronDbBridge {
   exportDatabase(): Promise<number[]>;
   info(): Promise<ElectronDbInfo>;
   saveBackup(suggestedName: string): Promise<{ saved: boolean; path?: string }>;
+  createSnapshot(type: 'periodic' | 'daily' | 'recovery' | 'post-operation'): Promise<{
+    path: string;
+    backupType: string;
+  }>;
+  restoreBackup(): Promise<{ restored: boolean; path?: string }>;
 }
 
 export interface ElectronApi {

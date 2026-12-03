@@ -28,6 +28,14 @@ export const MarkdownContent = memo(function MarkdownContent({
           a: ({ node: _node, ...props }) => (
             <a {...props} target="_blank" rel="noopener noreferrer" />
           ),
+          img: ({ node: _node, src, alt }) =>
+            src?.startsWith('data:image/') || src?.startsWith('blob:') ? (
+              <img src={src} alt={alt ?? ''} loading="lazy" referrerPolicy="no-referrer" />
+            ) : (
+              <span role="img" aria-label={alt ?? 'Image'}>
+                [External image blocked]
+              </span>
+            ),
         }}
       >
         {content}

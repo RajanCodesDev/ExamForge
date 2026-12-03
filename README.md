@@ -28,11 +28,19 @@ leaderboard, platform packaging, and QA/release.
 - SQLite schema v2 with forward-only migrations, local profile fields, foreign keys, indexes, and immutability
   triggers.
 
-## 1.1 deferred administrator features
+## TODO / FUTURE DEVELOPMENT
 
-Import and library access are intentionally available to every local profile. Administrator
-accounts, an administrator dashboard, distribution workflows, user management, and global
-permissions remain intentionally deferred.
+### Deferred: Administrator Functionality
+
+- Central administrator accounts.
+- Administrative dashboard.
+- Central test distribution.
+- User management.
+- Global test management.
+- Server-side administrative permissions.
+
+These features are intentionally deferred and are not implemented. Import and library access
+are available to every local profile.
 
 ## Quick start
 
@@ -43,9 +51,9 @@ npm ci
 npm run dev
 ```
 
-Open the printed URL (normally `http://localhost:5173`). The first registered account becomes
-the administrator; later accounts are students. Import a paper from the library, start an
-attempt, and use **Profile → Export backup** to download a SQLite copy.
+Open the printed URL (normally `http://localhost:5173`). Create a local profile or retain an
+existing password account, import a paper from the library, and start an attempt. Use
+**Settings → Export backup** to create a portable copy.
 
 Linux/WSL users may need `build-essential` if the `better-sqlite3` prebuild is unavailable.
 If Electron's binary was skipped during install, run `node node_modules/electron/install.js`.
@@ -89,8 +97,8 @@ risk register.
 - Desktop and web export a complete SQLite file; Android exports a logical JSON snapshot
   through the system share sheet because the native plugin cannot produce a consistent
   binary copy.
-- In-app restore is not available in 1.0.0. Exported SQLite files can be opened with standard
-  SQLite tools; restoring means replacing the database file while the app is closed.
+- In-app restore is still being implemented for 1.1; exported SQLite files can be opened with
+  standard SQLite tools. Do not replace a live database file while the app is running.
 - Each browser origin (`localhost`, `127.0.0.1`, a LAN IP, an HTTPS host) keeps its own
   IndexedDB database. Do not assume data follows a URL change.
 - Browser E2E and smoke tests use disposable Playwright contexts and never touch an existing
@@ -124,7 +132,7 @@ instructions live in [`docs/BUILD.md`](docs/BUILD.md).
 
 ## Known limitations
 
-- Android cannot restore a backup; only logical JSON export/share is implemented.
+- Android restore and automatic persistent snapshot selection remain 1.1 work.
 - Linux AppImage/`.deb` were built and the packaged main process/migrations verified under
   WSL2. Interactive window testing on a real Linux desktop is still pending.
 - No remote CI or code-signing service is configured; releases are published on GitHub.

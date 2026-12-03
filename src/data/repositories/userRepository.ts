@@ -88,7 +88,7 @@ export class SqliteUserRepository implements UserRepository {
           initials, profile_code, pin_hash, is_passwordless)
        VALUES (
          ?, ?, ?, ?,
-         (SELECT CASE WHEN COUNT(*) = 0 THEN 'admin' ELSE 'student' END FROM users),
+         'student',
          ?, ?, ?, ?, NULL, 0
        )`,
       [

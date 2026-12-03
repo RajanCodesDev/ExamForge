@@ -21,10 +21,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { PageHeader } from '@/components/ui/feedback';
 import { Separator } from '@/components/ui/separator';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { exampleResultExportJson } from '@/domain/helpExamples';
-import { testSamples } from '@/domain/test/samples';
-
-const importExample = testSamples.find((sample) => sample.key === 'all-types')?.json ?? '';
+import { exampleResultExportJson, importHelpExampleJson } from '@/domain/helpExamples';
 
 function CopyButton({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
@@ -258,7 +255,7 @@ export function HelpPage() {
                   <code>negativeMarks</code>, <code>difficulty</code>, <code>tags</code>, and
                   <code>scoring</code>. Question IDs must be unique across the whole test.
                 </p>
-                <CodeBlock value={importExample} label="Complete valid import example (all six types)" />
+                <CodeBlock value={importHelpExampleJson} label="Complete valid import example (two single-choice questions)" />
               </CardContent>
             </Card>
           </section>

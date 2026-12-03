@@ -36,8 +36,8 @@ beforeAll(async () => {
 });
 
 describe('local accounts', () => {
-  it('makes the first account an administrator and later accounts students', () => {
-    expect(admin.role).toBe('admin');
+  it('creates normal local accounts without first-user promotion', () => {
+    expect(admin.role).toBe('student');
     expect(student.role).toBe('student');
   });
 
@@ -52,7 +52,7 @@ describe('local accounts', () => {
       identifier: 'admin@example.com',
       password: 'StrongPass1!',
     });
-    expect(byEmail.role).toBe('admin');
+    expect(byEmail.role).toBe('student');
 
     await expect(
       services.auth.login({ identifier: 'student.one', password: 'wrong-password' }),
