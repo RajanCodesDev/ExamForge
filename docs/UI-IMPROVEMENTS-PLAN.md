@@ -23,3 +23,11 @@ Status: `[ ]` pending · `[~]` in progress · `[x]` done
 ## Release / verification
 - [x] Run standard gates (typecheck, lint, targeted tests). 
 - [x] Build Android debug APK and report path.
+
+## 4. Mobile overflow follow-up (Help + Results)
+- [x] Remove the global table `min-w` so tables can shrink; add safe wrapping (`min-w-0`, `break-words`) to dense cells.
+- [x] Help: shorten the copy action to an icon + "Copy", wrap the JSON code block, and render the field/question reference tables as stacked cards below `sm`.
+- [x] Results: wrap section title/score rows, render topic performance as stacked cards below `sm`, and let review titles wrap instead of truncating.
+- [x] Guard page-level horizontal scroll with `body { overflow-x: hidden }` while keeping inner table scrolling.
+- [x] Verified at a 390 px viewport with a Playwright overflow probe on Dashboard, Library, Help, Results, History, Analytics, Leaderboard, Profile, and Settings: zero page-level overflow.
+- [x] Rebuilt the debug APK.

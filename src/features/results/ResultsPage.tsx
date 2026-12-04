@@ -141,7 +141,7 @@ function ResultsContent({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <div>
         <Button variant="ghost" size="sm" asChild className="-ml-2 mb-2">
           <Link to="/history">
@@ -176,7 +176,7 @@ function ResultsContent({
           passed ? 'border-success/40 bg-success/5' : 'border-warning/40 bg-warning/5',
         )}
       >
-        <CardContent className="grid gap-5 p-6 sm:grid-cols-[auto_1fr] sm:items-center">
+        <CardContent className="grid min-w-0 gap-5 p-5 sm:grid-cols-[auto_1fr] sm:items-center sm:p-6">
           <div
             className={cn(
               'flex size-24 flex-col items-center justify-center rounded-2xl text-center',
@@ -293,7 +293,7 @@ function ResultsContent({
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
@@ -343,34 +343,54 @@ function ResultsContent({
           </CardHeader>
           <CardContent>
             {result.topicStats.length > 0 ? (
-              <Table className="min-w-[420px]">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Topic</TableHead>
-                    <TableHead>Questions</TableHead>
-                    <TableHead>Correct</TableHead>
-                    <TableHead>Score</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+              <>
+                <ul className="space-y-3 sm:hidden">
                   {result.topicStats.map((topic) => (
-                    <TableRow key={topic.topic}>
-                      <TableCell className="font-medium">{topic.topic}</TableCell>
-                      <TableCell>{topic.total}</TableCell>
-                      <TableCell>
-                        {topic.correct}
-                        <span className="text-muted-foreground">
-                          {' '}
-                          / {topic.total} ({topic.total > 0 ? formatPercent((topic.correct / topic.total) * 100) : '—'})
+                    <li key={topic.topic} className="rounded-lg border bg-background p-3 text-sm">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="min-w-0 flex-1 font-medium break-words">{topic.topic}</span>
+                        <span className="shrink-0 font-semibold">
+                          {topic.total > 0 ? formatPercent((topic.correct / topic.total) * 100) : '—'}
                         </span>
-                      </TableCell>
-                      <TableCell>
-                        {formatMarks(topic.score)} / {formatMarks(topic.maxScore)}
-                      </TableCell>
-                    </TableRow>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {topic.correct} of {topic.total} correct · {formatMarks(topic.score)} /{' '}
+                        {formatMarks(topic.maxScore)} marks
+                      </p>
+                    </li>
                   ))}
-                </TableBody>
-              </Table>
+                </ul>
+                <div className="hidden sm:block">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Topic</TableHead>
+                        <TableHead>Questions</TableHead>
+                        <TableHead>Correct</TableHead>
+                        <TableHead>Score</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {result.topicStats.map((topic) => (
+                        <TableRow key={topic.topic}>
+                          <TableCell className="font-medium">{topic.topic}</TableCell>
+                          <TableCell>{topic.total}</TableCell>
+                          <TableCell>
+                            {topic.correct}
+                            <span className="text-muted-foreground">
+                              {' '}
+                              / {topic.total} ({topic.total > 0 ? formatPercent((topic.correct / topic.total) * 100) : '—'})
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            {formatMarks(topic.score)} / {formatMarks(topic.maxScore)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </>
             ) : (
               <p className="py-6 text-sm text-muted-foreground">
                 Questions without tags are grouped under General.
@@ -390,7 +410,7 @@ function ResultsContent({
               </CardDescription>
             </div>
             <Tabs value={filter} onValueChange={(value) => onFilterChange(value as ReviewFilter)}>
-              <TabsList className="flex h-auto flex-wrap">
+              <TabsList className="flex h-auto w-full max-w-full flex-wrap">
                 <TabsTrigger value="all">
                   All <span className="ml-1 text-xs text-muted-foreground">{counts.all}</span>
                 </TabsTrigger>
@@ -425,7 +445,7 @@ function ResultsContent({
                     <span className="flex size-7 items-center justify-center rounded-full bg-muted text-xs font-semibold">
                       {question.position + 1}
                     </span>
-                    <span className="min-w-0 flex-1 truncate font-medium">
+                    <span className="min-w-0 flex-1 break-words font-medium">
                       {question.sectionTitle} · {question.type.replace(/_/g, ' ')}
                     </span>
                     {answersById.get(question.id)?.isMarked ? (

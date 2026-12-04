@@ -23,6 +23,32 @@ import { Separator } from '@/components/ui/separator';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { exampleResultExportJson, importHelpExampleJson } from '@/domain/helpExamples';
 
+const fieldReferenceRows: Array<[field: string, required: string, meaning: string]> = [
+  ['schemaVersion', 'Yes', 'Must be "1.0".'],
+  ['id', 'Yes', 'Stable test ID; reuse it for later versions.'],
+  ['version', 'Yes', 'Integer starting at 1; increase for changed content.'],
+  ['title, category, subject', 'Yes', 'Library labels.'],
+  ['difficulty', 'Yes', '"easy", "medium", or "hard".'],
+  ['durationSeconds', 'Yes', 'Exam time in seconds (10–86400).'],
+  ['passingMarks', 'Yes', '0, or a mark total no greater than the paper.'],
+  ['totalMarks', 'No', 'If supplied it must equal the computed total.'],
+  ['negativeMarking', 'No', '{ enabled, marks }; defaults to disabled.'],
+  ['shuffleQuestions / shuffleOptions', 'No', 'Per-attempt order randomisation.'],
+  ['scoring', 'No', '{ mode: "all_or_nothing" | "partial", wrongOptionPenalty }.'],
+  ['language', 'No', '"en", "hi", or "bilingual".'],
+  ['tags, instructions', 'No', 'Library filters and student-facing instructions.'],
+  ['sections', 'Yes', 'At least one section, each with at least one question.'],
+];
+
+const questionTypeRows: Array<[type: string, fields: string, answer: string]> = [
+  ['single_choice', 'options, correctOptionId', '{ optionId }'],
+  ['multiple_choice', 'options, correctOptionIds', '{ optionIds: [...] }'],
+  ['true_false', 'correctAnswer', '{ value: true | false }'],
+  ['assertion_reason', 'assertion, reason, options, correctOptionId', '{ optionId }'],
+  ['match_the_following', 'leftItems, rightItems, correctPairs', '{ pairs: { leftId: rightId } }'],
+  ['ordering', 'items, correctOrder', '{ order: [id, ...] }'],
+];
+
 function CopyButton({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
 
@@ -38,24 +64,31 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   }
 
   return (
-    <Button type="button" variant="outline" size="sm" onClick={() => void copy()}>
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      onClick={() => void copy()}
+      aria-label={copied ? `${label} copied` : `Copy ${label}`}
+      title={copied ? `${label} copied` : `Copy ${label}`}
+    >
       {copied ? <Check /> : <ClipboardCopy />}
-      {copied ? 'Copied' : `Copy ${label}`}
+      {copied ? 'Copied' : 'Copy'}
     </Button>
   );
 }
 
 function CodeBlock({ value, label }: { value: string; label: string }) {
   return (
-    <div className="min-w-0 space-y-2">
+    <div className="min-w-0 max-w-full space-y-2">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="min-w-0 flex-1 text-sm font-medium break-words">{label}</p>
         <div className="shrink-0">
           <CopyButton value={value} label={label} />
         </div>
       </div>
-      <pre className="max-h-72 max-w-full overflow-x-auto overflow-y-auto rounded-lg bg-slate-950 p-3 text-[11px] leading-5 text-slate-100 sm:max-h-96 sm:p-4 sm:text-xs">
-        <code className="block min-w-max sm:min-w-0 sm:whitespace-pre-wrap sm:break-words">{value}</code>
+      <pre className="max-h-72 w-full max-w-full overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-slate-950 p-3 text-[11px] leading-5 text-slate-100 sm:max-h-96 sm:p-4 sm:text-xs">
+        <code className="block min-w-0">{value}</code>
       </pre>
     </div>
   );
@@ -89,7 +122,7 @@ export function HelpPage() {
         description="How local profiles, import, scoring, result export, and backups work on this device."
       />
 
-      <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav aria-label="Help sections" className="lg:sticky lg:top-24 lg:self-start">
           <details className="rounded-xl border bg-card p-3 lg:hidden">
             <summary className="cursor-pointer list-none px-2 py-1 text-sm font-semibold text-foreground">
@@ -241,39 +274,44 @@ export function HelpPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 text-sm text-muted-foreground">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Field</TableHead>
-                      <TableHead>Required</TableHead>
-                      <TableHead>Meaning</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {[
-                      ['schemaVersion', 'Yes', 'Must be "1.0".'],
-                      ['id', 'Yes', 'Stable test ID; reuse it for later versions.'],
-                      ['version', 'Yes', 'Integer starting at 1; increase for changed content.'],
-                      ['title, category, subject', 'Yes', 'Library labels.'],
-                      ['difficulty', 'Yes', '"easy", "medium", or "hard".'],
-                      ['durationSeconds', 'Yes', 'Exam time in seconds (10â€“86400).'],
-                      ['passingMarks', 'Yes', '0, or a mark total no greater than the paper.'],
-                      ['totalMarks', 'No', 'If supplied it must equal the computed total.'],
-                      ['negativeMarking', 'No', '{ enabled, marks }; defaults to disabled.'],
-                      ['shuffleQuestions / shuffleOptions', 'No', 'Per-attempt order randomisation.'],
-                      ['scoring', 'No', '{ mode: "all_or_nothing" | "partial", wrongOptionPenalty }.'],
-                      ['language', 'No', '"en", "hi", or "bilingual".'],
-                      ['tags, instructions', 'No', 'Library filters and student-facing instructions.'],
-                      ['sections', 'Yes', 'At least one section, each with at least one question.'],
-                    ].map(([field, required, meaning]) => (
-                      <TableRow key={field}>
-                        <TableCell className="font-mono text-xs">{field}</TableCell>
-                        <TableCell>{required}</TableCell>
-                        <TableCell>{meaning}</TableCell>
+                <ul className="space-y-3 sm:hidden">
+                  {fieldReferenceRows.map(([field, required, meaning]) => (
+                    <li key={field} className="rounded-lg border bg-background p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <code className="min-w-0 break-all font-mono text-xs font-semibold text-foreground">
+                          {field}
+                        </code>
+                        <Badge
+                          variant={required === 'Yes' ? 'secondary' : 'outline'}
+                          className="shrink-0"
+                        >
+                          {required === 'Yes' ? 'Required' : 'Optional'}
+                        </Badge>
+                      </div>
+                      <p className="mt-1.5 text-sm">{meaning}</p>
+                    </li>
+                  ))}
+                </ul>
+                <div className="hidden sm:block">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Field</TableHead>
+                        <TableHead>Required</TableHead>
+                        <TableHead>Meaning</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {fieldReferenceRows.map(([field, required, meaning]) => (
+                        <TableRow key={field}>
+                          <TableCell className="font-mono text-xs">{field}</TableCell>
+                          <TableCell>{required}</TableCell>
+                          <TableCell>{meaning}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
                 <p>
                   Every question has <code>id</code>, <code>type</code>, <code>prompt</code>, and
                   <code>marks</code>. Optional fields are <code>explanation</code>,
@@ -294,31 +332,45 @@ export function HelpPage() {
                 <CardDescription>Six renderers, each with its own answer shape.</CardDescription>
               </CardHeader>
               <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Required fields</TableHead>
-                      <TableHead>Answer shape</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {[
-                      ['single_choice', 'options, correctOptionId', '{ optionId }'],
-                      ['multiple_choice', 'options, correctOptionIds', '{ optionIds: [...] }'],
-                      ['true_false', 'correctAnswer', '{ value: true | false }'],
-                      ['assertion_reason', 'assertion, reason, options, correctOptionId', '{ optionId }'],
-                      ['match_the_following', 'leftItems, rightItems, correctPairs', '{ pairs: { leftId: rightId } }'],
-                      ['ordering', 'items, correctOrder', '{ order: [id, ...] }'],
-                    ].map(([type, fields, answer]) => (
-                      <TableRow key={type}>
-                        <TableCell className="font-mono text-xs">{type}</TableCell>
-                        <TableCell className="text-xs">{fields}</TableCell>
-                        <TableCell className="font-mono text-xs">{answer}</TableCell>
+                <ul className="space-y-3 sm:hidden">
+                  {questionTypeRows.map(([type, fields, answer]) => (
+                    <li key={type} className="rounded-lg border bg-background p-3">
+                      <code className="break-all font-mono text-xs font-semibold text-foreground">
+                        {type}
+                      </code>
+                      <dl className="mt-2 space-y-1.5 text-xs">
+                        <div>
+                          <dt className="font-medium text-foreground">Required fields</dt>
+                          <dd className="break-words">{fields}</dd>
+                        </div>
+                        <div>
+                          <dt className="font-medium text-foreground">Answer shape</dt>
+                          <dd className="break-all font-mono">{answer}</dd>
+                        </div>
+                      </dl>
+                    </li>
+                  ))}
+                </ul>
+                <div className="hidden sm:block">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Required fields</TableHead>
+                        <TableHead>Answer shape</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {questionTypeRows.map(([type, fields, answer]) => (
+                        <TableRow key={type}>
+                          <TableCell className="font-mono text-xs">{type}</TableCell>
+                          <TableCell className="text-xs">{fields}</TableCell>
+                          <TableCell className="font-mono text-xs">{answer}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
                 <p className="mt-3 text-sm text-muted-foreground">
                   Options and items use <code>{'{ id, text }'}</code>. IDs may contain letters,
                   digits, dot, underscore, colon, and hyphen. Option text must be unique inside one
