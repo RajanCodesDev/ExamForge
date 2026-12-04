@@ -98,7 +98,7 @@ function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => v
             onClick={onNavigate}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.99]',
                 isActive
                   ? 'bg-primary/10 text-primary'
                   : 'text-muted-foreground hover:bg-accent hover:text-foreground',
@@ -200,7 +200,7 @@ export function AppShell() {
       {mobileOpen ? (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div
-            className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm"
+            className="absolute inset-0 bg-slate-950/45 backdrop-blur-[2px] animate-fade-in"
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
@@ -208,7 +208,7 @@ export function AppShell() {
             role="dialog"
             aria-modal="true"
             aria-label="Navigation"
-            className="absolute inset-y-0 left-0 w-72 border-r bg-card shadow-xl"
+            className="absolute inset-y-0 left-0 w-72 border-r bg-card shadow-xl animate-drawer-in"
           >
             <div className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))]">
               <Button
@@ -243,7 +243,9 @@ export function AppShell() {
           <ThemeToggle />
         </header>
         <main className="mx-auto w-full max-w-7xl px-4 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">
-          <Outlet />
+          <div key={location.pathname} className="animate-page-in">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>
