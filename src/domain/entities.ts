@@ -46,6 +46,8 @@ export interface TestSummary {
   updatedAt: string;
   attemptCount: number;
   bestScore: number | null;
+  /** True when this profile imported any version of the test on this device. */
+  importedByCurrentUser: boolean;
 }
 
 export interface TestVersion {

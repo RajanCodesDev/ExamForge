@@ -35,6 +35,7 @@ interface SummaryRow {
   updatedAt: string;
   attemptCount: number;
   bestScore: number | null;
+  importedByCurrentUser: number;
 }
 
 interface VersionRow {
@@ -85,6 +86,7 @@ function mapSummary(row: SummaryRow): TestSummary {
     updatedAt: row.updatedAt,
     attemptCount: toNumber(row.attemptCount),
     bestScore: row.bestScore === null ? null : toNumber(row.bestScore),
+    importedByCurrentUser: toNumber(row.importedByCurrentUser) > 0,
   };
 }
 
@@ -119,7 +121,12 @@ const SUMMARY_SELECT = `
     lv.duration_seconds AS durationSeconds, lv.question_count AS totalQuestions,
     lv.passing_marks AS passingMarks,
     (SELECT COUNT(*) FROM test_attempts a WHERE a.test_id = t.id AND a.user_id = ?) AS attemptCount,
-    (SELECT MAX(r.percentage) FROM attempt_results r WHERE r.test_id = t.id AND r.user_id = ?) AS bestScore
+    (SELECT MAX(r.percentage) FROM attempt_results r WHERE r.test_id = t.id AND r.user_id = ?) AS bestScore,
+    EXISTS(
+      SELECT 1
+      FROM test_imports i
+      WHERE i.test_id = t.id AND i.imported_by = ?
+    ) AS importedByCurrentUser
   FROM tests t
   JOIN test_versions lv
     ON lv.test_id = t.id
@@ -138,7 +145,7 @@ export class SqliteTestRepository implements TestRepository {
   constructor(private readonly db: SqlDriver) {}
 
   private async summaries(userId: string, extraWhere: string[], extraParams: SqlValue[]) {
-    const params: Params = [userId, userId, ...extraParams];
+    const params: Params = [userId, userId, userId, ...extraParams];
     const where = extraWhere.length > 0 ? `WHERE ${extraWhere.join(' AND ')}` : '';
     const rows = await this.db.select<SummaryRow>(
       `${SUMMARY_SELECT} ${where} ORDER BY t.updated_at DESC, t.title ASC`,

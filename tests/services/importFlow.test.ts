@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+﻿import { beforeEach, describe, expect, it } from 'vitest';
 import { SqliteTestRepository } from '@/data/repositories/testRepository';
 import { createAppServices, type AppServices } from '@/services';
 import type { WebSqliteDriver } from '@/data/sqlite/webDriver';
@@ -18,6 +18,7 @@ interface ImportCounts {
 let driver: WebSqliteDriver;
 let services: AppServices;
 let admin: User;
+let other: User;
 
 function validSample(name: 'general' | 'technical'): TestDefinition {
   const result = testDefinitionSchema.safeParse(readSample(name));
@@ -47,6 +48,12 @@ beforeEach(async () => {
   admin = await services.auth.register({
     username: 'import.admin',
     email: 'import.admin@example.com',
+    password: 'ImportPass1!',
+    confirmPassword: 'ImportPass1!',
+  });
+  other = await services.auth.register({
+    username: 'import.other',
+    email: 'import.other@example.com',
     password: 'ImportPass1!',
     confirmPassword: 'ImportPass1!',
   });
@@ -196,6 +203,20 @@ describe('versioned test import', () => {
 });
 
 describe('test library filters and archive', () => {
+  it('marks which tests were imported by the current profile', async () => {
+    const general = await services.testLibrary.import(readSampleText('general'), admin.id);
+    const technical = await services.testLibrary.import(readSampleText('technical'), other.id);
+
+    const adminList = await services.testLibrary.list(admin.id);
+    expect(adminList).toHaveLength(2);
+    expect(adminList.find((t) => t.id === general.testId)?.importedByCurrentUser).toBe(true);
+    expect(adminList.find((t) => t.id === technical.testId)?.importedByCurrentUser).toBe(false);
+
+    const otherList = await services.testLibrary.list(other.id);
+    expect(otherList.find((t) => t.id === general.testId)?.importedByCurrentUser).toBe(false);
+    expect(otherList.find((t) => t.id === technical.testId)?.importedByCurrentUser).toBe(true);
+  });
+
   it('filters by search, category, subject, difficulty, and archived state', async () => {
     const general = await services.testLibrary.import(readSampleText('general'), admin.id);
     const technical = await services.testLibrary.import(readSampleText('technical'), admin.id);
@@ -237,3 +258,5 @@ describe('test library filters and archive', () => {
     }
   });
 });
+
+

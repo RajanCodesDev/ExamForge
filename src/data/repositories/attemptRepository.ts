@@ -1,4 +1,4 @@
-import type { SqlDriver, SqlStatement, SqlValue } from '@/data/driver';
+﻿import type { SqlDriver, SqlStatement, SqlValue } from '@/data/driver';
 import type {
   Attempt,
   AttemptAnswer,
@@ -439,7 +439,8 @@ export class SqliteAttemptRepository implements AttemptRepository {
               v.passing_marks AS versionPassingMarks,
               v.imported_by AS versionImportedBy, v.created_at AS versionCreatedAt,
               (SELECT COUNT(*) FROM test_attempts x WHERE x.test_id = a.test_id AND x.user_id = a.user_id) AS attemptCount,
-              (SELECT MAX(r.percentage) FROM attempt_results r WHERE r.test_id = a.test_id AND r.user_id = a.user_id) AS bestScore
+              (SELECT MAX(r.percentage) FROM attempt_results r WHERE r.test_id = a.test_id AND r.user_id = a.user_id) AS bestScore,
+              EXISTS(SELECT 1 FROM test_imports i WHERE i.test_id = a.test_id AND i.imported_by = a.user_id) AS importedByCurrentUser
        FROM test_attempts a
        JOIN tests t ON t.id = a.test_id
        JOIN test_versions v ON v.id = a.test_version_id
@@ -479,6 +480,7 @@ export class SqliteAttemptRepository implements AttemptRepository {
       updatedAt: row.testUpdatedAt,
       attemptCount: row.attemptCount,
       bestScore: nullableNumber(row.bestScore),
+      importedByCurrentUser: Number((row as unknown as { importedByCurrentUser?: number }).importedByCurrentUser ?? 0) > 0,
     };
 
     return {
@@ -644,7 +646,8 @@ export class SqliteAttemptRepository implements AttemptRepository {
               v.duration_seconds AS versionDurationSeconds,
               v.passing_marks AS versionPassingMarks,
               (SELECT COUNT(*) FROM test_attempts x WHERE x.test_id = a.test_id AND x.user_id = a.user_id) AS attemptCount,
-              (SELECT MAX(r.percentage) FROM attempt_results r WHERE r.test_id = a.test_id AND r.user_id = a.user_id) AS bestScore
+              (SELECT MAX(r.percentage) FROM attempt_results r WHERE r.test_id = a.test_id AND r.user_id = a.user_id) AS bestScore,
+              EXISTS(SELECT 1 FROM test_imports i WHERE i.test_id = a.test_id AND i.imported_by = a.user_id) AS importedByCurrentUser
        FROM test_attempts a
        JOIN tests t ON t.id = a.test_id
        JOIN test_versions v ON v.id = a.test_version_id
@@ -678,6 +681,7 @@ export class SqliteAttemptRepository implements AttemptRepository {
           updatedAt: row.testUpdatedAt,
           attemptCount: row.attemptCount,
           bestScore: nullableNumber(row.bestScore),
+          importedByCurrentUser: Number((row as unknown as { importedByCurrentUser?: number }).importedByCurrentUser ?? 0) > 0,
         },
       };
     });
@@ -701,3 +705,7 @@ export class SqliteAttemptRepository implements AttemptRepository {
     return rows.map(mapResultDetails);
   }
 }
+
+
+
+

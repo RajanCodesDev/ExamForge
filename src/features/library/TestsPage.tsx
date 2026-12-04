@@ -4,11 +4,13 @@ import {
   BookOpenCheck,
   Clock,
   FileText,
+  Library,
   PlayCircle,
   Search,
   Timer,
   Trophy,
   Upload,
+  UserRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useServices } from '@/app/ServicesProvider';
@@ -20,9 +22,114 @@ import { Checkbox, Input, Select } from '@/components/ui/input';
 import { PageLoading, Spinner } from '@/components/ui/spinner';
 import { useAsync } from '@/hooks/useAsync';
 import { errorMessage } from '@/domain/errors';
+import type { TestSummary } from '@/domain/entities';
 import { difficultyLevels } from '@/domain/test/schema';
 import { formatDuration, formatPercent, titleCase } from '@/lib/format';
 import { useCurrentUser } from '@/stores/auth';
+
+function TestGrid({
+  tests,
+  resumeByTest,
+  startingId,
+  onStart,
+}: {
+  tests: TestSummary[];
+  resumeByTest: Map<string, string>;
+  startingId: string | null;
+  onStart: (testId: string) => void;
+}) {
+  return (
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {tests.map((test) => {
+        const resumeId = resumeByTest.get(test.id);
+        return (
+          <Card key={test.id} className="flex flex-col">
+            <CardHeader className="flex-1">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <CardTitle className="text-base leading-snug">
+                    <Link to={`/tests/${test.id}`} className="hover:underline">
+                      {test.title}
+                    </Link>
+                  </CardTitle>
+                  <CardDescription className="line-clamp-2">
+                    {test.description || 'No description provided.'}
+                  </CardDescription>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <Badge variant={test.archivedAt ? 'destructive' : 'outline'}>
+                    {test.archivedAt ? 'Archived' : `v${test.latestVersion}`}
+                  </Badge>
+                  {test.bestScore !== null ? (
+                    <Badge variant="success">
+                      <Trophy className="size-3" />
+                      {formatPercent(test.bestScore)}
+                    </Badge>
+                  ) : null}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5 pt-2">
+                <Badge variant="secondary">{test.subject}</Badge>
+                <Badge variant="outline">{test.category}</Badge>
+                <Badge variant="outline">{titleCase(test.difficulty)}</Badge>
+                {test.importedByCurrentUser ? <Badge variant="outline">Imported by you</Badge> : null}
+                {test.tags.slice(0, 2).map((tag) => (
+                  <Badge key={tag} variant="outline">
+                    {tag}
+                  </Badge>
+                ))}
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <dl className="grid grid-cols-3 gap-2 text-sm">
+                <div>
+                  <dt className="text-xs text-muted-foreground">Questions</dt>
+                  <dd className="font-medium">{test.totalQuestions}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Marks</dt>
+                  <dd className="font-medium">{test.totalMarks}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Duration</dt>
+                  <dd className="font-medium">{formatDuration(test.durationSeconds)}</dd>
+                </div>
+              </dl>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Clock className="size-3.5" />
+                  {test.attemptCount} attempt{test.attemptCount === 1 ? '' : 's'}
+                </span>
+                <div className="flex gap-2">
+                  <Button variant="ghost" size="sm" asChild>
+                    <Link to={`/tests/${test.id}`}>Details</Link>
+                  </Button>
+                  {test.archivedAt ? (
+                    <Button size="sm" disabled>
+                      Archived
+                    </Button>
+                  ) : resumeId ? (
+                    <Button size="sm" asChild>
+                      <Link to={`/exam/${resumeId}`}>
+                        <PlayCircle />
+                        Resume
+                      </Link>
+                    </Button>
+                  ) : (
+                    <Button size="sm" onClick={() => void onStart(test.id)} disabled={startingId === test.id}>
+                      {startingId === test.id ? <Spinner /> : <Timer />}
+                      Start
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
 
 export function TestsPage() {
   const user = useCurrentUser();
@@ -77,6 +184,9 @@ export function TestsPage() {
       );
     });
   }, [data, search, category, subject, difficulty, showArchived]);
+
+  const yourTests = useMemo(() => filtered.filter((test) => test.importedByCurrentUser), [filtered]);
+  const globalLibrary = useMemo(() => filtered, [filtered]);
 
   async function start(testId: string) {
     setStartingId(testId);
@@ -168,97 +278,56 @@ export function TestsPage() {
           </Card>
 
           {filtered.length > 0 ? (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {filtered.map((test) => {
-                const resumeId = data.resumeByTest.get(test.id);
-                return (
-                  <Card key={test.id} className="flex flex-col">
-                    <CardHeader className="flex-1">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="space-y-1">
-                          <CardTitle className="text-base leading-snug">
-                            <Link to={`/tests/${test.id}`} className="hover:underline">
-                              {test.title}
-                            </Link>
-                          </CardTitle>
-                          <CardDescription className="line-clamp-2">
-                            {test.description || 'No description provided.'}
-                          </CardDescription>
-                        </div>
-                        <div className="flex shrink-0 flex-col items-end gap-1">
-                          <Badge variant={test.archivedAt ? 'destructive' : 'outline'}>
-                            {test.archivedAt ? 'Archived' : `v${test.latestVersion}`}
-                          </Badge>
-                          {test.bestScore !== null ? (
-                            <Badge variant="success">
-                              <Trophy className="size-3" />
-                              {formatPercent(test.bestScore)}
-                            </Badge>
-                          ) : null}
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5 pt-2">
-                        <Badge variant="secondary">{test.subject}</Badge>
-                        <Badge variant="outline">{test.category}</Badge>
-                        <Badge variant="outline">{titleCase(test.difficulty)}</Badge>
-                        {test.tags.slice(0, 2).map((tag) => (
-                          <Badge key={tag} variant="outline">
-                            {tag}
-                          </Badge>
-                        ))}
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <dl className="grid grid-cols-3 gap-2 text-sm">
-                        <div>
-                          <dt className="text-xs text-muted-foreground">Questions</dt>
-                          <dd className="font-medium">{test.totalQuestions}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-xs text-muted-foreground">Marks</dt>
-                          <dd className="font-medium">{test.totalMarks}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-xs text-muted-foreground">Duration</dt>
-                          <dd className="font-medium">{formatDuration(test.durationSeconds)}</dd>
-                        </div>
-                      </dl>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                          <Clock className="size-3.5" />
-                          {test.attemptCount} attempt{test.attemptCount === 1 ? '' : 's'}
-                        </span>
-                        <div className="flex gap-2">
-                          <Button variant="ghost" size="sm" asChild>
-                            <Link to={`/tests/${test.id}`}>Details</Link>
-                          </Button>
-                          {test.archivedAt ? (
-                            <Button size="sm" disabled>
-                              Archived
-                            </Button>
-                          ) : resumeId ? (
-                            <Button size="sm" asChild>
-                              <Link to={`/exam/${resumeId}`}>
-                                <PlayCircle />
-                                Resume
-                              </Link>
-                            </Button>
-                          ) : (
-                            <Button
-                              size="sm"
-                              onClick={() => void start(test.id)}
-                              disabled={startingId === test.id}
-                            >
-                              {startingId === test.id ? <Spinner /> : <Timer />}
-                              Start
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
+            <div className="space-y-8">
+              <section className="space-y-3">
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <div>
+                    <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+                      <UserRound className="size-4 text-primary" />
+                      Your Tests
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                      Tests you imported on this device.
+                    </p>
+                  </div>
+                  <Badge variant="secondary">{yourTests.length}</Badge>
+                </div>
+                {yourTests.length > 0 ? (
+                  <TestGrid
+                    tests={yourTests}
+                    resumeByTest={data.resumeByTest}
+                    startingId={startingId}
+                    onStart={start}
+                  />
+                ) : (
+                  <div className="rounded-xl border border-dashed bg-card/40 px-4 py-6 text-sm text-muted-foreground">
+                    {data.tests.some((test) => test.importedByCurrentUser)
+                      ? 'No tests you imported match these filters.'
+                      : 'You have not imported any tests yet. Tests you import will appear here.'}
+                  </div>
+                )}
+              </section>
+
+              <section className="space-y-3">
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <div>
+                    <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+                      <Library className="size-4 text-primary" />
+                      Global Library
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                      All tests available on this device, including tests imported by other profiles.
+                    </p>
+                  </div>
+                  <Badge variant="secondary">{globalLibrary.length}</Badge>
+                </div>
+                <TestGrid
+                  tests={globalLibrary}
+                  resumeByTest={data.resumeByTest}
+                  startingId={startingId}
+                  onStart={start}
+                />
+              </section>
             </div>
           ) : (
             <EmptyState
