@@ -14,13 +14,13 @@ All paths are relative to the repository root:
 | Platform | Artifact | SHA-256 |
 |---|---|---|
 | Windows | `release/ExamForge-1.1.0-Setup.exe` | `9B039D89EE7C86557B9F30F837BCD2BD398405073B0439A583733B30CE05A241` |
+| Linux | `release/ExamForge-1.1.0.AppImage` | `115A47B43942AA95240FEB64C6B20C049BFED162C39E88C3804E2EFA0958A5CE` |
+| Linux | `release/ExamForge-1.1.0.deb` | `8E4AD67A397A93E4C0CE8630FD3B23EC3B048FBF2E1186058D7D670DD3B2CC91` |
 | Android | `release/android/ExamForge-1.1.0-release.apk` | `966993EA89833383FF62D3875C1E45BB5FF254B8EC1B211C1120BD8E70BA81BE` |
 | Android | `release/android/ExamForge-1.1.0-release.aab` | `10C27488C230DC66E40E5BBCA26ADEB2E6FC50A9BFB955114AD1EB8BA0C8E866` |
 | PWA | `release/ExamForge-1.1.0-PWA.zip` | `64236540E3C5D202B5E593E62FB9695B6D4D737004F6D676EAE71E9A1BF43DE2` |
 
-The complete local manifest is `release/SHA256SUMS-1.1.0.txt`. The first WSL2 Linux packaging
-attempt was blocked by a missing Rolldown Linux optional binding in the shared Windows
-`node_modules`; Linux artifacts remain pending a Linux-local dependency install.
+The complete local manifest is `release/SHA256SUMS-1.1.0.txt`.
 
 ## Highlights
 
@@ -67,7 +67,6 @@ localhost). Preserve IndexedDB data and serve the application CSP headers docume
 ## Known limitations
 
 - Fresh-install/cross-install backup portability is not yet verified.
-- Linux AppImage/`.deb` local packaging is pending the WSL2 optional-dependency repair.
 - Interactive Linux UI testing, Windows/macOS code signing, Play publishing, and the full
   WCAG 2.2 AA audit remain follow-ups.
 - Android exports a logical JSON backup rather than a binary SQLite copy.
