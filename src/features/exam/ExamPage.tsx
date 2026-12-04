@@ -332,7 +332,7 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
   return (
     <div className="min-h-screen bg-muted/30 pb-10">
       <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-6">
           <Button
             variant="ghost"
             size="icon"
@@ -365,7 +365,7 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-7xl gap-4 px-4 py-5 sm:px-6 lg:grid-cols-[1fr_310px]">
+      <main className="mx-auto grid max-w-7xl gap-4 px-4 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-6 lg:grid-cols-[1fr_310px]">
         <p className="sr-only" aria-live="polite" aria-atomic="true">
           Question {currentIndex + 1} of {questions.length}. {titleCase(current.type)}.
           {currentAnswer.isMarked ? ' Marked for review.' : ''}

@@ -208,7 +208,7 @@ export function AppShell() {
             aria-label="Navigation"
             className="absolute inset-y-0 left-0 w-72 border-r bg-card shadow-xl"
           >
-            <div className="absolute right-3 top-3">
+            <div className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))]">
               <Button
                 variant="ghost"
                 size="icon"
@@ -218,13 +218,15 @@ export function AppShell() {
                 <X />
               </Button>
             </div>
-            <SidebarBody onNavigate={() => setMobileOpen(false)} />
+            <div className="h-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+              <SidebarBody onNavigate={() => setMobileOpen(false)} />
+            </div>
           </div>
         </div>
       ) : null}
 
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b bg-background/90 px-4 backdrop-blur lg:hidden">
+        <header className="sticky top-0 z-20 flex min-h-14 items-center justify-between gap-3 border-b bg-background/90 px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur lg:hidden">
           <div className="flex items-center gap-2">
             <Button
               variant="ghost"
@@ -238,7 +240,7 @@ export function AppShell() {
           </div>
           <ThemeToggle />
         </header>
-        <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="mx-auto w-full max-w-7xl px-4 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">
           <Outlet />
         </main>
       </div>
