@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
   BookOpenCheck,
@@ -49,10 +49,10 @@ function CodeBlock({ value, label }: { value: string; label: string }) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium">{label}</p>
+        <p className="text-sm font-medium break-words">{label}</p>
         <CopyButton value={value} label={label} />
       </div>
-      <pre className="max-h-96 overflow-auto rounded-lg bg-slate-950 p-4 text-xs leading-5 text-slate-100">
+      <pre className="max-h-72 overflow-auto rounded-lg bg-slate-950 p-3 text-[11px] leading-5 text-slate-100 sm:max-h-96 sm:p-4 sm:text-xs">
         <code>{value}</code>
       </pre>
     </div>
@@ -89,7 +89,30 @@ export function HelpPage() {
 
       <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav aria-label="Help sections" className="lg:sticky lg:top-24 lg:self-start">
-          <div className="rounded-xl border bg-card p-3">
+          <details className="rounded-xl border bg-card p-3 lg:hidden">
+            <summary className="cursor-pointer list-none px-2 py-1 text-sm font-semibold text-foreground">
+              On this page
+              <span className="ml-2 text-xs font-normal text-muted-foreground">(tap to open)</span>
+            </summary>
+            <ul className="mt-2 space-y-1 text-sm">
+              {anchorLinks.map(([id, label]) => (
+                <li key={id}>
+                  <a
+                    href={`#${id}`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      event.currentTarget.closest('details')?.removeAttribute('open');
+                    }}
+                    className="block rounded-md px-2 py-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                  >
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
+          <div className="hidden rounded-xl border bg-card p-3 lg:block">
             <p className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               On this page
             </p>
@@ -100,7 +123,7 @@ export function HelpPage() {
                     href={`#${id}`}
                     onClick={(event) => {
                       event.preventDefault();
-                      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+                      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                     }}
                     className="block rounded-md px-2 py-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                   >
@@ -112,8 +135,8 @@ export function HelpPage() {
           </div>
         </nav>
 
-        <div className="space-y-6">
-          <section id="profiles" className="scroll-mt-24">
+        <div className="min-w-0 space-y-6">
+          <section id="profiles" className="scroll-mt-28">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -126,7 +149,7 @@ export function HelpPage() {
               </CardHeader>
               <CardContent className="space-y-4 text-sm text-muted-foreground">
                 <p>
-                  Create a profile with a name, optional initials, and an optional 4–8 digit PIN.
+                  Create a profile with a name, optional initials, and an optional 4â€“8 digit PIN.
                   Without a PIN, selecting the profile switches instantly. With a PIN, the PIN is
                   required each time. Only a salted PBKDF2 hash is stored; the PIN itself is never
                   written to the database or a backup in readable form.
@@ -159,7 +182,7 @@ export function HelpPage() {
             </Card>
           </section>
 
-          <section id="import" className="scroll-mt-24">
+          <section id="import" className="scroll-mt-28">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -205,7 +228,7 @@ export function HelpPage() {
             </Card>
           </section>
 
-          <section id="json-format" className="scroll-mt-24">
+          <section id="json-format" className="scroll-mt-28">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -231,7 +254,7 @@ export function HelpPage() {
                       ['version', 'Yes', 'Integer starting at 1; increase for changed content.'],
                       ['title, category, subject', 'Yes', 'Library labels.'],
                       ['difficulty', 'Yes', '"easy", "medium", or "hard".'],
-                      ['durationSeconds', 'Yes', 'Exam time in seconds (10–86400).'],
+                      ['durationSeconds', 'Yes', 'Exam time in seconds (10â€“86400).'],
                       ['passingMarks', 'Yes', '0, or a mark total no greater than the paper.'],
                       ['totalMarks', 'No', 'If supplied it must equal the computed total.'],
                       ['negativeMarking', 'No', '{ enabled, marks }; defaults to disabled.'],
@@ -260,7 +283,7 @@ export function HelpPage() {
             </Card>
           </section>
 
-          <section id="question-types" className="scroll-mt-24">
+          <section id="question-types" className="scroll-mt-28">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -303,7 +326,7 @@ export function HelpPage() {
             </Card>
           </section>
 
-          <section id="marks-timing" className="scroll-mt-24">
+          <section id="marks-timing" className="scroll-mt-28">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -331,7 +354,7 @@ export function HelpPage() {
             </Card>
           </section>
 
-          <section id="result-export" className="scroll-mt-24">
+          <section id="result-export" className="scroll-mt-28">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -365,7 +388,7 @@ export function HelpPage() {
             </Card>
           </section>
 
-          <section id="backup-restore" className="scroll-mt-24">
+          <section id="backup-restore" className="scroll-mt-28">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -426,7 +449,7 @@ export function HelpPage() {
             </Card>
           </section>
 
-          <section id="data-locations" className="scroll-mt-24">
+          <section id="data-locations" className="scroll-mt-28">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -475,7 +498,7 @@ export function HelpPage() {
             </Card>
           </section>
 
-          <section className="scroll-mt-24">
+          <section className="scroll-mt-28">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
