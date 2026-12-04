@@ -123,7 +123,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
     }
   }
 
-  const showPicker = mode === 'login' && !showLegacy && !createQuick;
+  const showPicker = mode === 'login' && !showLegacy && !createQuick && !selected;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
@@ -154,9 +154,23 @@ export function AuthPage({ mode }: { mode: Mode }) {
                   variant="outline"
                   className="h-auto w-full justify-start gap-3 p-3"
                   onClick={() => {
+                    setError(null);
+                    if (!profile.passwordless) {
+                      setIdentifier(profile.username);
+                      setShowLegacy(true);
+                      return;
+                    }
+                    if (!profile.hasPin) {
+                      setBusy(true);
+                      void auth
+                        .unlock(profile.id)
+                        .then(enter)
+                        .catch((caught: unknown) => setError(errorMessage(caught)))
+                        .finally(() => setBusy(false));
+                      return;
+                    }
                     setSelected(profile);
                     setPin('');
-                    setError(null);
                   }}
                 >
                   <span className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -165,7 +179,11 @@ export function AuthPage({ mode }: { mode: Mode }) {
                   <span className="text-left">
                     <span className="block font-medium">{profile.username}</span>
                     <span className="block text-xs text-muted-foreground">
-                      {profile.hasPin ? 'PIN required' : 'Quick sign-in'}
+                      {!profile.passwordless
+                        ? 'Password account'
+                        : profile.hasPin
+                          ? 'PIN required'
+                          : 'Quick sign-in'}
                     </span>
                   </span>
                 </Button>
