@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+﻿import { lazy, Suspense } from 'react';
 import { HashRouter, Link, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { Compass } from 'lucide-react';
@@ -52,6 +52,9 @@ const ResultsPage = lazy(async () => ({
 const SettingsPage = lazy(async () => ({
   default: (await import('@/features/settings/SettingsPage')).SettingsPage,
 }));
+const DesignPreviewPage = lazy(async () => ({
+  default: (await import('@/features/design/DesignPreviewPage')).DesignPreviewPage,
+}));
 
 function NotFoundPage() {
   return (
@@ -79,7 +82,7 @@ export function App() {
       <AuthBootstrap>
         <HashRouter>
           <NativeLifecycle />
-          <Suspense fallback={<PageLoading label="Loading screen…" />}>
+          <Suspense fallback={<PageLoading label="Loading screenâ€¦" />}>
             <Routes>
             <Route
               path="/login"
@@ -135,6 +138,7 @@ export function App() {
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/help" element={<HelpPage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/design-preview" element={<DesignPreviewPage />} />
             </Route>
 
             <Route path="*" element={<NotFoundPage />} />
@@ -145,3 +149,4 @@ export function App() {
     </ServicesProvider>
   );
 }
+

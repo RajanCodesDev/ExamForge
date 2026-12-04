@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react';
+﻿import { useState, type ChangeEvent } from 'react';
 import { Database, Download, Info, Monitor, Moon, RefreshCw, Sun } from 'lucide-react';
 import { toast } from 'sonner';
 import { useServices } from '@/app/ServicesProvider';
@@ -99,7 +99,16 @@ export function SettingsPage() {
           <CardDescription>The theme applies immediately and is remembered on this device.</CardDescription>
         </CardHeader>
         <CardContent>
-          <fieldset>
+                    <div className="rounded-xl border bg-primary/5 p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-medium">UI theme preview</p>
+                <p className="text-xs text-muted-foreground">See how each page/section looks in light and dark mode using the Calm Focus theme.</p>
+              </div>
+              <a className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium shadow-sm hover:bg-accent" href="#/design-preview">Open preview</a>
+            </div>
+          </div>
+<fieldset>
             <legend className="sr-only">Theme</legend>
             <div className="grid gap-3 sm:grid-cols-3">
               {themeOptions.map((option) => {
@@ -238,3 +247,4 @@ export function SettingsPage() {
     </div>
   );
 }
+

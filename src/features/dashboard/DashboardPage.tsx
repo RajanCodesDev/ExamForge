@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+﻿import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   BarChart3,
@@ -33,7 +33,7 @@ export function DashboardPage() {
     <div className="space-y-6">
       <PageHeader
         title={`Welcome back, ${user.username}`}
-        description="Your local progress, resume points, and study priorities — all derived from persisted attempts."
+        description="Your local progress, resume points, and study priorities â€” all derived from persisted attempts."
         actions={
           <>
             <Button variant="outline" asChild>
@@ -48,11 +48,17 @@ export function DashboardPage() {
                 Import a test
               </Link>
             </Button>
+            <Button variant="ghost" asChild>
+              <Link to="/design-preview">
+                <ArrowRight />
+                UI preview
+              </Link>
+            </Button>
           </>
         }
       />
 
-      {state.status === 'loading' ? <PageLoading label="Loading your dashboard…" /> : null}
+      {state.status === 'loading' ? <PageLoading label="Loading your dashboardâ€¦" /> : null}
       {state.status === 'error' ? <ErrorPanel message={state.message} onRetry={reload} /> : null}
 
       {state.status === 'success' ? (
@@ -80,7 +86,7 @@ function DashboardContent({
         <StatCard
           label="Attempts"
           value={data.attemptCount}
-          hint={`${data.completedCount} submitted · ${data.resumeAttempts.length} in progress`}
+          hint={`${data.completedCount} submitted Â· ${data.resumeAttempts.length} in progress`}
           icon={BookOpenCheck}
         />
         <StatCard
@@ -92,7 +98,7 @@ function DashboardContent({
         <StatCard
           label="Weighted score"
           value={formatPercent(data.weightedPercentage)}
-          hint="Pooled marks earned ÷ possible"
+          hint="Pooled marks earned Ã· possible"
           icon={BarChart3}
         />
         <StatCard
@@ -104,7 +110,7 @@ function DashboardContent({
         <StatCard
           label="Answer accuracy"
           value={formatPercent(data.accuracy)}
-          hint={`Correct ÷ attempted · attempt mean ${formatPercent(data.averageAttemptAccuracy)}`}
+          hint={`Correct Ã· attempted Â· attempt mean ${formatPercent(data.averageAttemptAccuracy)}`}
           icon={Target}
         />
         <StatCard
@@ -132,7 +138,7 @@ function DashboardContent({
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{test.title}</p>
                   <p className="text-xs text-muted-foreground">
-                    Started {formatDateTime(attempt.startedAt)} · deadline{' '}
+                    Started {formatDateTime(attempt.startedAt)} Â· deadline{' '}
                     {formatDateTime(attempt.deadlineAt)}
                   </p>
                 </div>
@@ -194,7 +200,7 @@ function DashboardContent({
                       />
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {topic.correct} correct of {topic.correct + topic.incorrect} attempted ·{' '}
+                      {topic.correct} correct of {topic.correct + topic.incorrect} attempted Â·{' '}
                       {topic.unanswered} unanswered
                     </p>
                   </li>
@@ -293,11 +299,11 @@ function DashboardContent({
                     <TableCell>
                       <p className="font-medium">{attempt.testTitle}</p>
                       <p className="text-xs text-muted-foreground">
-                        {attempt.subject} · v{attempt.testVersion}
+                        {attempt.subject} Â· v{attempt.testVersion}
                       </p>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {attempt.submittedAt ? formatDateTime(attempt.submittedAt) : '—'}
+                      {attempt.submittedAt ? formatDateTime(attempt.submittedAt) : 'â€”'}
                     </TableCell>
                     <TableCell>
                       <Badge variant="secondary">
@@ -335,3 +341,4 @@ function DashboardContent({
     </>
   );
 }
+

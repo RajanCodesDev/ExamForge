@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Palette,
   Settings,
   Sun,
   Trophy,
@@ -45,6 +46,7 @@ const secondaryNav: NavItem[] = [
   { to: '/profile', label: 'Profile', icon: UserRound },
   { to: '/help', label: 'Help', icon: HelpCircle },
   { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/design-preview', label: 'Design preview', icon: Palette },
 ];
 
 export function ThemeToggle({ className }: { className?: string }) {
@@ -247,3 +249,4 @@ export function AppShell() {
     </div>
   );
 }
+
