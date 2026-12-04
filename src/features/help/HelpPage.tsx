@@ -47,13 +47,15 @@ function CopyButton({ value, label }: { value: string; label: string }) {
 
 function CodeBlock({ value, label }: { value: string; label: string }) {
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium break-words">{label}</p>
-        <CopyButton value={value} label={label} />
+    <div className="min-w-0 space-y-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <p className="min-w-0 flex-1 text-sm font-medium break-words">{label}</p>
+        <div className="shrink-0">
+          <CopyButton value={value} label={label} />
+        </div>
       </div>
-      <pre className="max-h-72 overflow-auto rounded-lg bg-slate-950 p-3 text-[11px] leading-5 text-slate-100 sm:max-h-96 sm:p-4 sm:text-xs">
-        <code>{value}</code>
+      <pre className="max-h-72 max-w-full overflow-x-auto overflow-y-auto rounded-lg bg-slate-950 p-3 text-[11px] leading-5 text-slate-100 sm:max-h-96 sm:p-4 sm:text-xs">
+        <code className="block min-w-max sm:min-w-0 sm:whitespace-pre-wrap sm:break-words">{value}</code>
       </pre>
     </div>
   );

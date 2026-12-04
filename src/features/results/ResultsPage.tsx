@@ -294,7 +294,7 @@ function ResultsContent({
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Trophy className="size-4" /> Section performance
@@ -306,9 +306,9 @@ function ResultsContent({
               const ratio = section.maxScore > 0 ? (section.score / section.maxScore) * 100 : 0;
               return (
                 <div key={section.sectionId} className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="font-medium">{section.title}</span>
-                    <span className="text-muted-foreground">
+                  <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 text-sm">
+                    <span className="min-w-0 flex-1 font-medium break-words">{section.title}</span>
+                    <span className="shrink-0 text-muted-foreground">
                       {formatMarks(section.score)} / {formatMarks(section.maxScore)} ({formatPercent(ratio)})
                     </span>
                   </div>
@@ -334,7 +334,7 @@ function ResultsContent({
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <BarChart3 className="size-4" /> Topic performance
@@ -343,7 +343,7 @@ function ResultsContent({
           </CardHeader>
           <CardContent>
             {result.topicStats.length > 0 ? (
-              <Table>
+              <Table className="min-w-[420px]">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Topic</TableHead>
