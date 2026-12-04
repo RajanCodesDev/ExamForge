@@ -8,6 +8,12 @@ All notable changes to ExamForge are recorded here. This project follows semanti
 
 - Passwordless local profiles with optional PINs, profile switching, isolated attempts, and
   preserved legacy password-account login.
+
+### Fixed
+
+- Profile switching from the login screen now opens PIN unlock for PIN-protected profiles,
+  switches passwordless profiles without a PIN in one tap, and routes legacy password
+  accounts to password sign-in.
 - Import, library, archive/restore, import history, and test export for every authenticated
   local profile; central administration remains intentionally deferred.
 - Validated deterministic `examforge-result` `1.0` JSON exports from results and history,
