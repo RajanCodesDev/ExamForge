@@ -1,35 +1,41 @@
-# ExamForge 1.1.0 release
+﻿# ExamForge 1.1.0 release
 
 Release date: 2026-12-04. Version: `1.1.0`. Storage schema: `2`. Import schema:
 `schemaVersion: "1.0"`.
 
 This is a local-first multi-profile release with no backend, telemetry, or runtime network
-dependency. The GitHub publication is intentionally held while the local artifacts are tested.
-The previous verified release is [`v1.0.0`](https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.0.0).
+dependency. The previous verified release is [`v1.0.0`](https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.0.0).
 
-## Local test artifacts
+## Assets
 
-All paths are relative to the repository root:
+All paths are relative to the repository root / release assets:
 
 | Platform | Artifact | SHA-256 |
 |---|---|---|
-| Windows | `release/ExamForge-1.1.0-Setup.exe` | `9B039D89EE7C86557B9F30F837BCD2BD398405073B0439A583733B30CE05A241` |
-| Linux | `release/ExamForge-1.1.0.AppImage` | `115A47B43942AA95240FEB64C6B20C049BFED162C39E88C3804E2EFA0958A5CE` |
-| Linux | `release/ExamForge-1.1.0.deb` | `8E4AD67A397A93E4C0CE8630FD3B23EC3B048FBF2E1186058D7D670DD3B2CC91` |
-| Android | `release/android/ExamForge-1.1.0-release.apk` | `966993EA89833383FF62D3875C1E45BB5FF254B8EC1B211C1120BD8E70BA81BE` |
-| Android | `release/android/ExamForge-1.1.0-release.aab` | `10C27488C230DC66E40E5BBCA26ADEB2E6FC50A9BFB955114AD1EB8BA0C8E866` |
-| PWA | `release/ExamForge-1.1.0-PWA.zip` | `64236540E3C5D202B5E593E62FB9695B6D4D737004F6D676EAE71E9A1BF43DE2` |
+| Windows | `ExamForge-1.1.0-Setup.exe` | `2F61B8E24E88BFCD4375C0022F2552729963741FF8363FF7B6F852D9AB28CB96` |
+| Linux | `ExamForge-1.1.0.AppImage` | `115A47B43942AA95240FEB64C6B20C049BFED162C39E88C3804E2EFA0958A5CE` |
+| Linux | `ExamForge-1.1.0.deb` | `8E4AD67A397A93E4C0CE8630FD3B23EC3B048FBF2E1186058D7D670DD3B2CC91` |
+| Android | `ExamForge-1.1.0-release.apk` | `46149431785D1998BEAAF45076F5952025D880453A8E92D76B0199189186AAF6` |
+| Android | `ExamForge-1.1.0-release.aab` | `15995183B408DDA3AE2851909E1E76E2707A3A2A5112404B5491BBCF12E6240E` |
+| PWA | `ExamForge-1.1.0-PWA.zip` | `576CC9F22B3131D690BAE43175BDF7A4DB05A0FE132ED661DFE5F10668C140FF` |
 
-The complete local manifest is `release/SHA256SUMS-1.1.0.txt`.
+The complete manifest is `SHA256SUMS-1.1.0.txt`.
 
 ## Highlights
 
-- Passwordless local profiles with optional PINs and profile switching.
+- Passwordless local profiles with optional PINs, profile switching, isolated attempts, and
+  preserved legacy password-account login.
 - Import, library, archive/restore, history, and test export for every local profile.
 - Validated deterministic `examforge-result` `1.0` JSON exports.
 - Help examples, copy buttons, and editor-populating sample actions.
 - Automatic snapshots, retention metadata, staged Electron restore, browser restore, and
   Android logical JSON restore.
+
+## Fix included in this release build
+
+- Profile switching from the login screen now opens PIN unlock for PIN-protected profiles,
+  switches passwordless profiles without a PIN in one tap, and routes legacy password
+  accounts to password sign-in.
 
 ## Verification
 
@@ -41,28 +47,25 @@ The complete local manifest is `release/SHA256SUMS-1.1.0.txt`.
 | `npm run test:e2e` | 12 Chromium tests pass |
 | `npm run build:web` | Pass |
 | `npm run package:win` | Pass; Windows NSIS installer generated |
-| Packaged Windows smoke | Pass; 12 checks including isolation, resize, persistence, submission, and restart |
 | Android `assembleRelease bundleRelease` | Pass; APK v2 signature verified |
-| Android native smoke | 11 WebView/CDP checks pass |
+| Linux `package:linux` (WSL2) | Pass; AppImage/`.deb` generated |
 
 ## Installation
 
 ### Windows
-
-Run `release/ExamForge-1.1.0-Setup.exe`. The build is not code-signed, so SmartScreen may warn;
+Run `ExamForge-1.1.0-Setup.exe`. The build is not code-signed, so SmartScreen may warn;
 verify the checksum before running it.
 
 ### Android
+Install `ExamForge-1.1.0-release.apk`. The APK is signed with the local ExamForge release
+keystore and verified with Android APK Signature Scheme v2. The AAB is the Play-upload format.
 
-Install `release/android/ExamForge-1.1.0-release.apk`. The APK is signed with the local
-ExamForge release keystore and verified with Android APK Signature Scheme v2. The AAB is the
-Play-upload format and is not published to Google Play.
+### Linux
+Run the AppImage (`chmod +x` first) or install the `.deb` with `sudo dpkg -i`.
+AppImage may require FUSE 2 or `--appimage-extract-and-run`.
 
 ### PWA
-
-Extract `release/ExamForge-1.1.0-PWA.zip`, or deploy the `dist/` directory over HTTPS (or
-localhost). Preserve IndexedDB data and serve the application CSP headers documented in
-`docs/BUILD.md`.
+Extract `ExamForge-1.1.0-PWA.zip`, or deploy `dist/` over HTTPS (or localhost).
 
 ## Known limitations
 
