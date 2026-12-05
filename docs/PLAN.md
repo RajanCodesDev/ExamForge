@@ -486,7 +486,7 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
   `INTERNET` permission updated.
 - Verified: typecheck, lint, 20 Vitest files / 146 tests, 14 Playwright E2E tests including a
   mocked-provider journey that checks the hardened prompt and escaped injection payload, PWA
-  build, Android debug build.
+  build, Android debug build. Commit `7fdf3f4`.
 - Known gap: a real third-party provider smoke run on each platform is still manual.
 
 ## Context and token discipline
@@ -521,7 +521,7 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
 | `feat(backup): add snapshots and validated restore flow` | 1.1 portability, export schema, audit fixes | verified — `e9749e6`, 116 tests + typecheck/lint + web/desktop/Android debug builds |
 | `feat(ui): open library and import to every local profile` | 1.1 deferred administration and native verification | verified — `3eb0cbd`, 117 tests + 12 E2E + 11 Android smoke checks |
 | `feat(exam): add pause and resume for in-progress attempts` | 1.1 pause/resume | verified — `82b20d0`, schema v3 + 121 Vitest + 13 E2E + typecheck/lint |
-| `feat(ai): add bring-your-own-key exam generation` | 1.1 AI generation | verified — 146 Vitest + 14 E2E + typecheck/lint + web/Android debug builds |
+| `feat(ai): add bring-your-own-key exam generation` | 1.1 AI generation | verified — `7fdf3f4`, 146 Vitest + 14 E2E + typecheck/lint + web/Android debug builds |
 
 ## Open decisions / follow-ups
 
