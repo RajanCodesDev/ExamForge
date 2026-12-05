@@ -499,6 +499,7 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
 - Verification: typecheck, lint, 20 Vitest files / 146 tests, 14 E2E tests, web/desktop builds,
   Windows packaged smoke (12 checks), Linux packaging under WSL2, Android `assembleRelease`
   `bundleRelease assembleDebug` with APK v2 and AAB signature verification.
+- Commit `5cb1905`; annotated tag `v1.2.0` pushed to origin.
 - Release tooling fix: the Windows packaged smoke test now scopes the library heading locator
   so a test that appears in both "Your Tests" and "Global Library" no longer triggers a strict
   mode violation.
@@ -536,6 +537,7 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
 | `feat(ui): open library and import to every local profile` | 1.1 deferred administration and native verification | verified — `3eb0cbd`, 117 tests + 12 E2E + 11 Android smoke checks |
 | `feat(exam): add pause and resume for in-progress attempts` | 1.1 pause/resume | verified — `82b20d0`, schema v3 + 121 Vitest + 13 E2E + typecheck/lint |
 | `feat(ai): add bring-your-own-key exam generation` | 1.1 AI generation | verified — `7fdf3f4`, 146 Vitest + 14 E2E + typecheck/lint + web/Android debug builds |
+| `chore(release): prepare 1.2.0 release` | 1.2.0 packaging and release docs | verified — `5cb1905`, tag `v1.2.0`, 146 Vitest + 14 E2E + Windows/Linux/Android builds |
 
 ## Open decisions / follow-ups
 

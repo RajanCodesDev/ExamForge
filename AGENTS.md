@@ -14,7 +14,8 @@ Electron desktop app, a Capacitor Android app, and a PWA, backed by SQLite via
 > full accessibility audit). The verified 1.0.0
 > binaries and checksums are published at
 > [`v1.0.0`](https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.0.0); install notes
-> and hashes are in [`docs/RELEASE.md`](docs/RELEASE.md).**
+> and hashes are in [`docs/RELEASE.md`](docs/RELEASE.md). Version 1.2.0 (AI generation +
+> pause/resume) is tagged `v1.2.0`; release artifacts and digests are recorded there too.**
 
 ## Installed skills (Antigravity)
 
