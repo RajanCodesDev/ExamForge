@@ -462,6 +462,33 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
   real-device Markdown/image/zoom matrix.
 - Phase commit: `38f163b` (`test(qa): add E2E, backup, migration, and performance coverage`).
 
+## 1.1 milestones (in progress)
+
+### Pause and resume — 2026-12-05
+
+- Schema v3 adds `paused_at` and `paused_seconds`. Pausing flushes the pending answer save,
+  freezes the attempt, and hides questions; resuming shifts the deadline forward and continues
+  from the same question. Paused time is excluded from the recorded result and expiry only
+  evaluates while running.
+- Verified: typecheck, lint, 121 Vitest tests, 13 Playwright E2E tests, Android debug APK
+  rebuilt. Commit `82b20d0`.
+
+### Bring-your-own-key AI generation — 2026-12-05
+
+- `domain/ai` holds types, a hardened system prompt with escaped `<request>` data, provider
+  helpers, and strict output normalisation into `TestDefinition`; `AiService` orchestrates
+  provider config, key status, weak-area sourcing, generation, and versioned import.
+- `SettingsRepository` uses the existing `app_settings` table (no migration). Keys are stored by
+  platform: OS-encrypted `safeStorage` in the Electron main process, device-local storage on
+  web/Android; requests use IPC + `net.fetch`, browser `fetch`, or `CapacitorHttp`.
+- UI: Generate page with four modes, weak-area summary, validated preview, and import, plus an
+  AI provider card in Settings; routes, navigation, CSP `connect-src`, and the Android
+  `INTERNET` permission updated.
+- Verified: typecheck, lint, 20 Vitest files / 146 tests, 14 Playwright E2E tests including a
+  mocked-provider journey that checks the hardened prompt and escaped injection payload, PWA
+  build, Android debug build.
+- Known gap: a real third-party provider smoke run on each platform is still manual.
+
 ## Context and token discipline
 
 1. Load only the skill routed by the task (`AGENTS.md` table). Read `SKILL.md`; open only
@@ -494,6 +521,7 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
 | `feat(backup): add snapshots and validated restore flow` | 1.1 portability, export schema, audit fixes | verified — `e9749e6`, 116 tests + typecheck/lint + web/desktop/Android debug builds |
 | `feat(ui): open library and import to every local profile` | 1.1 deferred administration and native verification | verified — `3eb0cbd`, 117 tests + 12 E2E + 11 Android smoke checks |
 | `feat(exam): add pause and resume for in-progress attempts` | 1.1 pause/resume | verified — `82b20d0`, schema v3 + 121 Vitest + 13 E2E + typecheck/lint |
+| `feat(ai): add bring-your-own-key exam generation` | 1.1 AI generation | verified — 146 Vitest + 14 E2E + typecheck/lint + web/Android debug builds |
 
 ## Open decisions / follow-ups
 
@@ -513,7 +541,7 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
   writer lock. Browsers without Web Locks fall back to an unsynchronized writer; treat a
   modern browser with Web Locks as the supported baseline and avoid multiple tabs on older
   engines.
-- Playwright E2E configuration and 12 tests now live in `playwright.config.ts` and
+- Playwright E2E configuration and 14 tests now live in `playwright.config.ts` and
   `tests/e2e/`; the smoke scripts remain the platform-level evidence for packaged Electron
   and Android builds.
 - LAN development runs over plain HTTP: service workers/PWA installation and secure-context
@@ -522,8 +550,9 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
 - The timer-submit failure/retry panel is covered by the shared submit path and service
   tests, but no browser test forces a persistence failure yet; add fault injection in a
   future QA pass.
-- Backup restore is not an in-app feature. Exported SQLite files can be reopened with
-  standard tools, and the ship tests verify that path; restoring requires a manual file
-  replacement while the app is closed.
+- Backup restore is available in-app: Electron stages and integrity-checks a chosen SQLite
+  file before replacing the database, the browser build restores from a validated SQLite or
+  JSON snapshot, and Android restores a logical JSON snapshot. Cross-install Android restore
+  remains a follow-up because app-private snapshots do not survive uninstall.
 - Global leaderboard and server sync are intentionally out of scope for the first release;
   the repository interfaces and UUIDs keep the path open.

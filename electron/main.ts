@@ -1,11 +1,14 @@
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { access, copyFile, mkdir, open, readFile, readdir, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import {
   app,
   BrowserWindow,
   dialog,
   ipcMain,
+  net,
+  safeStorage,
   shell,
   type OpenDialogOptions,
   type SaveDialogOptions,
@@ -13,6 +16,15 @@ import {
 import Database from 'better-sqlite3';
 import { migrate } from '../src/data/sqlite/migrate';
 import type { ExecResult, SqlStatement, SqlValue } from '../src/data/driver';
+import { aiApiKeySchema, aiCompletionRequestSchema, firstZodMessage } from '../src/domain/ai/settings';
+import {
+  assertProviderResponseSize,
+  buildCompletionBody,
+  completionEndpoint,
+  extractCompletionContent,
+  parseProviderPayload,
+  providerErrorMessage,
+} from '../src/domain/ai/provider';
 import { BetterSqliteDriver } from './betterSqliteDriver';
 import { IPC_CHANNELS } from './channels';
 
@@ -90,6 +102,72 @@ async function createSnapshot(type: 'periodic' | 'daily' | 'recovery' | 'post-op
     }
   }
   return { path: destination, backupType: type };
+}
+
+function aiKeyFilePath(): string {
+  return path.join(app.getPath('userData'), 'ai-credentials.bin');
+}
+
+function readAiKey(): string | null {
+  try {
+    const encoded = readFileSync(aiKeyFilePath(), 'utf8');
+    return safeStorage.decryptString(Buffer.from(encoded, 'base64'));
+  } catch {
+    return null;
+  }
+}
+
+async function writeAiKey(key: string): Promise<void> {
+  if (!safeStorage.isEncryptionAvailable()) {
+    throw new Error(
+      'OS credential encryption is unavailable on this device, so the API key was not saved. Configure a system keyring or use the web build.',
+    );
+  }
+  const encrypted = safeStorage.encryptString(key);
+  await writeFile(aiKeyFilePath(), encrypted.toString('base64'), { mode: 0o600 });
+}
+
+async function clearAiKey(): Promise<void> {
+  await rm(aiKeyFilePath(), { force: true });
+}
+
+async function completeWithProvider(request: unknown): Promise<string> {
+  const parsed = aiCompletionRequestSchema.safeParse(request);
+  if (!parsed.success) throw new Error(firstZodMessage(parsed.error));
+  const key = readAiKey();
+  if (!key) throw new Error('Save an AI provider key in Settings before generating a test.');
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 120_000);
+  try {
+    const response = await net.fetch(completionEndpoint(parsed.data.baseUrl), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(buildCompletionBody(parsed.data)),
+      redirect: 'error',
+      signal: controller.signal,
+    });
+    const text = await response.text();
+    assertProviderResponseSize(text);
+    const payload = parseProviderPayload(text);
+    if (!response.ok) throw new Error(providerErrorMessage(response.status, payload));
+    const content = extractCompletionContent(payload);
+    if (!content) {
+      throw new Error('The AI provider returned an empty response. Check the model name and try again.');
+    }
+    return content;
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error('The AI request timed out after 120 seconds.', { cause: error });
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 function isTrustedSender(frameUrl: string): boolean {
@@ -252,6 +330,32 @@ function registerIpc(): void {
       return { restored: true, path: recovery.path };
     },
   );
+
+  ipcMain.handle(IPC_CHANNELS.aiKeyStatus, async (event) => {
+    assertTrustedSender(event);
+    return {
+      stored: readAiKey() !== null,
+      secure: safeStorage.isEncryptionAvailable(),
+      backend: safeStorage.isEncryptionAvailable() ? ('os' as const) : ('none' as const),
+    };
+  });
+
+  ipcMain.handle(IPC_CHANNELS.aiKeySet, async (event, key: unknown) => {
+    assertTrustedSender(event);
+    const parsed = aiApiKeySchema.safeParse(key);
+    if (!parsed.success) throw new Error(firstZodMessage(parsed.error));
+    await writeAiKey(parsed.data);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.aiKeyClear, async (event) => {
+    assertTrustedSender(event);
+    await clearAiKey();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.aiComplete, async (event, request: unknown) => {
+    assertTrustedSender(event);
+    return completeWithProvider(request);
+  });
 
   ipcMain.handle(
     IPC_CHANNELS.saveText,

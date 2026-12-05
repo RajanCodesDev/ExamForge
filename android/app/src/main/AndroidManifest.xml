@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- AI generation is the only network feature; it runs only when the learner
+         explicitly generates a test and contacts the provider they configured. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:allowBackup="false"
         android:fullBackupContent="false"
@@ -37,5 +41,5 @@
     </application>
 
     <!-- The app loads only bundled assets and talks to native plugins through the
-         Capacitor bridge, so it needs no network permission and no cloud backup. -->
+         Capacitor bridge. Internet access is used solely for the opt-in AI generator. -->
 </manifest>

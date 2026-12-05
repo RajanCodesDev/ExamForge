@@ -3,7 +3,8 @@
 ExamForge is an offline-first examination platform built with React 19, TypeScript, Vite, and
 SQLite. It runs as an installable PWA, a Windows/Linux Electron desktop app, and a Capacitor
 Android app from one codebase. Tests, answers, attempts, results, accounts, and analytics stay
-on the device; the app makes no network requests at runtime.
+on the device. The app makes no network request unless you explicitly generate a test with your
+own AI provider key; every other feature works offline.
 
 The eight delivery phases in [`docs/PLAN.md`](docs/PLAN.md) are verified: foundation,
 versioned JSON import, exam engine, scoring/results, analytics/history, accounts and the local
@@ -14,6 +15,10 @@ leaderboard, platform packaging, and QA/release.
 - Six question renderers: single choice, multiple choice, true/false, assertion/reason,
   match-the-following, and ordering, including Markdown, GFM tables, math, code, Hindi, and
   Unicode content.
+- Bring-your-own-key AI generation with four modes (brand-new exam, weak-area practice, unit
+  test, subject test) through any OpenAI-compatible chat-completions provider. Responses are
+  validated against the import schema, assigned safe IDs and marks by the app, previewed, and
+  only then added to the library.
 - Deadline-derived timer that survives reload/restart, mid-exam pause/resume with a frozen
   deadline, one-shot expiry submission, autosaved answers/current question/marks, and
   leave/resume from the dashboard or history.
@@ -26,8 +31,8 @@ leaderboard, platform packaging, and QA/release.
 - Installable PWA with Workbox offline precache and an update notice; Electron with
   `better-sqlite3` and an OS save dialog for SQLite backups; Android with native SQLite,
   force-stop recovery, and a logical JSON backup share sheet.
-- SQLite schema v2 with forward-only migrations, local profile fields, foreign keys, indexes, and immutability
-  triggers.
+- SQLite schema v3 with forward-only migrations, local profile fields, pause state, foreign
+  keys, indexes, and immutability triggers.
 
 ## TODO / FUTURE DEVELOPMENT
 
@@ -91,15 +96,53 @@ inputs so later imports cannot rewrite historical results. See
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the module map, schema, lifecycle, and
 risk register.
 
+## AI generation (bring your own key)
+
+Open **Settings → AI exam generator**, enter an OpenAI-compatible base URL (for example
+`https://api.openai.com/v1`, OpenRouter, Groq, or a local server on `http://localhost`), a
+model name, and your API key. Requests go to `<baseUrl>/chat/completions`; no key or prompt is
+sent anywhere else. Then open **Generate with AI** and pick a mode:
+
+| Mode | What it needs | What it does |
+|---|---|---|
+| Brand-new exam | Subject, optional focus topics | A fresh paper on that subject |
+| Target weak areas | Graded attempt history | Practice on your lowest-accuracy topics |
+| Unit test | Subject and chapter/unit | A chapter-scoped paper |
+| Subject test | Subject name | A balanced full-subject paper |
+
+Each generated paper is validated against the same Zod schema as imported tests, given
+app-owned IDs, marks, and scoring settings, and shown for review before you add it to the
+library. HTML, scripts, links, and remote images are rejected by the prompt and the parser.
+
+Notes:
+
+- HTTPS is required. Plain HTTP is allowed only for loopback model servers.
+- Browser/PWA builds need the provider to allow browser CORS requests. Electron and Android
+  send the request outside the webview, so they are not subject to CORS.
+- Weak-area mode needs at least one graded attempt; only topic names and accuracy percentages
+  are sent.
+- Generation is capped at 50 questions and 240 minutes per paper. Timeouts, rate limits, and
+  malformed model output leave the app unchanged and fully usable offline.
+
 ## Data and privacy
 
-- All data is local to the device/browser origin. There is no backend, telemetry, or runtime
-  network dependency. Android's manifest removes `INTERNET`.
+- All exam, result, and account data is local to the device/browser origin. There is no
+  backend or telemetry. The only network requests are opt-in AI generation calls to the
+  provider you configure; everything else works fully offline.
+- AI keys are never written to the app database, exports, or backups. Electron encrypts the
+  key with the OS credential store (`safeStorage`) in the main process; web and Android keep
+  it in device-local browser storage. Requests from the desktop app are made by the main
+  process, so the renderer never sees the saved key after it is written.
+- AI requests contain the form values you enter plus a hardened system prompt. Weak-area mode
+  sends only weak topic names and accuracy percentages, never individual answers or profile
+  data. Generated content is validated and you must review it before it enters the library.
+- Android declares the `INTERNET` permission solely for opt-in AI generation.
 - Desktop and web export a complete SQLite file; Android exports a logical JSON snapshot
   through the system share sheet because the native plugin cannot produce a consistent
   binary copy.
-- In-app restore is still being implemented for 1.1; exported SQLite files can be opened with
-  standard SQLite tools. Do not replace a live database file while the app is running.
+- In-app restore accepts an exported SQLite file (integrity-checked and staged in Electron)
+  or the Android logical JSON snapshot. Do not replace a live database file while the app is
+  running.
 - Each browser origin (`localhost`, `127.0.0.1`, a LAN IP, an HTTPS host) keeps its own
   IndexedDB database. Do not assume data follows a URL change.
 - Browser E2E and smoke tests use disposable Playwright contexts and never touch an existing
@@ -124,9 +167,9 @@ instructions live in [`docs/BUILD.md`](docs/BUILD.md).
 
 ## Testing and security
 
-- 16 Vitest files / 121 unit and integration tests, 13 Playwright E2E tests (including the
-  named 18-step journey and pause/resume across reload), and platform smoke scripts for PWA,
-  Electron, and Android.
+- 20 Vitest files / 146 unit and integration tests, 14 Playwright E2E tests (including the
+  named 18-step journey, pause/resume across reload, and a mocked-provider AI generation
+  journey), and platform smoke scripts for PWA, Electron, and Android.
 - Large-paper harness measured import/start/open/save/submit at 100, 500, and 1,000 questions.
 - Test strategy, commands, fixtures, and measured timings: [`docs/TESTING.md`](docs/TESTING.md).
 - Threat model, controls, dependency audit, and residual risks: [`docs/SECURITY.md`](docs/SECURITY.md).
@@ -148,6 +191,13 @@ instructions live in [`docs/BUILD.md`](docs/BUILD.md).
 - The full WCAG 2.2 AA audit and real-device Markdown/image/zoom matrix remain follow-ups.
 - Local-device users can read or modify their own SQLite file; this is not a tamper-proof
   server boundary.
+- AI-generated questions can be factually wrong or poorly worded. The app validates structure,
+  not correctness, so review every paper before use. Browser and Android builds store the API
+  key in device-local storage rather than an OS keyring; use a scoped, revocable key and remove
+  it on shared devices.
+- Pausing is derived from the persisted deadline, so changing the device clock can extend or
+  shorten a paused attempt's remaining time even though paused seconds are excluded from the
+  recorded result.
 
 ## Documentation
 

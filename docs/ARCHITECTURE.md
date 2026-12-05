@@ -55,6 +55,7 @@ src/
   components/ui/       shadcn-style primitives (Radix + CVA)
   components/layout/   app shell, navigation, theme toggle
   domain/              framework-free types, Zod schemas, scoring, timer, question types
+  domain/ai/           BYOK types, hardened prompt, output validation, provider helpers
   data/
     driver.ts          SqlDriver + SqlStatement contracts
     sqlite/
@@ -67,8 +68,8 @@ src/
   services/            use cases, transactions, orchestration
   stores/              Zustand auth/session/theme view state
   features/            dashboard, library, exam, results, analytics, history,
-                       leaderboard, profile, settings, help
-  platform/            runtime detection, driver factory, Electron bridge types
+                       leaderboard, profile, settings, help, ai
+  platform/            runtime detection, driver factory, AI transport, Electron bridge types
   lib/                 password hashing, ids, markdown, formatting, errors
 electron/              main process, preload, IPC validation
 tests/
@@ -289,7 +290,36 @@ part of the future sync design.
   and local-calendar-day filters are supported, with total deterministic tie-breaking by
   percentage, score, accuracy, time, submission time, then attempt id.
 
-## 10. UI architecture
+## 10. AI generation (bring your own key)
+
+```
+GeneratePage → AiService → AiTransport ── Electron: IPC → main (safeStorage + net.fetch)
+                                       ├─ Web: fetch (CORS)          ── provider
+                                       └─ Android: CapacitorHttp
+             → domain/ai/output.ts (Zod normalise + validate) → TestService.import
+```
+
+- **Modes:** `new_exam`, `weak_areas`, `unit_test`, `subject_test`. Weak areas come from the
+  existing analytics aggregation (topic name and accuracy only).
+- **Provider contract:** any OpenAI-compatible `POST <baseUrl>/chat/completions`; JSON mode is
+  requested by default and can be disabled for providers that reject `response_format`.
+- **Key storage:** Electron writes an OS-encrypted blob (`safeStorage`) under `userData` and
+  exposes only status/set/clear/complete over validated IPC. Web and Android keep the key in
+  device-local `localStorage`. The key is never stored in SQLite, test JSON, or backups.
+- **Prompt hardening:** a fixed system prompt defines scope, injection resistance, and the JSON
+  contract before the request payload, which is serialised, HTML-escaped, and wrapped in
+  `<request>` delimiters so learner text cannot close or forge the block.
+- **Output validation:** `domain/ai/output.ts` strips fences, rejects refusals and non-JSON,
+  enforces the draft shape, then builds an app-owned `TestDefinition` (IDs, sections, marks,
+  1 mark/question, no negative marking, shuffle options) and re-validates it with the same
+  `testDefinitionSchema` used by import. Duplicates and malformed questions are dropped with
+  warnings; the learner previews and confirms before the paper is imported as version 1.
+- **Transport limits:** HTTPS (HTTP only on loopback), no URL credentials, no redirects,
+  120 s timeout, 2 MB response cap, 160k-character request cap, typed error mapping.
+- **Network policy:** CSP `connect-src` allows `'self'`, HTTPS, and loopback HTTP; Android
+  declares `INTERNET`; Capacitor HTTP is enabled. No other runtime request exists.
+
+## 11. UI architecture
 
 - Tailwind design tokens as CSS variables, light/dark via `class` on `html`.
 - shadcn-style primitives built on Radix, CVA, and `tailwind-merge`.
@@ -301,7 +331,7 @@ part of the future sync design.
 - Markdown question content: `react-markdown` + GFM + KaTeX + sanitized HTML, syntax
   highlighted code, data-URL/blob images; external image URLs are blocked. No raw HTML from imports.
 
-## 11. Packaging
+## 12. Packaging
 
 - **Web/PWA:** Vite build + Workbox service worker (precache app shell, runtime cache
   hashed assets), manifest, icons, offline fallback.
@@ -314,7 +344,7 @@ part of the future sync design.
 - Docker is used only for optional backend/CI services; it does not wrap the desktop
   SQLite runtime.
 
-## 12. Architecture risks and mitigations
+## 13. Architecture risks and mitigations
 
 | Risk | Mitigation |
 |---|---|
@@ -325,11 +355,15 @@ part of the future sync design.
 | Import partially applied | Validation before write; all inserts in one transaction; version/hash constraints |
 | Historical data changed by test edits | Insert-only versions + per-attempt question snapshots |
 | Markdown/Math XSS | Sanitize generated HTML, disallow raw HTML, restrictive CSP |
+| Prompt injection in AI generation | Fixed system prompt + escaped `<request>` data + strict Zod output contract; the model never chooses IDs, marks, scoring, or executable content |
+| Generated content is wrong or unsafe | Learner preview and explicit import; questions limited to single-choice/true-false, plain text/Markdown, no HTML/links/remote images |
+| AI key exposure | OS-encrypted storage in the Electron main process, device-local storage elsewhere, never in SQLite/backups; URL/key validation; keys never echoed back to the renderer |
+| AI provider outage or malformed output | Typed errors leave the app unchanged and offline features fully usable; timeouts and response-size caps |
 | Clock tampering offline | Document limitation; persist activity; server time in future sync |
 | Android toolchain absent in dev environment | Configure project and document exact SDK/JDK steps; do not claim an APK build without verification |
 | Skill context bloat | Load only routed skills; read SKILL.md and targeted references |
 
-## 13. Decisions
+## 14. Decisions
 
 See `docs/adr/`:
 

@@ -34,6 +34,9 @@ const HelpPage = lazy(async () => ({
 const ImportPage = lazy(async () => ({
   default: (await import('@/features/import/ImportPage')).ImportPage,
 }));
+const GeneratePage = lazy(async () => ({
+  default: (await import('@/features/ai/GeneratePage')).GeneratePage,
+}));
 const LeaderboardPage = lazy(async () => ({
   default: (await import('@/features/leaderboard/LeaderboardPage')).LeaderboardPage,
 }));
@@ -132,6 +135,7 @@ export function App() {
               <Route path="/tests" element={<TestsPage />} />
               <Route path="/tests/:testId" element={<TestDetailPage />} />
               <Route path="/import" element={<ImportPage />} />
+              <Route path="/generate" element={<GeneratePage />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/analytics" element={<AnalyticsPage />} />
               <Route path="/leaderboard" element={<LeaderboardPage />} />

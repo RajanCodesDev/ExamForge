@@ -1,3 +1,4 @@
+import type { AiCompletionRequest, AiKeyStatus } from '@/domain/ai/types';
 import type { ExecResult, SqlStatement, SqlValue } from '@/data/driver';
 
 export interface ElectronDbInfo {
@@ -19,9 +20,17 @@ export interface ElectronDbBridge {
   restoreBackup(): Promise<{ restored: boolean; path?: string }>;
 }
 
+export interface ElectronAiBridge {
+  keyStatus(): Promise<AiKeyStatus>;
+  saveKey(key: string): Promise<void>;
+  clearKey(): Promise<void>;
+  complete(request: AiCompletionRequest): Promise<string>;
+}
+
 export interface ElectronApi {
   platform: 'electron';
   db: ElectronDbBridge;
+  ai: ElectronAiBridge;
   files: {
     saveText(
       suggestedName: string,

@@ -149,6 +149,25 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] No destructive modification when attempts exist (versions and attempt snapshots are
       immutable; v1 remained readable after a v2 import)
 
+## AI generation (bring your own key)
+
+- [x] Four modes: brand-new exam, weak-area practice from graded history, unit test
+      (typed subject + chapter), subject test (typed subject)
+- [x] OpenAI-compatible provider config stored in `app_settings`; key stored separately
+      (OS-encrypted `safeStorage` on Electron, device-local storage on web/Android) and never
+      written to SQLite, exports, or backups
+- [x] Hardened system prompt with `<request>` delimiters, escaped learner data, injection
+      rules, academic scope, and a strict JSON contract
+- [x] Output parsed and normalised into the existing `TestDefinition` schema with app-owned
+      IDs/marks/scoring; malformed or duplicate questions dropped with warnings
+- [x] Preview before import; import goes through the existing immutable versioned library
+- [x] Offline behavior unchanged: requests occur only on explicit generation; failures,
+      missing keys, and provider outages leave all existing features usable
+- [x] Unit/integration coverage for prompt injection, output validation, provider helpers, key
+      lifecycle, weak-area sourcing, and import; mocked-provider Playwright journey
+- [~] One real third-party provider smoke run on each platform remains manual (mocked provider
+      verified in CI-style E2E; browser builds also depend on provider CORS)
+
 ## Future server readiness
 
 - [x] Repository/service abstractions + UUIDs
@@ -170,11 +189,11 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
        provisioning, duplicate accounts, generic credential errors, password change,
       any-user import authorization, immutable export, leaderboard metrics/filters/
       tie-breaking, and profile metric persistence
-- [x] E2E: 18-step workflow plus listed edge cases (13 Playwright tests: auth, import,
+- [x] E2E: 18-step workflow plus listed edge cases (14 Playwright tests: auth, import,
       invalid JSON/duplicate ids/empty paper, re-import, versions, archive/restore, expiry,
-      blank submission, pause/resume across reload, leaderboard, backup/reopen, responsive
-      navigation)
-- [x] All critical tests green (16 files / 121 unit/integration tests, 13 E2E tests, PWA 13,
+      blank submission, pause/resume across reload, mocked-provider AI generation,
+      leaderboard, backup/reopen, responsive navigation)
+- [x] All critical tests green (20 files / 146 unit/integration tests, 14 E2E tests, PWA 13,
       Windows 12, Android debug 11 / release 10, Linux main-process migration checks)
 - [x] Performance sanity: 100/500/1,000-question harness; final 1,000-question run:
       import 93 ms, start 75 ms, open 21 ms, submit 26 ms

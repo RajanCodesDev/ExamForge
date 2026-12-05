@@ -12,6 +12,7 @@ import { errorMessage } from '@/domain/errors';
 import { detectRuntime } from '@/platform/createDriver';
 import { useThemeStore, type ThemeMode } from '@/stores/theme';
 import { cn } from '@/lib/cn';
+import { AiProviderCard } from '@/features/ai/AiProviderCard';
 
 const themeOptions: { value: ThemeMode; label: string; description: string; icon: typeof Sun }[] = [
   { value: 'light', label: 'Light', description: 'Always use the light palette.', icon: Sun },
@@ -90,8 +91,10 @@ export function SettingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Settings"
-        description="Appearance, local data export, and environment details."
+        description="Appearance, AI generation, local data export, and environment details."
       />
+
+      <AiProviderCard />
 
       <Card>
         <CardHeader>

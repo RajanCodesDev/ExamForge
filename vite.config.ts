@@ -6,7 +6,9 @@ import { VitePWA } from 'vite-plugin-pwa';
 /**
  * Dev needs inline scripts (React refresh preamble) and the HMR websocket.
  * Production is locked to self-hosted scripts; inline styles remain allowed because
- * Recharts and Radix set style attributes at runtime.
+ * Recharts and Radix set style attributes at runtime. Network connections are limited to
+ * HTTPS (plus loopback model servers) so the bring-your-own-key generator can reach the
+ * provider chosen by the learner; script, frame, and object sources stay locked down.
  */
 function cspPlugin(isDev: boolean): Plugin {
   const policy = [
@@ -17,8 +19,8 @@ function cspPlugin(isDev: boolean): Plugin {
     "font-src 'self' data:",
     "media-src 'self' data: blob:",
     isDev
-      ? "connect-src 'self' ws: http://localhost:* http://127.0.0.1:*"
-      : "connect-src 'self'",
+      ? "connect-src 'self' ws: http://localhost:* http://127.0.0.1:* https:"
+      : "connect-src 'self' https: http://localhost:* http://127.0.0.1:*",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

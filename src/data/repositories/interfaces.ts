@@ -25,6 +25,12 @@ export interface TestListFilters {
   includeArchived?: boolean;
 }
 
+export interface SettingsRepository {
+  get<T>(key: string): Promise<T | null>;
+  set(key: string, value: unknown): Promise<void>;
+  remove(key: string): Promise<void>;
+}
+
 export interface UserRepository {
   count(): Promise<number>;
   create(input: {

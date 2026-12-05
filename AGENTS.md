@@ -4,10 +4,11 @@ This repository is for a React + TypeScript exam/assessment application delivere
 Electron desktop app, a Capacitor Android app, and a PWA, backed by SQLite via
 `better-sqlite3`.
 
-> Status: **Phases 0-8 are verified (2026-12-03); 1.1 milestones are in progress (2026-12-04):
+> Status: **Phases 0-8 are verified (2026-12-03); 1.1 milestones are in progress (2026-12-05):
 > foundation, versioned import/library, the
-> exam engine (six renderers, keyboard flow, persisted deadline, one-shot expiry submission),
-> scoring/submission/results/review, accounts/analytics/history, platform packaging, and the
+> exam engine (six renderers, keyboard flow, persisted deadline, pause/resume, one-shot expiry submission),
+> scoring/submission/results/review, accounts/analytics/history, bring-your-own-key AI generation
+> (four modes, hardened prompt, validated import), platform packaging, and the
 > QA/release suite. See [`docs/PLAN.md`](docs/PLAN.md) for evidence and the known limitations
 > (interactive Linux UI, Android cross-install restore, and
 > full accessibility audit). The verified 1.0.0
@@ -94,6 +95,7 @@ These skills overlap by design. Use the narrowest one; do not apply both in full
 | Test versioning / historical data integrity | `engineering-backend-architect`, `architecture-and-design` | **Partial — no dedicated skill** |
 | Scoring engine | `architecture-and-design`, `core-typescript` | Covered by general patterns, not scoring-specific |
 | Authentication and security | `engineering-security-engineer`, `desktop-storage-electron` | Covered |
+| BYOK AI exam generation, prompt injection, provider transport | `engineering-security-engineer`, `api-and-interface-design`, `web-forms-zod-validation` | Covered by general patterns; no AI-specific skill |
 | Recharts analytics | `web-dataviz-recharts` | Covered |
 | Playwright E2E | `playwright`, `e2e-testing` | Covered |
 | Vitest unit/integration | `vitest-testing` | Covered |
@@ -214,12 +216,12 @@ $env:Path="$env:LOCALAPPDATA\nodejs;$env:Path"
 
 ```bash
 npm run typecheck
-npm test            # Vitest (16 files, 121 tests currently)
+npm test            # Vitest (20 files, 146 tests currently)
 npm run lint
 npm run build:web         # PWA build (root base, service worker)
 npm run build:desktop     # Electron renderer (relative base) + main/preload
 npm run package:win       # Electron NSIS (built, installed, smoke-tested)
-npm run test:e2e          # Playwright (12 tests; production preview at 127.0.0.1:4173)
+npm run test:e2e          # Playwright (14 tests; production preview at 127.0.0.1:4173)
 npm run perf:large        # 100/500/1,000-question performance harness
 npm run dev:lan           # Vite on 0.0.0.0 for another device on the LAN
 npm run preview:lan       # production build + LAN preview

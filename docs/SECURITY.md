@@ -78,6 +78,13 @@ Trust boundaries:
   `DROP`, `ALTER`, and extension loading.
 - Single-instance lock, bounds (`minWidth`/`minHeight`), and a save dialog owned by the main
   process for backups.
+- AI provider requests are made in the main process with `net.fetch`; the renderer never
+  receives the saved key. IPC validates the request with Zod, requires a trusted sender frame,
+  rejects non-HTTPS hosts (except loopback), credentials in the URL, redirects, oversized
+  requests/responses, and maps failures to typed errors.
+- The AI key is encrypted with `safeStorage` and written to a `0600` file under `userData`;
+  it is never stored in SQLite, exports, logs, or backups. If OS encryption is unavailable the
+  app refuses to save the key.
 - Release packages include only `better-sqlite3` as a runtime dependency; DevTools are opened
   only in development.
 
@@ -87,23 +94,34 @@ file can still bypass them; the design does not claim DRM or a server-grade trus
 ## Web/PWA and content rendering
 
 - Production CSP: `default-src 'self'`; scripts self-hosted with `wasm-unsafe-eval` for
-  sql.js; styles allow inline attributes required by Radix/Recharts; connections limited to
-  self; `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`.
+  sql.js; styles allow inline attributes required by Radix/Recharts; `connect-src` allows
+  `'self'`, HTTPS, and loopback HTTP so the opt-in AI generator can reach the provider the
+  learner configured; `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`.
 - Deployment must send `Content-Security-Policy: frame-ancestors 'none'` (or
   `X-Frame-Options: DENY`) as an HTTP header. A meta element cannot enforce frame ancestors.
 - Markdown never enables raw HTML (`skipHtml`); links are normalized by `react-markdown` and
   open with `rel="noopener noreferrer"`. Only data/blob images render; external image URLs are
   replaced before the browser can request them. KaTeX runs with its default trust settings, so
   `\href`/HTML trust commands are not enabled.
-- No runtime network calls, analytics, or remote fonts. Workbox caches only same-origin
-  assets.
+- No automatic network calls, analytics, or remote fonts. The only network request is the
+  explicit AI generation call to the learner's configured provider. Workbox caches only
+  same-origin assets.
 - Service-worker updates show an explicit reload notice; data remains in IndexedDB across the
   update.
+- AI output is treated as untrusted input: it is parsed into a narrow draft type, stripped of
+  HTML/control characters, given app-owned IDs/marks/scoring, and re-validated with the import
+  schema before it can be stored. Markdown rendering then applies the same sanitisation as any
+  imported paper.
 
 ## Android
 
 - App id `com.examforge.app`; min SDK 26, target/compile SDK 37.
-- Manifest removes `INTERNET` and sets `allowBackup=false`; the WebView serves bundled assets.
+- The manifest declares `INTERNET` only for the opt-in AI generator; `allowBackup=false` and
+  the WebView serves bundled assets. `CapacitorHttp` is enabled so provider requests bypass
+  browser CORS, and the app still contacts only the base URL the learner saved.
+- The API key is kept in device-local `localStorage` on Android and is not in the native SQLite
+  database or logical backups. This is weaker than the Electron OS-keyring path; use a scoped,
+  revocable key on shared devices.
 - SQLite is native through the Capacitor plugin. The driver serializes native operations and
   uses `transaction=false` inside explicit begin/commit to avoid concurrent transaction
   failures.

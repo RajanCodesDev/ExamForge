@@ -6,9 +6,23 @@ All notable changes to ExamForge are recorded here. This project follows semanti
 
 ### Added
 
+- Bring-your-own-key AI test generation for OpenAI-compatible providers, with four modes:
+  brand-new exam, weak-area practice from graded history, unit test (subject + chapter), and
+  subject test. Responses are validated against the import schema with app-assigned IDs, marks,
+  and scoring, previewed, and then imported as an immutable library version.
+- Electron stores the AI key with OS-backed `safeStorage` and makes provider requests from the
+  main process; web/Android use device-local storage and native HTTP. Keys are never written to
+  SQLite, exports, or backups.
+- Hardened AI prompt with `<request>` delimiters, prompt-injection rules, and strict JSON output
+  contract, plus size, timeout, redirect, and response-shape limits.
 - Mid-exam pause/resume. Pausing flushes autosaved answers, freezes the persisted deadline
   across reloads and app restarts, hides the questions, and excludes paused time from
   results. The dashboard marks paused attempts and resumes them on the same question.
+
+### Verification
+
+- 20 Vitest files / 146 tests, 14 Playwright E2E tests (including a mocked-provider AI journey),
+  typecheck, lint, PWA build, and an Android debug APK build pass.
 
 ## 1.1.0 — 2026-12-04
 

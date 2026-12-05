@@ -11,6 +11,7 @@ import {
   Moon,
   Palette,
   Settings,
+  Sparkles,
   Sun,
   Trophy,
   Upload,
@@ -36,6 +37,7 @@ interface NavItem {
 const primaryNav: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/tests', label: 'Test library', icon: BookOpenCheck },
+  { to: '/generate', label: 'Generate with AI', icon: Sparkles },
   { to: '/history', label: 'Attempt history', icon: History },
   { to: '/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },

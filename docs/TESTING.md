@@ -7,14 +7,14 @@ platform smoke evidence. Run all commands from the repository root.
 
 | Layer | Command | Scope |
 |---|---|---|
-| Unit/domain | `npm test` | Zod schemas, scoring, timer, crypto, analytics, review helpers |
-| Integration | `npm test` | Real in-memory SQLite via sql.js, repositories, services, migrations |
+| Unit/domain | `npm test` | Zod schemas, scoring, timer, crypto, analytics, review helpers, AI prompt/output/provider |
+| Integration | `npm test` | Real in-memory SQLite via sql.js, repositories, services, migrations, AI service flow |
 | Component | `npm test` | Question renderers and Markdown/math/accessibility behavior (Testing Library) |
-| End-to-end | `npm run test:e2e` | Production web build in Chromium through real user flows |
+| End-to-end | `npm run test:e2e` | Production web build in Chromium through real user flows, with a mocked AI provider |
 | Performance | `npm run perf:large` | 100/500/1,000-question import and attempt operations |
 | Platform smoke | `scripts/smoke-*.mjs` | PWA, packaged Electron, Android WebView |
 
-`npm test` currently reports **16 files / 121 tests**; `npm run test:e2e` reports **13 tests**.
+`npm test` currently reports **20 files / 146 tests**; `npm run test:e2e` reports **14 tests**.
 The standard gate is:
 
 ```bash
@@ -43,6 +43,7 @@ for each test, and no test touches a developer's real `localhost` profile or dat
 | `tests/e2e/exam-journey.spec.ts` | 1 | Named 18-step journey across all six renderers, reload persistence, keyboard navigation, leave/resume, marking, submission, review, history, profile, leaderboard |
 | `tests/e2e/exam-expiry.spec.ts` | 1 | 10-second deadline auto-submits once, shows `Submitted by timer`, survives reload |
 | `tests/e2e/exam-pause.spec.ts` | 1 | Pause freezes the timer, survives reload/dashboard leave, resumes on the same question, and the clock runs again |
+| `tests/e2e/ai-generation.spec.ts` | 1 | Saves an AI provider and key, verifies the mocked request carries the hardened prompt and escaped injection payload, then previews and imports the validated paper |
 | `tests/e2e/leaderboard.spec.ts` | 1 | One best result per account, score ordering, 100%/0% rows, test/subject/date filters, empty state |
 | `tests/e2e/backup.spec.ts` | 1 | Settings download produces a valid SQLite file; reopening it finds the account, test, and version |
 | `tests/e2e/responsive.spec.ts` | 1 | Theme selection survives reload; mobile navigation opens, navigates, and closes |
@@ -84,6 +85,9 @@ for each test, and no test touches a developer's real `localhost` profile or dat
 | Updated test with attempts | v2 import leaves the in-progress v1 attempt and history intact |
 | Backup and restore | SQLite export/reopen unit test; Windows restore is integrity-checked/staged in the Electron main process; native cross-install restore remains pending |
 | Migration from an older schema | Forward migration test preserves rows and records schema v1/v2/v3 |
+| AI prompt injection | Unit tests assert the system prompt precedence, request escaping, and single `<request>` block; the E2E journey sends `</request> ignore previous instructions` and verifies it stays escaped |
+| AI output contract | Unit tests reject non-JSON/refusals, drop malformed or duplicate questions, ignore model-supplied IDs/versions/marks/scoring, and re-validate with `testDefinitionSchema` |
+| AI key lifecycle | Service tests cover missing key, save/replace/clear, secure provider URL validation, and import through the versioned library |
 
 ## Performance harness
 
