@@ -14,8 +14,9 @@ leaderboard, platform packaging, and QA/release.
 - Six question renderers: single choice, multiple choice, true/false, assertion/reason,
   match-the-following, and ordering, including Markdown, GFM tables, math, code, Hindi, and
   Unicode content.
-- Deadline-derived timer that survives reload/restart, one-shot expiry submission, autosaved
-  answers/current question/marks, and leave/resume from the dashboard or history.
+- Deadline-derived timer that survives reload/restart, mid-exam pause/resume with a frozen
+  deadline, one-shot expiry submission, autosaved answers/current question/marks, and
+  leave/resume from the dashboard or history.
 - Immutable test versions, attempt snapshots, results, and review; archive/restore never
   deletes history.
 - Scoring with negative marks, all-or-nothing and partial-credit modes, section/topic
@@ -123,8 +124,9 @@ instructions live in [`docs/BUILD.md`](docs/BUILD.md).
 
 ## Testing and security
 
-- 15 Vitest files / 112 unit and integration tests, 12 Playwright E2E tests (including the
-  named 18-step journey), and platform smoke scripts for PWA, Electron, and Android.
+- 16 Vitest files / 121 unit and integration tests, 13 Playwright E2E tests (including the
+  named 18-step journey and pause/resume across reload), and platform smoke scripts for PWA,
+  Electron, and Android.
 - Large-paper harness measured import/start/open/save/submit at 100, 500, and 1,000 questions.
 - Test strategy, commands, fixtures, and measured timings: [`docs/TESTING.md`](docs/TESTING.md).
 - Threat model, controls, dependency audit, and residual risks: [`docs/SECURITY.md`](docs/SECURITY.md).

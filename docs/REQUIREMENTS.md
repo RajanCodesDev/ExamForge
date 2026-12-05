@@ -77,6 +77,8 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Remaining derived from deadline; survives navigation/refresh/restart
 - [x] Resume interrupted exam; auto-submit on expiry; manual submit (refresh,
       tab-close/reopen, manual submit, and one-shot expiry verified)
+- [x] Mid-exam pause/resume: answers flushed, deadline frozen across reload/restart,
+      paused time excluded from results, paused state shown on the dashboard
 - [x] No drift; crash-safe independent timer module
 
 ## Autosave/recovery
@@ -168,10 +170,11 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
        provisioning, duplicate accounts, generic credential errors, password change,
       any-user import authorization, immutable export, leaderboard metrics/filters/
       tie-breaking, and profile metric persistence
-- [x] E2E: 18-step workflow plus listed edge cases (12 Playwright tests: auth, import,
+- [x] E2E: 18-step workflow plus listed edge cases (13 Playwright tests: auth, import,
       invalid JSON/duplicate ids/empty paper, re-import, versions, archive/restore, expiry,
-      blank submission, leaderboard, backup/reopen, responsive navigation)
-- [x] All critical tests green (16 files / 117 unit/integration tests, 12 E2E tests, PWA 13,
+      blank submission, pause/resume across reload, leaderboard, backup/reopen, responsive
+      navigation)
+- [x] All critical tests green (16 files / 121 unit/integration tests, 13 E2E tests, PWA 13,
       Windows 12, Android debug 11 / release 10, Linux main-process migration checks)
 - [x] Performance sanity: 100/500/1,000-question harness; final 1,000-question run:
       import 93 ms, start 75 ms, open 21 ms, submit 26 ms

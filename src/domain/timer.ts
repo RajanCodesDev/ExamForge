@@ -27,8 +27,26 @@ export function timeTakenSeconds(
   startedAt: string,
   durationSeconds: number,
   submittedAtMs: number = Date.now(),
+  pausedSeconds: number = 0,
 ): number {
-  return Math.min(durationSeconds, elapsedSeconds(startedAt, submittedAtMs));
+  const activeSeconds = elapsedSeconds(startedAt, submittedAtMs) - Math.max(0, Math.floor(pausedSeconds));
+  return Math.min(durationSeconds, Math.max(0, activeSeconds));
+}
+
+/**
+ * Remaining time frozen at the pause instant. A paused exam keeps the same value no
+ * matter how long the app stays closed; resume shifts the stored deadline instead.
+ */
+export function pausedRemainingMs(
+  deadlineAt: string,
+  pausedAt: string,
+  nowMs: number = Date.now(),
+): number {
+  const frozenAt = Date.parse(pausedAt);
+  if (Number.isNaN(frozenAt)) {
+    throw new Error(`Invalid pause time: ${pausedAt}`);
+  }
+  return remainingMs(deadlineAt, Math.min(nowMs, frozenAt));
 }
 
 export function formatClock(totalSeconds: number): string {

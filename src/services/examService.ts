@@ -5,6 +5,7 @@ import type {
   TestRepository,
 } from '@/data/repositories/interfaces';
 import type {
+  Attempt,
   AttemptHistoryItem,
   AttemptResultRecord,
   AttemptWithContext,
@@ -101,6 +102,8 @@ export class ExamService {
         submittedAt: null,
         submittedVia: null,
         timeTakenSeconds: null,
+        pausedAt: null,
+        pausedSeconds: 0,
         currentQuestionIndex: 0,
         lastActivityAt: startedAt,
         createdAt: startedAt,
@@ -140,6 +143,65 @@ export class ExamService {
     }
   }
 
+  async pause(userId: string, attemptId: string, nowMs: number = Date.now()): Promise<Attempt> {
+    const attempt = await this.attempts.getById(attemptId, userId);
+    if (!attempt) throw new NotFoundError('That attempt could not be found');
+    if (attempt.status !== 'in_progress') throw new AlreadySubmittedError();
+    if (attempt.pausedAt) return attempt;
+
+    const deadlineMs = Date.parse(attempt.deadlineAt);
+    if (Number.isNaN(deadlineMs)) {
+      throw new AppError('The stored deadline is invalid', 'attempt_corrupt');
+    }
+    if (deadlineMs <= nowMs) {
+      throw new AppError('Time is up — this attempt can no longer be paused.', 'attempt_expired');
+    }
+
+    const pausedAt = isoAt(nowMs);
+    const changed = await this.attempts.pause(attemptId, userId, pausedAt);
+    if (!changed) {
+      const latest = await this.attempts.getById(attemptId, userId);
+      if (!latest) throw new NotFoundError('That attempt could not be found');
+      if (latest.status !== 'in_progress') throw new AlreadySubmittedError();
+      return latest;
+    }
+    return { ...attempt, pausedAt, lastActivityAt: pausedAt };
+  }
+
+  async resume(userId: string, attemptId: string, nowMs: number = Date.now()): Promise<Attempt> {
+    const attempt = await this.attempts.getById(attemptId, userId);
+    if (!attempt) throw new NotFoundError('That attempt could not be found');
+    if (attempt.status !== 'in_progress') throw new AlreadySubmittedError();
+    if (!attempt.pausedAt) return attempt;
+
+    const pausedAtMs = Date.parse(attempt.pausedAt);
+    const deadlineMs = Date.parse(attempt.deadlineAt);
+    if (Number.isNaN(pausedAtMs) || Number.isNaN(deadlineMs)) {
+      throw new AppError('The stored pause state is invalid', 'attempt_corrupt');
+    }
+
+    const pausedMs = Math.max(0, nowMs - pausedAtMs);
+    const deadlineAt = isoAt(deadlineMs + pausedMs);
+    const pausedSeconds = attempt.pausedSeconds + Math.floor(pausedMs / 1_000);
+    const resumedAt = isoAt(nowMs);
+
+    const changed = await this.attempts.resume({
+      attemptId,
+      userId,
+      expectedPausedAt: attempt.pausedAt,
+      deadlineAt,
+      pausedSeconds,
+      resumedAt,
+    });
+    if (!changed) {
+      const latest = await this.attempts.getById(attemptId, userId);
+      if (!latest) throw new NotFoundError('That attempt could not be found');
+      if (latest.status !== 'in_progress') throw new AlreadySubmittedError();
+      return latest;
+    }
+    return { ...attempt, pausedAt: null, deadlineAt, pausedSeconds, lastActivityAt: resumedAt };
+  }
+
   async submit(
     userId: string,
     attemptId: string,
@@ -160,7 +222,19 @@ export class ExamService {
     for (const answer of context.answers) {
       responses[answer.questionSnapshot.id] = answer.answer;
     }
-    const taken = timeTakenSeconds(context.attempt.startedAt, context.attempt.durationSeconds, nowMs);
+    let pausedSeconds = context.attempt.pausedSeconds;
+    if (context.attempt.pausedAt) {
+      const pausedAtMs = Date.parse(context.attempt.pausedAt);
+      if (!Number.isNaN(pausedAtMs)) {
+        pausedSeconds += Math.max(0, Math.floor((nowMs - pausedAtMs) / 1_000));
+      }
+    }
+    const taken = timeTakenSeconds(
+      context.attempt.startedAt,
+      context.attempt.durationSeconds,
+      nowMs,
+      pausedSeconds,
+    );
     const computation = aggregateAttemptResult(context.questions, responses, taken);
     const result: AttemptResultRecord = {
       id: uuid(),

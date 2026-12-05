@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import {
   account,
+  dismissToasts,
   importDefinition,
   makeDefinition,
   nav,
@@ -102,6 +103,9 @@ test.describe('versioned import, export, and archive', () => {
     };
     expect(exported.id).toBe(definition.id);
     expect(exported.version).toBe(1);
+
+    // Sonner toasts cover the top-right actions; dismiss them before archiving.
+    await dismissToasts(page);
 
     await page.getByRole('button', { name: 'Archive', exact: true }).click();
     await page.getByRole('button', { name: 'Archive test' }).click();

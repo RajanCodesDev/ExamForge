@@ -6,6 +6,7 @@ import {
   Clock,
   FileText,
   History,
+  PauseCircle,
   PlayCircle,
   Target,
   Trophy,
@@ -126,7 +127,8 @@ function DashboardContent({
           <CardHeader>
             <CardTitle className="text-base">Resume an interrupted attempt</CardTitle>
             <CardDescription>
-              The deadline is stored in the database. Time continued running while this page was closed.
+              The deadline is stored in the database. Running attempts keep counting down; paused
+              attempts keep their remaining time until you resume.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 md:grid-cols-2">
@@ -136,10 +138,19 @@ function DashboardContent({
                 className="flex flex-col gap-3 rounded-lg border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{test.title}</p>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <p className="truncate text-sm font-medium">{test.title}</p>
+                    {attempt.pausedAt ? (
+                      <Badge variant="secondary" className="shrink-0">
+                        <PauseCircle className="size-3" />
+                        Paused
+                      </Badge>
+                    ) : null}
+                  </div>
                   <p className="text-xs text-muted-foreground">
-                    Started {formatDateTime(attempt.startedAt)} Â· deadline{' '}
-                    {formatDateTime(attempt.deadlineAt)}
+                    {attempt.pausedAt
+                      ? `Paused ${formatDateTime(attempt.pausedAt)} · timer stopped`
+                      : `Started ${formatDateTime(attempt.startedAt)} · deadline ${formatDateTime(attempt.deadlineAt)}`}
                   </p>
                 </div>
                 <Button size="sm" asChild>

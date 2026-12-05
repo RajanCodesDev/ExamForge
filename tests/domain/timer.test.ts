@@ -6,6 +6,7 @@ import {
   formatClockFromMs,
   getTimerSnapshot,
   isExpired,
+  pausedRemainingMs,
   remainingMs,
   timeTakenSeconds,
 } from '@/domain/timer';
@@ -51,6 +52,19 @@ describe('deadline-derived timer', () => {
     expect(timeTakenSeconds(iso(0), 600, START + 30_000)).toBe(30);
     expect(timeTakenSeconds(iso(0), 600, START + 3_600_000)).toBe(600);
     expect(timeTakenSeconds(iso(0), 600, START - 1)).toBe(0);
+    expect(timeTakenSeconds(iso(0), 600, START + 300_000, 120)).toBe(180);
+    expect(timeTakenSeconds(iso(0), 600, START + 300_000, 900)).toBe(0);
+  });
+
+  it('freezes the remaining time at the pause instant', () => {
+    const deadline = iso(600_000);
+    const pausedAt = iso(120_000);
+    expect(pausedRemainingMs(deadline, pausedAt, START + 120_000)).toBe(480_000);
+    // Hours may pass while the app is closed; the frozen value must not shrink.
+    expect(pausedRemainingMs(deadline, pausedAt, START + 3_600_000)).toBe(480_000);
+    // A clock that moves backwards cannot inflate the remaining time either.
+    expect(pausedRemainingMs(deadline, pausedAt, START)).toBe(600_000);
+    expect(() => pausedRemainingMs(deadline, 'not-a-date')).toThrow(/invalid pause time/i);
   });
 
   it('formats clocks consistently for short and long durations', () => {

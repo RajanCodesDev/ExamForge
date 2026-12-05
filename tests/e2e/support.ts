@@ -129,7 +129,9 @@ export async function importDefinition(
 export async function openTest(page: Page, title: string): Promise<void> {
   await page.getByRole('link', { name: 'Test library' }).click();
   await expect(page.getByRole('heading', { name: 'Test library' })).toBeVisible();
-  await page.getByRole('link', { name: title }).click();
+  // The library lists a test in Your Tests and again in Global Library; open the
+  // first (user-owned) card so the heading wait below is unambiguous.
+  await page.getByRole('link', { name: title }).first().click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 }
 
@@ -146,6 +148,15 @@ export async function saveAndNext(page: Page): Promise<void> {
 
 export async function waitForSaved(page: Page): Promise<void> {
   await expect(page.getByText('All changes stored')).toBeVisible({ timeout: 15_000 });
+}
+
+/**
+ * Sonner toasts sit over top-right actions and pause their dismiss timer while hovered,
+ * so tests move the pointer away and wait for the notification stack to clear.
+ */
+export async function dismissToasts(page: Page): Promise<void> {
+  await page.mouse.move(4, 4);
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 });
 }
 
 export async function submitAttempt(page: Page): Promise<void> {

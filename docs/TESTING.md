@@ -14,7 +14,7 @@ platform smoke evidence. Run all commands from the repository root.
 | Performance | `npm run perf:large` | 100/500/1,000-question import and attempt operations |
 | Platform smoke | `scripts/smoke-*.mjs` | PWA, packaged Electron, Android WebView |
 
-`npm test` currently reports **16 files / 116 tests**; `npm run test:e2e` reports **12 tests**.
+`npm test` currently reports **16 files / 121 tests**; `npm run test:e2e` reports **13 tests**.
 The standard gate is:
 
 ```bash
@@ -42,6 +42,7 @@ for each test, and no test touches a developer's real `localhost` profile or dat
 | `tests/e2e/import.spec.ts` | 4 | Invalid JSON, duplicate question IDs, empty sections, identical re-import, immutable version export, archive/restore, v2 import with an in-progress v1 attempt |
 | `tests/e2e/exam-journey.spec.ts` | 1 | Named 18-step journey across all six renderers, reload persistence, keyboard navigation, leave/resume, marking, submission, review, history, profile, leaderboard |
 | `tests/e2e/exam-expiry.spec.ts` | 1 | 10-second deadline auto-submits once, shows `Submitted by timer`, survives reload |
+| `tests/e2e/exam-pause.spec.ts` | 1 | Pause freezes the timer, survives reload/dashboard leave, resumes on the same question, and the clock runs again |
 | `tests/e2e/leaderboard.spec.ts` | 1 | One best result per account, score ordering, 100%/0% rows, test/subject/date filters, empty state |
 | `tests/e2e/backup.spec.ts` | 1 | Settings download produces a valid SQLite file; reopening it finds the account, test, and version |
 | `tests/e2e/responsive.spec.ts` | 1 | Theme selection survives reload; mobile navigation opens, navigates, and closes |
@@ -75,13 +76,14 @@ for each test, and no test touches a developer's real `localhost` profile or dat
 |---|---|
 | Invalid JSON / duplicate IDs / zero questions | Import E2E validation test; schema and import integration tests |
 | Timer expiry | 10-second E2E fixture; timer/scoring unit tests |
-| Reload, restart, resume | Journey reload and leave/resume; Electron restart smoke; Android force-stop smoke |
+| Reload, restart, resume | Journey reload and leave/resume; pause/reload/resume E2E; Electron restart smoke; Android force-stop smoke |
+| Paused attempt timing | Pause E2E freezes the clock across reload; timer unit tests cover frozen remaining time and paused-time exclusion |
 | Empty submission | Leaderboard E2E submits a blank attempt and expects 0/16 |
 | Negative score | Scoring unit suite (negative total, percentage, question override) |
 | Duplicate import | Identical re-import shows `Already imported` and disables import |
 | Updated test with attempts | v2 import leaves the in-progress v1 attempt and history intact |
 | Backup and restore | SQLite export/reopen unit test; Windows restore is integrity-checked/staged in the Electron main process; native cross-install restore remains pending |
-| Migration from an older schema | Forward migration test preserves rows and records schema v1/v2 |
+| Migration from an older schema | Forward migration test preserves rows and records schema v1/v2/v3 |
 
 ## Performance harness
 

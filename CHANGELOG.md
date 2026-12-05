@@ -2,6 +2,14 @@
 
 All notable changes to ExamForge are recorded here. This project follows semantic versioning.
 
+## Unreleased
+
+### Added
+
+- Mid-exam pause/resume. Pausing flushes autosaved answers, freezes the persisted deadline
+  across reloads and app restarts, hides the questions, and excludes paused time from
+  results. The dashboard marks paused attempts and resumes them on the same question.
+
 ## 1.1.0 — 2026-12-04
 
 ### Added

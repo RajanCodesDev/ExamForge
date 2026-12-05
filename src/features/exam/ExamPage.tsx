@@ -7,6 +7,8 @@ import {
   Clock,
   Eraser,
   Flag,
+  Pause,
+  Play,
   Save,
   Send,
   ShieldAlert,
@@ -32,10 +34,10 @@ import { PageLoading, Spinner } from '@/components/ui/spinner';
 import type { AttemptWithContext } from '@/domain/entities';
 import { errorMessage } from '@/domain/errors';
 import { hasAnyAnswer } from '@/domain/questions/shared';
-import { formatClockFromMs, remainingMs } from '@/domain/timer';
+import { formatClockFromMs, pausedRemainingMs, remainingMs } from '@/domain/timer';
 import { useAsync } from '@/hooks/useAsync';
 import { cn } from '@/lib/cn';
-import { formatDuration, titleCase } from '@/lib/format';
+import { formatDateTime, formatDuration, titleCase } from '@/lib/format';
 import { useCurrentUser } from '@/stores/auth';
 import { QuestionAnswerInput, QuestionPrompt } from './QuestionView';
 
@@ -107,6 +109,11 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
   const [submitting, setSubmitting] = useState(false);
   const [timerSubmitError, setTimerSubmitError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [pauseConfirmOpen, setPauseConfirmOpen] = useState(false);
+  const [pausing, setPausing] = useState(false);
+  const [resuming, setResuming] = useState(false);
+  const [deadlineAt, setDeadlineAt] = useState(attempt.deadlineAt);
+  const [pausedAt, setPausedAt] = useState<string | null>(attempt.pausedAt);
   const submittedRef = useRef(false);
   const autoSubmitStarted = useRef(false);
   const saveSequence = useRef(0);
@@ -114,8 +121,10 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
 
   const current = questions[currentIndex];
   const currentAnswer = current ? answers[current.id] ?? emptyAnswer() : emptyAnswer();
-  const remaining = remainingMs(attempt.deadlineAt, nowMs);
-  const expired = remaining === 0;
+  const remaining = pausedAt
+    ? pausedRemainingMs(deadlineAt, pausedAt, nowMs)
+    : remainingMs(deadlineAt, nowMs);
+  const expired = !pausedAt && remaining === 0;
 
   const persist = useCallback(
     async (sourceQuestionId: string, value: LocalAnswer, index: number) => {
@@ -180,10 +189,44 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
     [attempt.id, exam, navigate, user.id],
   );
 
+  const pauseExam = useCallback(async () => {
+    setPausing(true);
+    try {
+      // A pause must not land before the answer the student just entered.
+      await pendingSave.current;
+      const updated = await exam.pause(user.id, attempt.id);
+      setDeadlineAt(updated.deadlineAt);
+      setPausedAt(updated.pausedAt);
+      setNowMs(Date.now());
+      setPauseConfirmOpen(false);
+      toast.success('Exam paused — the timer is stopped.');
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setPausing(false);
+    }
+  }, [attempt.id, exam, user.id]);
+
+  const resumeExam = useCallback(async () => {
+    setResuming(true);
+    try {
+      const updated = await exam.resume(user.id, attempt.id);
+      setDeadlineAt(updated.deadlineAt);
+      setPausedAt(updated.pausedAt);
+      setNowMs(Date.now());
+      toast.success('Exam resumed — the timer is running again.');
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setResuming(false);
+    }
+  }, [attempt.id, exam, user.id]);
+
   useEffect(() => {
+    if (pausedAt) return;
     const interval = window.setInterval(() => setNowMs(Date.now()), 250);
     return () => window.clearInterval(interval);
-  }, []);
+  }, [pausedAt]);
 
   useEffect(() => {
     if (!expired || submitting || autoSubmitStarted.current) return;
@@ -209,6 +252,7 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (pausedAt) return;
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName)) return;
       if (event.key === 'ArrowRight') {
@@ -221,7 +265,7 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [currentIndex, navigateTo]);
+  }, [currentIndex, navigateTo, pausedAt]);
 
   const sectionGroups = useMemo(() => {
     const groups = new Map<string, { title: string; questions: typeof questions }>();
@@ -305,6 +349,84 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
     );
   }
 
+  if (pausedAt) {
+    return (
+      <div className="flex min-h-screen flex-col bg-muted/30">
+        <header className="border-b bg-background/95 backdrop-blur">
+          <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-6">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Save and leave the paused exam"
+              onClick={() => navigate('/')}
+            >
+              <ArrowLeft />
+            </Button>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold">{context.test.title}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                Paused · {user.username} · version {context.testVersion.version}
+              </p>
+            </div>
+            <div
+              className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 font-mono text-sm font-semibold"
+              role="timer"
+              aria-label="Time remaining while paused"
+            >
+              <Pause className="size-4" aria-hidden="true" />
+              {formatClockFromMs(remaining)}
+            </div>
+          </div>
+        </header>
+        <main className="mx-auto flex w-full max-w-7xl flex-1 items-center justify-center px-4 py-10 pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
+          <Card className="w-full max-w-md">
+            <CardContent className="space-y-5 p-6 text-center sm:p-8">
+              <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Pause className="size-7" aria-hidden="true" />
+              </div>
+              <div className="space-y-1">
+                <h1 className="text-xl font-semibold">Exam paused</h1>
+                <p className="text-sm text-muted-foreground">
+                  The timer is stopped and your questions are hidden. Every answer is already saved
+                  on this device.
+                </p>
+              </div>
+              <div className="rounded-lg border bg-background p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Time remaining
+                </p>
+                <p className="mt-1 font-mono text-3xl font-semibold">{formatClockFromMs(remaining)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">Paused {formatDateTime(pausedAt)}</p>
+              </div>
+              <Button
+                className="w-full"
+                size="lg"
+                autoFocus
+                onClick={() => void resumeExam()}
+                disabled={resuming}
+              >
+                {resuming ? <Spinner className="size-4" /> : <Play />}
+                {resuming ? 'Resuming…' : 'Resume exam'}
+              </Button>
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={() => navigate('/')}
+                disabled={resuming}
+              >
+                Save &amp; leave
+              </Button>
+              <p className="text-xs text-muted-foreground">
+                You can close the app. The pause is stored, and the clock stays stopped until you
+                resume.
+              </p>
+            </CardContent>
+          </Card>
+        </main>
+      </div>
+    );
+  }
+
   if (expired && timerSubmitError) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-muted/30 px-4">
@@ -358,6 +480,16 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
             <Clock className="size-4" aria-hidden="true" />
             {formatClockFromMs(remaining)}
           </div>
+          <Button
+            variant="outline"
+            aria-label="Pause exam"
+            title="Pause exam"
+            onClick={() => setPauseConfirmOpen(true)}
+            disabled={submitting || pausing || expired}
+          >
+            <Pause />
+            <span className="hidden sm:inline">Pause</span>
+          </Button>
           <Button onClick={() => setConfirmOpen(true)} disabled={submitting}>
             <Send />
             Submit test
@@ -547,12 +679,36 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
               <ShieldAlert className="mt-0.5 size-4 shrink-0" />
               <p>
                 Answers are written to SQLite immediately. Refreshing or restarting the app does not
-                reset the deadline.
+                reset the deadline. Pausing stops the clock until you resume.
               </p>
             </CardContent>
           </Card>
         </aside>
       </main>
+
+      <AlertDialog open={pauseConfirmOpen} onOpenChange={setPauseConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Pause this exam?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The timer stops and your questions are hidden until you resume. Answers are already
+              saved on this device.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pausing}>Keep working</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={pausing}
+              onClick={(event) => {
+                event.preventDefault();
+                void pauseExam();
+              }}
+            >
+              {pausing ? 'Pausing…' : 'Pause exam'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>

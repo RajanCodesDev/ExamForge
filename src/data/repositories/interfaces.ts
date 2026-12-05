@@ -92,6 +92,16 @@ export interface SaveProgressInput {
   updatedAt: string;
 }
 
+export interface ResumeAttemptInput {
+  attemptId: string;
+  userId: string;
+  /** The pause instant this resume expects; guards against a double resume. */
+  expectedPausedAt: string;
+  deadlineAt: string;
+  pausedSeconds: number;
+  resumedAt: string;
+}
+
 export interface SubmitAttemptInput {
   result: AttemptResultRecord;
   submittedAt: string;
@@ -119,6 +129,10 @@ export interface AttemptRepository {
   getById(attemptId: string, userId: string): Promise<Attempt | null>;
   getContext(attemptId: string, userId: string): Promise<AttemptWithContext | null>;
   saveProgress(input: SaveProgressInput): Promise<void>;
+  /** Freezes the attempt; false when it is no longer in progress or already paused. */
+  pause(attemptId: string, userId: string, pausedAt: string): Promise<boolean>;
+  /** Applies the shifted deadline and clears the pause; false when the pause moved on. */
+  resume(input: ResumeAttemptInput): Promise<boolean>;
   submit(attemptId: string, userId: string, input: SubmitAttemptInput): Promise<void>;
   listHistory(userId: string): Promise<AttemptHistoryItem[]>;
   listHistoryPage(userId: string, query?: AttemptHistoryQuery): Promise<AttemptHistoryPage>;

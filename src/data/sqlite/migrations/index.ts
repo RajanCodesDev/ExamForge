@@ -251,6 +251,17 @@ const localProfilesAndIntegrity: string[] = [
    ON test_attempts (user_id, test_id) WHERE status = 'in_progress'`,
 ];
 
+/**
+ * Mid-exam pause support. `paused_at` marks a frozen attempt (NULL while running) and
+ * `paused_seconds` accumulates completed pause time so result "time taken" excludes it.
+ * The deadline is shifted forward on resume; existing attempts are untouched and default
+ * to a running, never-paused state.
+ */
+const attemptPauseSupport: string[] = [
+  `ALTER TABLE test_attempts ADD COLUMN paused_at TEXT`,
+  `ALTER TABLE test_attempts ADD COLUMN paused_seconds INTEGER NOT NULL DEFAULT 0 CHECK (paused_seconds >= 0)`,
+];
+
 export const migrations: Migration[] = [
   {
     version: 1,
@@ -261,6 +272,11 @@ export const migrations: Migration[] = [
     version: 2,
     name: 'local_profiles_and_attempt_integrity',
     statements: localProfilesAndIntegrity,
+  },
+  {
+    version: 3,
+    name: 'attempt_pause_support',
+    statements: attemptPauseSupport,
   },
 ];
 

@@ -147,6 +147,9 @@ Integrity rules enforced in SQL and services:
   role. New password accounts are ordinary local profiles; legacy role values remain readable.
 - Submission writes the attempt status and result in one transaction with a
   `WHERE status='in_progress'` guard; `attempt_results.attempt_id` is unique.
+- Pausing writes `test_attempts.paused_at` under the same in-progress guard; the deadline
+  is frozen, not rewritten. Resuming conditionally clears it and shifts `deadline_at`
+  forward by the pause duration, accumulating whole paused seconds for result time.
 
 ## 5. Test format and versioning
 
@@ -235,11 +238,21 @@ platform-specific follow-up work.
 2. Every response action calls `saveAnswer`, which upserts the answer and visit/mark flags
    immediately and returns the persisted row.
 3. Navigation updates `current_question_index` and marks the target visited.
-4. Timer reads `deadline_at`; a 250 ms UI tick only formats the derived value. Expiry
-   triggers `submitAttempt('expired')` exactly once via a guarded transaction.
-5. Recovery loads the in-progress attempt on mount; expired attempts auto-submit.
-6. Submission computes the result from persisted snapshots and writes status + result
-   atomically. Submitted attempts cannot be updated.
+4. Pause drains the pending answer save, then writes `paused_at` in one guarded update. The
+   deadline stays untouched, the UI hides the questions, and the clock shows the remaining
+   time frozen at the pause instant. The state is persisted, so a reload or restart reopens
+   the paused screen rather than consuming exam time.
+5. Resume conditionally clears `paused_at`, shifts `deadline_at` forward by the pause
+   duration, and adds the whole paused seconds to `paused_seconds`. The timer then continues
+   from the same remaining time.
+6. Timer reads `deadline_at`; a 250 ms UI tick only formats the derived value. Expiry is
+   only evaluated while the attempt is running, and triggers `submitAttempt('timer')`
+   exactly once via a guarded transaction.
+7. Recovery loads the in-progress attempt on mount: paused attempts stay paused, while
+   expired running attempts auto-submit.
+8. Submission computes the result from persisted snapshots, excludes accumulated pause
+   time from `time_taken_seconds`, and writes status + result atomically. Submitted
+   attempts cannot be updated.
 
 Clock caveat: an offline user can change the device clock. The initial release derives
 time from the system clock and records `last_activity_at`; server-authoritative time is

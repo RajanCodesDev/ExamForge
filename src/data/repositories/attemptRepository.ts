@@ -20,6 +20,7 @@ import type {
   AttemptHistoryPage,
   AttemptHistoryQuery,
   AttemptRepository,
+  ResumeAttemptInput,
   SaveProgressInput,
   SubmitAttemptInput,
 } from './interfaces';
@@ -37,6 +38,8 @@ interface AttemptRow {
   submittedAt: string | null;
   submittedVia: string | null;
   timeTakenSeconds: number | null;
+  pausedAt: string | null;
+  pausedSeconds: number;
   currentQuestionIndex: number;
   lastActivityAt: string;
   createdAt: string;
@@ -144,6 +147,7 @@ const ATTEMPT_SELECT = `
          status, started_at AS startedAt, deadline_at AS deadlineAt,
          duration_seconds AS durationSeconds, submitted_at AS submittedAt,
          submitted_via AS submittedVia, time_taken_seconds AS timeTakenSeconds,
+         paused_at AS pausedAt, paused_seconds AS pausedSeconds,
          current_question_index AS currentQuestionIndex, last_activity_at AS lastActivityAt,
          created_at AS createdAt
   FROM test_attempts
@@ -166,6 +170,8 @@ function mapAttempt(row: AttemptRow): Attempt {
     submittedAt: row.submittedAt,
     submittedVia,
     timeTakenSeconds: row.timeTakenSeconds,
+    pausedAt: row.pausedAt,
+    pausedSeconds: row.pausedSeconds,
     currentQuestionIndex: row.currentQuestionIndex,
     lastActivityAt: row.lastActivityAt,
     createdAt: row.createdAt,
@@ -362,8 +368,9 @@ export class SqliteAttemptRepository implements AttemptRepository {
         sql: `INSERT INTO test_attempts
                 (id, user_id, test_id, test_version_id, status, started_at, deadline_at,
                  duration_seconds, submitted_at, submitted_via, time_taken_seconds,
+                 paused_at, paused_seconds,
                  current_question_index, last_activity_at, created_at)
-              VALUES (?, ?, ?, ?, 'in_progress', ?, ?, ?, NULL, NULL, NULL, ?, ?, ?)`,
+              VALUES (?, ?, ?, ?, 'in_progress', ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, ?, ?)`,
         params: [
           attempt.id,
           attempt.userId,
@@ -372,6 +379,8 @@ export class SqliteAttemptRepository implements AttemptRepository {
           attempt.startedAt,
           attempt.deadlineAt,
           attempt.durationSeconds,
+          attempt.pausedAt,
+          attempt.pausedSeconds,
           attempt.currentQuestionIndex,
           attempt.lastActivityAt,
           attempt.createdAt,
@@ -426,6 +435,7 @@ export class SqliteAttemptRepository implements AttemptRepository {
               a.status, a.started_at AS startedAt, a.deadline_at AS deadlineAt,
               a.duration_seconds AS durationSeconds, a.submitted_at AS submittedAt,
               a.submitted_via AS submittedVia, a.time_taken_seconds AS timeTakenSeconds,
+              a.paused_at AS pausedAt, a.paused_seconds AS pausedSeconds,
               a.current_question_index AS currentQuestionIndex,
               a.last_activity_at AS lastActivityAt, a.created_at AS createdAt,
               t.title AS testTitle, t.description AS testDescription, t.category AS testCategory,
@@ -541,6 +551,33 @@ export class SqliteAttemptRepository implements AttemptRepository {
     }
   }
 
+  async pause(attemptId: string, userId: string, pausedAt: string): Promise<boolean> {
+    const result = await this.db.execute(
+      `UPDATE test_attempts
+       SET paused_at = ?, last_activity_at = ?
+       WHERE id = ? AND user_id = ? AND status = 'in_progress' AND paused_at IS NULL`,
+      [pausedAt, pausedAt, attemptId, userId],
+    );
+    return (result.changes ?? 0) > 0;
+  }
+
+  async resume(input: ResumeAttemptInput): Promise<boolean> {
+    const result = await this.db.execute(
+      `UPDATE test_attempts
+       SET paused_at = NULL, deadline_at = ?, paused_seconds = ?, last_activity_at = ?
+       WHERE id = ? AND user_id = ? AND status = 'in_progress' AND paused_at = ?`,
+      [
+        input.deadlineAt,
+        input.pausedSeconds,
+        input.resumedAt,
+        input.attemptId,
+        input.userId,
+        input.expectedPausedAt,
+      ],
+    );
+    return (result.changes ?? 0) > 0;
+  }
+
   async submit(attemptId: string, userId: string, input: SubmitAttemptInput): Promise<void> {
     const { result, submittedAt, submittedVia, timeTakenSeconds } = input;
     const insert = {
@@ -635,6 +672,7 @@ export class SqliteAttemptRepository implements AttemptRepository {
               a.status, a.started_at AS startedAt, a.deadline_at AS deadlineAt,
               a.duration_seconds AS durationSeconds, a.submitted_at AS submittedAt,
               a.submitted_via AS submittedVia, a.time_taken_seconds AS timeTakenSeconds,
+              a.paused_at AS pausedAt, a.paused_seconds AS pausedSeconds,
               a.current_question_index AS currentQuestionIndex,
               a.last_activity_at AS lastActivityAt, a.created_at AS createdAt,
               t.title AS testTitle, t.description AS testDescription, t.category AS testCategory,

@@ -92,6 +92,10 @@ export interface Attempt {
   submittedAt: string | null;
   submittedVia: SubmissionReason | null;
   timeTakenSeconds: number | null;
+  /** Set while the exam is paused; the deadline is frozen until resume shifts it. */
+  pausedAt: string | null;
+  /** Completed pause time in whole seconds, excluded from the recorded time taken. */
+  pausedSeconds: number;
   currentQuestionIndex: number;
   lastActivityAt: string;
   createdAt: string;

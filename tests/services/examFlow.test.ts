@@ -227,8 +227,7 @@ describe('exam lifecycle', () => {
     expect(context.attempt.submittedVia).toBe('timer');
   });
 
-  it('auto-submits an expired attempt exactly once even under concurrent calls', async () => {
-    const started = await services.exam.startOrResume(student.id, generalTestId);
+  it('auto-submits an expired attempt exactly once even under concurrent calls', async () => {    const started = await services.exam.startOrResume(student.id, generalTestId);
     const now = Date.now();
     await driver.execute(
       `UPDATE test_attempts SET started_at = ?, deadline_at = ? WHERE id = ?`,
@@ -272,5 +271,69 @@ describe('exam lifecycle', () => {
       [started.attemptId],
     );
     expect(lateAnswer[0]?.answerJson).toBeNull();
+  });
+
+  it('freezes the deadline while paused and excludes paused time from the result', async () => {
+    const T0 = Date.parse('2026-12-04T09:00:00.000Z');
+    const isoAt = (offsetMs: number) => new Date(T0 + offsetMs).toISOString();
+    const started = await services.exam.startOrResume(student.id, generalTestId);
+    await driver.execute(
+      `UPDATE test_attempts SET started_at = ?, deadline_at = ? WHERE id = ?`,
+      [isoAt(0), isoAt(15 * 60_000), started.attemptId],
+    );
+
+    const paused = await services.exam.pause(student.id, started.attemptId, T0 + 120_000);
+    expect(paused.pausedAt).toBe(isoAt(120_000));
+    expect(paused.deadlineAt).toBe(isoAt(15 * 60_000));
+
+    // Reopening the app reads the pause from SQLite, not from component state.
+    const reopened = await services.exam.getAttempt(student.id, started.attemptId);
+    expect(reopened.attempt.pausedAt).toBe(isoAt(120_000));
+    expect(reopened.attempt.pausedSeconds).toBe(0);
+
+    const resumable = await services.exam.resumable(student.id);
+    expect(resumable.find((item) => item.attempt.id === started.attemptId)?.attempt.pausedAt).toBe(
+      isoAt(120_000),
+    );
+
+    // 180 seconds later the deadline moves forward by exactly the pause duration.
+    const resumed = await services.exam.resume(student.id, started.attemptId, T0 + 300_000);
+    expect(resumed.pausedAt).toBeNull();
+    expect(resumed.pausedSeconds).toBe(180);
+    expect(resumed.deadlineAt).toBe(isoAt(15 * 60_000 + 180_000));
+
+    const result = await services.exam.submit(
+      student.id,
+      started.attemptId,
+      'manual',
+      T0 + 480_000,
+    );
+    expect(result.timeTakenSeconds).toBe(300);
+    expect(result.unansweredCount).toBe(8);
+  });
+
+  it('refuses to pause an expired attempt and treats duplicate pause/resume calls as no-ops', async () => {
+    const T0 = Date.parse('2026-12-04T10:00:00.000Z');
+    const isoAt = (offsetMs: number) => new Date(T0 + offsetMs).toISOString();
+    const started = await services.exam.startOrResume(student.id, generalTestId);
+    await driver.execute(
+      `UPDATE test_attempts SET started_at = ?, deadline_at = ? WHERE id = ?`,
+      [isoAt(0), isoAt(10 * 60_000), started.attemptId],
+    );
+
+    await expect(
+      services.exam.pause(student.id, started.attemptId, T0 + 10 * 60_000),
+    ).rejects.toThrow(/time is up/i);
+
+    const firstPause = await services.exam.pause(student.id, started.attemptId, T0 + 60_000);
+    const secondPause = await services.exam.pause(student.id, started.attemptId, T0 + 90_000);
+    expect(secondPause.pausedAt).toBe(firstPause.pausedAt);
+
+    const firstResume = await services.exam.resume(student.id, started.attemptId, T0 + 120_000);
+    const secondResume = await services.exam.resume(student.id, started.attemptId, T0 + 300_000);
+    expect(secondResume.deadlineAt).toBe(firstResume.deadlineAt);
+    expect(secondResume.pausedSeconds).toBe(firstResume.pausedSeconds);
+
+    await services.exam.submit(student.id, started.attemptId, 'manual', T0 + 150_000);
   });
 });
