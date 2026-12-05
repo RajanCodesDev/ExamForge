@@ -113,7 +113,10 @@ try {
   await page.getByRole('link', { name: 'Test library', exact: true }).click();
   await page.getByRole('heading', { name: 'Test library' }).waitFor({ timeout: 30_000 });
   await page.getByRole('link', { name: 'Details' }).first().click();
-  await page.getByRole('heading', { name: 'General Knowledge Sampler' }).waitFor({ timeout: 30_000 });
+  await page
+    .getByRole('heading', { name: 'General Knowledge Sampler' })
+    .first()
+    .waitFor({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Start test' }).click();
   await page.getByRole('button', { name: 'Submit test' }).first().waitFor({ timeout: 30_000 });
   await page.locator('input[type="radio"]').first().check();

@@ -2,7 +2,7 @@
 
 All notable changes to ExamForge are recorded here. This project follows semantic versioning.
 
-## Unreleased
+## 1.2.0 — 2026-12-05
 
 ### Added
 

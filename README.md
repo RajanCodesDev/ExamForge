@@ -1,4 +1,4 @@
-# ExamForge 1.0.0
+# ExamForge 1.2.0
 
 ExamForge is an offline-first examination platform built with React 19, TypeScript, Vite, and
 SQLite. It runs as an installable PWA, a Windows/Linux Electron desktop app, and a Capacitor
@@ -150,18 +150,18 @@ Notes:
 
 ## Builds and release
 
-Verified 1.0.0 artifacts are under `release/` (ignored by Git):
+Verified 1.2.0 artifacts are under `release/` (ignored by Git):
 
 | Target | Artifact |
 |---|---|
-| Windows | `release/ExamForge-1.0.0-Setup.exe` (NSIS) |
-| Linux | `release/ExamForge-1.0.0.AppImage`, `release/ExamForge-1.0.0.deb` |
-| Android | `release/android/ExamForge-1.0.0-release.apk`, `.aab` |
-| PWA | `dist/` served over HTTPS (or localhost) |
+| Windows | `release/ExamForge-1.2.0-Setup.exe` (NSIS) |
+| Linux | `release/ExamForge-1.2.0.AppImage`, `release/ExamForge-1.2.0.deb` |
+| Android | `release/ExamForge-1.2.0-release.apk`, `release/ExamForge-1.2.0-release.aab` |
+| PWA | `release/ExamForge-1.2.0-PWA.zip` (or `dist/` over HTTPS/localhost) |
 
 The tagged release is published at
-[`v1.0.0`](https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.0.0) with the five
-binaries and `SHA256SUMS-1.0.0.txt` attached. Exact checksums, installation notes, and
+[`v1.2.0`](https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.2.0) with the six
+binaries and `SHA256SUMS-1.2.0.txt` attached. Exact checksums, installation notes, and
 per-target verification evidence are in [`docs/RELEASE.md`](docs/RELEASE.md). Toolchain
 instructions live in [`docs/BUILD.md`](docs/BUILD.md).
 

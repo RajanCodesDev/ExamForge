@@ -1,6 +1,6 @@
 # Building and packaging ExamForge
 
-This guide records the commands and toolchains that produced the verified 1.1.0 local artifacts.
+This guide records the commands and toolchains that produced the verified 1.2.0 local artifacts.
 All commands run from the repository root. Install dependencies once with `npm ci`.
 
 ## Prerequisites
@@ -69,7 +69,7 @@ timings are in [`TESTING.md`](TESTING.md).
 npm run package:win
 ```
 
-Artifact: `release/ExamForge-1.0.0-Setup.exe` (NSIS, per-user, selectable install directory)
+Artifact: `release/ExamForge-1.2.0-Setup.exe` (NSIS, per-user, selectable install directory)
 plus `release/win-unpacked/`.
 
 Packaged smoke test:
@@ -99,12 +99,12 @@ node node_modules/electron/install.js     # if npm blocked the Electron postinst
 npm run package:linux
 ```
 
-Artifacts: `release/ExamForge-1.0.0.AppImage` and `release/ExamForge-1.0.0.deb`.
+Artifacts: `release/ExamForge-1.2.0.AppImage` and `release/ExamForge-1.2.0.deb`.
 
-Checks used for 1.0.0:
+Checks used for 1.2.0:
 
 ```bash
-dpkg-deb -f release/ExamForge-1.0.0.deb Package Version Maintainer Homepage
+dpkg-deb -f release/ExamForge-1.2.0.deb Package Version Maintainer Homepage
 ./release/linux-unpacked/examforge          # applies migrations, then opens the window
 ```
 

@@ -71,7 +71,7 @@ export const exampleResultExport: ResultExport = resultExportSchema.parse({
   exportSchemaVersion: '1.0',
   exportType: 'examforge-result',
   exportedAt: '2026-12-04T09:30:00.000Z',
-  application: { name: 'ExamForge', version: '1.1.0' },
+  application: { name: 'ExamForge', version: '1.2.0' },
   user: { username: 'shivendra' },
   test: {
     id: 'sample-basic',

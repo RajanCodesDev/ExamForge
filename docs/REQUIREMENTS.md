@@ -206,9 +206,10 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Setup, development, production, Windows/Linux/Android/PWA build docs (`README.md`,
       `docs/BUILD.md`, `docs/RELEASE.md`)
 - [x] Test docs, automated suite, environment config, Git-ready structure (`README.md`,
-      `docs/TESTING.md`, 112 unit/integration tests, 12 E2E tests, perf harness)
+      `docs/TESTING.md`, 146 unit/integration tests, 14 E2E tests, perf harness)
 - [x] Docker only where appropriate (not desktop SQLite runtime)
 - [x] Phase reports (implemented/decisions/files/tests/results/issues/remaining; see
       `docs/PLAN.md` and `CHANGELOG.md`)
-- [x] Published GitHub release `v1.0.0` with Windows, Linux, and Android binaries plus
-      SHA-256 checksums (`https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.0.0`)
+- [x] Published GitHub releases `v1.0.0`, `v1.1.0`, and `v1.2.0` with Windows, Linux, Android,
+      and PWA artifacts plus SHA-256 checksums
+      (`https://github.com/RajanCodesDev/ExamForge/releases`)

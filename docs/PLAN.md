@@ -489,6 +489,20 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
   build, Android debug build. Commit `7fdf3f4`.
 - Known gap: a real third-party provider smoke run on each platform is still manual.
 
+### 1.2.0 release — 2026-12-05
+
+- Version bumped to `1.2.0` in `package.json`, the Android `versionCode` 3 / `versionName`
+  1.2.0, and the help result example.
+- Artifacts built and hashed: Windows NSIS, Linux AppImage/`.deb`, signed Android APK/AAB,
+  PWA zip, and `SHA256SUMS-1.2.0.txt`; exact digests and install notes are in
+  [`RELEASE.md`](RELEASE.md), and the annotated `v1.2.0` tag points at this release.
+- Verification: typecheck, lint, 20 Vitest files / 146 tests, 14 E2E tests, web/desktop builds,
+  Windows packaged smoke (12 checks), Linux packaging under WSL2, Android `assembleRelease`
+  `bundleRelease assembleDebug` with APK v2 and AAB signature verification.
+- Release tooling fix: the Windows packaged smoke test now scopes the library heading locator
+  so a test that appears in both "Your Tests" and "Global Library" no longer triggers a strict
+  mode violation.
+
 ## Context and token discipline
 
 1. Load only the skill routed by the task (`AGENTS.md` table). Read `SKILL.md`; open only
