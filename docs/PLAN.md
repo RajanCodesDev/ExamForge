@@ -493,6 +493,7 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
 | `test(data): update backup evidence for schema v2` | 1.1 migration evidence | verified — `5a1ba58`, backup test + typecheck |
 | `feat(backup): add snapshots and validated restore flow` | 1.1 portability, export schema, audit fixes | verified — `e9749e6`, 116 tests + typecheck/lint + web/desktop/Android debug builds |
 | `feat(ui): open library and import to every local profile` | 1.1 deferred administration and native verification | verified — `3eb0cbd`, 117 tests + 12 E2E + 11 Android smoke checks |
+| `feat(exam): add pause and resume for in-progress attempts` | 1.1 pause/resume | verified — `82b20d0`, schema v3 + 121 Vitest + 13 E2E + typecheck/lint |
 
 ## Open decisions / follow-ups
 
