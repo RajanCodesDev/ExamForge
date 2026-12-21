@@ -41,6 +41,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const driver = await createPlatformDriver();
+        if (cancelled) return;
         activeDriver = driver;
         const services = await createAppServices(driver);
         if (!cancelled) {
@@ -50,9 +51,6 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
             void services.backup.createSnapshot('periodic').catch(() => undefined);
           }, 15 * 60 * 1000);
           window.addEventListener('beforeunload', snapshotOnExit);
-        } else {
-          await driver.close();
-          activeDriver = undefined;
         }
       } catch (error) {
         if (!cancelled) setState({ status: 'error', message: errorMessage(error) });

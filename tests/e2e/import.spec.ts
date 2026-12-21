@@ -132,6 +132,7 @@ test.describe('versioned import, export, and archive', () => {
 
     const v2 = structuredClone(v1);
     v2.version = 2;
+    v2.version = 2;
     const firstQuestion = v2.sections[0]?.questions[0];
     if (!firstQuestion) throw new Error('The sample has no question');
     firstQuestion.prompt = `${firstQuestion.prompt}\n\nUpdated wording for version two.`;

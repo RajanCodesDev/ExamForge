@@ -108,6 +108,14 @@ export interface ResumeAttemptInput {
   resumedAt: string;
 }
 
+export interface ExtendAttemptTimeInput {
+  attemptId: string;
+  userId: string;
+  deadlineAt: string;
+  durationSeconds: number;
+  extendedAt: string;
+}
+
 export interface SubmitAttemptInput {
   result: AttemptResultRecord;
   submittedAt: string;
@@ -139,6 +147,8 @@ export interface AttemptRepository {
   pause(attemptId: string, userId: string, pausedAt: string): Promise<boolean>;
   /** Applies the shifted deadline and clears the pause; false when the pause moved on. */
   resume(input: ResumeAttemptInput): Promise<boolean>;
+  /** Extends the attempt deadline and allotted duration; false when no longer in progress. */
+  extendTime(input: ExtendAttemptTimeInput): Promise<boolean>;
   submit(attemptId: string, userId: string, input: SubmitAttemptInput): Promise<void>;
   listHistory(userId: string): Promise<AttemptHistoryItem[]>;
   listHistoryPage(userId: string, query?: AttemptHistoryQuery): Promise<AttemptHistoryPage>;

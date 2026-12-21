@@ -15,6 +15,7 @@ test-results/
 *.db
 *.db-journal
 *.db-wal
+data/
 backups/
 .idea/
 .DS_Store

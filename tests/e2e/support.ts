@@ -127,7 +127,9 @@ export async function importDefinition(
 }
 
 export async function openTest(page: Page, title: string): Promise<void> {
-  await page.getByRole('link', { name: 'Test library' }).click();
+  // The sidebar "Test library" link has data-discover="true"; the main content
+  // link does not, so we target the sidebar version using exact name match.
+  await page.getByRole('link', { name: 'Test library', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Test library' })).toBeVisible();
   // The library lists a test in Your Tests and again in Global Library; open the
   // first (user-owned) card so the heading wait below is unambiguous.

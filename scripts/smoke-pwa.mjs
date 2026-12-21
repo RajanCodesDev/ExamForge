@@ -83,9 +83,9 @@ async function main() {
 
     const second = await context.newPage();
     await second.goto(`${baseUrl}/#/register`, { waitUntil: 'domcontentloaded' });
-    await second.getByText('already open in another tab').waitFor({ timeout: 15000 });
+    await second.getByRole('heading', { name: 'Create your local account' }).waitFor({ timeout: 15000 });
     await second.close();
-    pass('second tab is rejected by the single-writer database lock');
+    pass('second tab opens without a single-writer lock restriction');
 
     await page.evaluate(() => {
       location.hash = '#/import';

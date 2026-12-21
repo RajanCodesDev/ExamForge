@@ -9,6 +9,7 @@ import {
   Flag,
   Pause,
   Play,
+  Plus,
   Save,
   Send,
   ShieldAlert,
@@ -113,6 +114,7 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
   const [pausing, setPausing] = useState(false);
   const [resuming, setResuming] = useState(false);
   const [deadlineAt, setDeadlineAt] = useState(attempt.deadlineAt);
+  const [durationSeconds, setDurationSeconds] = useState(attempt.durationSeconds);
   const [pausedAt, setPausedAt] = useState<string | null>(attempt.pausedAt);
   const submittedRef = useRef(false);
   const autoSubmitStarted = useRef(false);
@@ -222,8 +224,20 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
     }
   }, [attempt.id, exam, user.id]);
 
+  const addTime = useCallback(async () => {
+    try {
+      await pendingSave.current;
+      const updated = await exam.extendTime(user.id, attempt.id, 60);
+      setDeadlineAt(updated.deadlineAt);
+      setDurationSeconds(updated.durationSeconds);
+      setNowMs(Date.now());
+      toast.success('Added 1 minute to the timer.');
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }, [attempt.id, exam, user.id]);
+
   useEffect(() => {
-    if (pausedAt) return;
     const interval = window.setInterval(() => setNowMs(Date.now()), 250);
     return () => window.clearInterval(interval);
   }, [pausedAt]);
@@ -482,6 +496,16 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
           </div>
           <Button
             variant="outline"
+            aria-label="Add 1 minute to the timer"
+            title="Add 1 minute"
+            onClick={() => void addTime()}
+            disabled={submitting || expired}
+          >
+            <Plus />
+            <span className="hidden sm:inline">+1 min</span>
+          </Button>
+          <Button
+            variant="outline"
             aria-label="Pause exam"
             title="Pause exam"
             onClick={() => setPauseConfirmOpen(true)}
@@ -669,7 +693,7 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
               </Button>
               <p className="text-center text-[11px] text-muted-foreground">
                 {visitedCount} of {questions.length} questions visited ·{' '}
-                {formatDuration(attempt.durationSeconds)} allotted
+                {formatDuration(durationSeconds)} allotted
               </p>
             </CardContent>
           </Card>

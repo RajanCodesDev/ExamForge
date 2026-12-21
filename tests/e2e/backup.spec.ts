@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import JSZip from 'jszip';
 import initSqlJs from 'sql.js';
 import { expect, test } from '@playwright/test';
 import { account, importDefinition, makeDefinition, nav, register } from './support';
@@ -19,15 +20,21 @@ test('downloads a complete SQLite backup that reopens with app data intact', asy
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export backup' }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/^examforge-backup-.*\.sqlite$/);
+  expect(download.suggestedFilename()).toMatch(/^examforge-backup-.*\.zip$/);
 
   const downloadPath = await download.path();
   if (!downloadPath) throw new Error('The backup download has no local path');
   const bytes = readFileSync(downloadPath);
-  expect(bytes.subarray(0, 16).toString('utf8')).toBe('SQLite format 3\u0000');
+
+  // The backup is now a ZIP archive; verify the magic number and extract database.sqlite.
+  expect(bytes.subarray(0, 2).toString('utf8')).toBe('PK'); // ZIP magic
+
+  const zip = await JSZip.loadAsync(bytes);
+  const databaseBytes = await zip.file('database.sqlite')?.async('uint8array');
+  if (!databaseBytes) throw new Error('The backup ZIP does not contain database.sqlite');
 
   const SQL = await initSqlJs();
-  const restored = new SQL.Database(new Uint8Array(bytes));
+  const restored = new SQL.Database(databaseBytes);
   try {
     const users = restored.exec('SELECT username, role FROM users');
     expect(users[0]?.values).toEqual([[admin.username, 'student']]);

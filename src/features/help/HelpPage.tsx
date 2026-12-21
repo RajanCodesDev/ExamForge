@@ -565,10 +565,6 @@ export function HelpPage() {
                   first. Identical versions are intentionally a no-op.
                 </p>
                 <p>
-                  <strong className="text-foreground">The app says another tab owns the database:</strong>{' '}
-                  close other tabs of the same origin. The PWA allows one writer at a time.
-                </p>
-                <p>
                   <strong className="text-foreground">A restore was rejected:</strong> check that the
                   file came from this app, was not edited, and uses a schema version this app
                   supports. The current database is unchanged.

@@ -23,6 +23,7 @@ import type {
   ResumeAttemptInput,
   SaveProgressInput,
   SubmitAttemptInput,
+  ExtendAttemptTimeInput,
 } from './interfaces';
 import { nullableNumber, nullableString, parseJson, requireJson, toBoolean } from './rows';
 
@@ -573,6 +574,22 @@ export class SqliteAttemptRepository implements AttemptRepository {
         input.attemptId,
         input.userId,
         input.expectedPausedAt,
+      ],
+    );
+    return (result.changes ?? 0) > 0;
+  }
+
+  async extendTime(input: ExtendAttemptTimeInput): Promise<boolean> {
+    const result = await this.db.execute(
+      `UPDATE test_attempts
+       SET deadline_at = ?, duration_seconds = ?, last_activity_at = ?
+       WHERE id = ? AND user_id = ? AND status = 'in_progress'`,
+      [
+        input.deadlineAt,
+        input.durationSeconds,
+        input.extendedAt,
+        input.attemptId,
+        input.userId,
       ],
     );
     return (result.changes ?? 0) > 0;

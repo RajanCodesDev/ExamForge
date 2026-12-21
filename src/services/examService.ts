@@ -202,6 +202,40 @@ export class ExamService {
     return { ...attempt, pausedAt: null, deadlineAt, pausedSeconds, lastActivityAt: resumedAt };
   }
 
+  async extendTime(
+    userId: string,
+    attemptId: string,
+    addedSeconds: number = 60,
+    nowMs: number = Date.now(),
+  ): Promise<Attempt> {
+    const attempt = await this.attempts.getById(attemptId, userId);
+    if (!attempt) throw new NotFoundError('That attempt could not be found');
+    if (attempt.status !== 'in_progress') throw new AlreadySubmittedError();
+
+    const deadlineMs = Date.parse(attempt.deadlineAt);
+    if (Number.isNaN(deadlineMs)) {
+      throw new AppError('The stored deadline is invalid', 'attempt_corrupt');
+    }
+
+    const deadlineAt = isoAt(deadlineMs + Math.max(0, Math.floor(addedSeconds)) * 1_000);
+    const durationSeconds = attempt.durationSeconds + Math.max(0, Math.floor(addedSeconds));
+    const extendedAt = isoAt(nowMs);
+
+    const changed = await this.attempts.extendTime({
+      attemptId,
+      userId,
+      deadlineAt,
+      durationSeconds,
+      extendedAt,
+    });
+    if (!changed) {
+      const latest = await this.attempts.getById(attemptId, userId);
+      if (!latest) throw new NotFoundError('That attempt could not be found');
+      if (latest.status !== 'in_progress') throw new AlreadySubmittedError();
+      return latest;
+    }
+    return { ...attempt, deadlineAt, durationSeconds, lastActivityAt: extendedAt };
+  }
   async submit(
     userId: string,
     attemptId: string,
