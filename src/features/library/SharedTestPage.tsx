@@ -157,7 +157,7 @@ export function SharedTestPage() {
                 <p className="mt-2 text-sm text-muted-foreground">{section.description}</p>
               ) : null}
               <p className="mt-2 text-xs text-muted-foreground">
-                {section.questions.reduce((sum, question) => sum + question.marks, 0)} marks
+                {section.questions.reduce((sum: number, question: { marks: number }) => sum + question.marks, 0)} marks
               </p>
             </div>
           ))}

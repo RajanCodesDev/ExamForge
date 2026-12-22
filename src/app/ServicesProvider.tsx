@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { errorMessage } from '@/domain/errors';
-import { createPlatformDriver } from '@/platform/createDriver';
-import type { SqlDriver } from '@/data/driver';
+import { createClient } from '@supabase/supabase-js';
+import { resolveCloudConfig } from '@/config/cloud';
 import { createAppServices, type AppServices } from '@/services';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -32,25 +32,16 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    let activeDriver: SqlDriver | undefined;
-    let snapshotTimer: number | undefined;
     let activeServices: AppServices | undefined;
-    const snapshotOnExit = () => {
-      if (activeServices) void activeServices.backup.createSnapshot('post-operation').catch(() => undefined);
-    };
     (async () => {
       try {
-        const driver = await createPlatformDriver();
-        if (cancelled) return;
-        activeDriver = driver;
-        const services = await createAppServices(driver);
+        const config = resolveCloudConfig();
+        if (!config) throw new Error('Supabase is not configured');
+        const client = createClient(config.url, config.anonKey);
+        const services = await createAppServices(client);
         if (!cancelled) {
           activeServices = services;
           setState({ status: 'ready', services });
-          snapshotTimer = window.setInterval(() => {
-            void services.backup.createSnapshot('periodic').catch(() => undefined);
-          }, 15 * 60 * 1000);
-          window.addEventListener('beforeunload', snapshotOnExit);
         }
       } catch (error) {
         if (!cancelled) setState({ status: 'error', message: errorMessage(error) });
@@ -58,13 +49,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
     })();
     return () => {
       cancelled = true;
-      if (snapshotTimer !== undefined) window.clearInterval(snapshotTimer);
-      window.removeEventListener('beforeunload', snapshotOnExit);
-      if (activeDriver) {
-        const driver = activeDriver;
-        activeDriver = undefined;
-        void driver.close();
-      }
+      void activeServices;
     };
   }, []);
 
@@ -76,9 +61,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
         </div>
         <div className="space-y-2">
           <h1 className="text-xl font-semibold">Starting ExamForge</h1>
-          <p className="text-sm text-muted-foreground">
-            Opening the database and applying migrations…
-          </p>
+          <p className="text-sm text-muted-foreground">Connecting to Supabase…</p>
         </div>
         <div className="flex justify-center">
           <Spinner className="size-5" />
@@ -93,9 +76,6 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
         <div role="alert" className="space-y-3">
           <h1 className="text-xl font-semibold">ExamForge could not start</h1>
           <p className="text-sm text-muted-foreground">{state.message}</p>
-          <p className="text-xs text-muted-foreground">
-            Nothing was deleted. Check that this browser or device allows storage, then reload.
-          </p>
         </div>
         <Button onClick={() => window.location.reload()}>Reload application</Button>
       </BootScreen>

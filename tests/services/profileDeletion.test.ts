@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createAppServices } from '@/services';
-import { createMemoryDriver } from '../helpers/sqlite';
+import { createMemoryDriver } from '../helpers/pglite';
 
 describe('profile deletion', () => {
   it('hides the profile, frees its username, and keeps other profiles intact', async () => {

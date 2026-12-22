@@ -1,45 +1,46 @@
-import type { SqlDriver } from '@/data/driver';
+import type { RpcClient } from '@/data/rpcClient';
 import type { SettingsRepository } from './interfaces';
-import { nowIso } from '@/lib/id';
 
-interface SettingRow {
-  valueJson: string;
-}
+const memory = new Map<string, unknown>();
 
-/**
- * Small key/value store backed by the existing `app_settings` table. Secrets never go
- * here: API keys live in the platform key store (OS encryption on desktop, device-local
- * browser storage elsewhere).
- */
-export class SqliteSettingsRepository implements SettingsRepository {
-  constructor(private readonly driver: SqlDriver) {}
+export class SupabaseSettingsRepository implements SettingsRepository {
+  constructor(_rpc?: RpcClient) {}
 
   async get<T>(key: string): Promise<T | null> {
-    const rows = await this.driver.select<SettingRow>(
-      'SELECT value_json AS valueJson FROM app_settings WHERE key = ?',
-      [key],
-    );
-    const raw = rows[0]?.valueJson;
-    if (raw === undefined) return null;
-    try {
-      return JSON.parse(raw) as T;
-    } catch {
+    if (!memory.has(key)) {
+      try {
+        const raw = globalThis.localStorage?.getItem(`examforge:setting:${key}`);
+        if (raw) {
+          const parsed = JSON.parse(raw) as T;
+          memory.set(key, parsed);
+          return parsed;
+        }
+      } catch {
+        // Ignore storage errors.
+      }
       return null;
     }
+    return (memory.get(key) as T) ?? null;
   }
 
   async set(key: string, value: unknown): Promise<void> {
-    await this.driver.execute(
-      `INSERT INTO app_settings (key, value_json, updated_at)
-       VALUES (?, ?, ?)
-       ON CONFLICT (key) DO UPDATE SET
-         value_json = excluded.value_json,
-         updated_at = excluded.updated_at`,
-      [key, JSON.stringify(value), nowIso()],
-    );
+    memory.set(key, value);
+    try {
+      globalThis.localStorage?.setItem(`examforge:setting:${key}`, JSON.stringify(value));
+    } catch {
+      // Ignore storage errors.
+    }
   }
 
   async remove(key: string): Promise<void> {
-    await this.driver.execute('DELETE FROM app_settings WHERE key = ?', [key]);
+    memory.delete(key);
+    try {
+      globalThis.localStorage?.removeItem(`examforge:setting:${key}`);
+    } catch {
+      // Ignore storage errors.
+    }
   }
 }
+
+export { SupabaseSettingsRepository as SqliteSettingsRepository };
+export { SupabaseSettingsRepository as PostgresSettingsRepository };

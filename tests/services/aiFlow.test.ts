@@ -1,14 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { WeakTopic } from '@/domain/analytics';
 import type { AiCompletionRequest, AiKeyStatus, AiTransport } from '@/domain/ai/types';
-import type { WebSqliteDriver } from '@/data/sqlite/webDriver';
-import { SqliteSettingsRepository } from '@/data/repositories/settingsRepository';
-import { SqliteTestRepository } from '@/data/repositories/testRepository';
-import { SqliteUserRepository } from '@/data/repositories/userRepository';
+// repositories imported lazily if needed
 import { AiService } from '@/services/aiService';
 import { createAppServices, type AppServices } from '@/services';
 import { TestService } from '@/services/testService';
-import { createMemoryDriver } from '../helpers/sqlite';
+import { createMemoryDriver } from '../helpers/pglite';
 
 class FakeTransport implements AiTransport {
   stored = false;
@@ -66,13 +63,12 @@ const weakTopics: WeakTopic[] = [
   },
 ];
 
-let driver: WebSqliteDriver;
 let services: AppServices;
 let transport: FakeTransport;
 let userId: string;
 
 beforeAll(async () => {
-  driver = await createMemoryDriver();
+  const driver = await createMemoryDriver();
   transport = new FakeTransport(generatedExam());
   services = await createAppServices(driver, { aiTransport: transport });
   const user = await services.auth.register({
@@ -174,9 +170,12 @@ describe('AI generation service', () => {
   });
 
   it('passes weak topics to the model when history exists', async () => {
-    const users = new SqliteUserRepository(driver);
-    const tests = new SqliteTestRepository(driver);
-    const settings = new SqliteSettingsRepository(driver);
+    const { SqliteUserRepository } = await import('@/data/repositories/userRepository');
+    const { SqliteTestRepository } = await import('@/data/repositories/testRepository');
+    const { SqliteSettingsRepository } = await import('@/data/repositories/settingsRepository');
+    const users = new SqliteUserRepository(services.rpc);
+    const tests = new SqliteTestRepository(services.rpc);
+    const settings = new SqliteSettingsRepository(services.rpc);
     const library = new TestService(tests, users);
     const weakTransport = new FakeTransport(generatedExam());
     await weakTransport.setKey('sk-test-1234567890');

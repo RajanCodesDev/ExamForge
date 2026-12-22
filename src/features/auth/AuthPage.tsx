@@ -50,7 +50,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
       } catch {
         list = [];
       }
-      if (cloudSync.isConfigured() && driver.restoreDatabase) {
+      if (cloudSync.isConfigured() && (driver as { restoreDatabase?: unknown }).restoreDatabase) {
         let restored = false;
         for (const profile of list) {
           try {

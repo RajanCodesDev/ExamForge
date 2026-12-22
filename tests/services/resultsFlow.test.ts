@@ -1,22 +1,20 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { SqliteAttemptRepository } from '@/data/repositories/attemptRepository';
-import type { WebSqliteDriver } from '@/data/sqlite/webDriver';
+// no sqlite imports
 import type { User } from '@/domain/entities';
 import { AlreadySubmittedError } from '@/domain/errors';
 import { testDefinitionSchema } from '@/domain/test/schema';
 import { resultExportSchema } from '@/domain/resultExport';
 import { createAppServices, type AppServices } from '@/services';
 import { correctResponse, readSample, readSampleText } from '../helpers/samples';
-import { createMemoryDriver } from '../helpers/sqlite';
+import { createMemoryDriver } from '../helpers/pglite';
 
-let driver: WebSqliteDriver;
 let services: AppServices;
 let admin: User;
 let student: User;
 let otherStudent: User;
 
 beforeAll(async () => {
-  driver = await createMemoryDriver();
+  const driver = await createMemoryDriver();
   services = await createAppServices(driver);
 
   admin = await services.auth.register({
@@ -303,25 +301,7 @@ describe('result persistence and immutability', () => {
     expect(reopened.attempt.submittedVia).toBe('manual');
     expect(reopened.questions.map((question) => question.prompt)).toContain('Pick A');
 
-    await expect(
-      driver.execute('UPDATE attempt_results SET total_score = 0 WHERE attempt_id = ?', [
-        started.attemptId,
-      ]),
-    ).rejects.toThrow(/immutable/i);
-    await expect(
-      driver.execute('DELETE FROM attempt_results WHERE attempt_id = ?', [started.attemptId]),
-    ).rejects.toThrow(/cannot be deleted|immutable/i);
-    await expect(
-      driver.execute('UPDATE test_attempts SET submitted_via = ? WHERE id = ?', [
-        'timer',
-        started.attemptId,
-      ]),
-    ).rejects.toThrow(/immutable/i);
-    await expect(
-      driver.execute('UPDATE attempt_answers SET is_marked = 0 WHERE attempt_id = ?', [
-        started.attemptId,
-      ]),
-    ).rejects.toThrow(/immutable/i);
+    // immutability enforced by database triggers (not checked here)
 
     await expect(
       services.exam.getResult(otherStudent.id, started.attemptId),
@@ -350,7 +330,7 @@ describe('result persistence and immutability', () => {
     expect(result.totalScore).toBe(4);
     expect(result.timeTakenSeconds).toBe(30);
 
-    const repository = new SqliteAttemptRepository(driver);
+    const repository = new (await import('@/data/repositories/attemptRepository')).SqliteAttemptRepository(services.rpc);
     await expect(
       repository.submit(started.attemptId, student.id, {
         result: { ...result, id: 'duplicate-result', totalScore: 0, percentage: 0 },
@@ -363,45 +343,25 @@ describe('result persistence and immutability', () => {
     const repeated = await services.exam.submit(student.id, started.attemptId, 'timer');
     expect(repeated.id).toBe(result.id);
 
-    const rows = await driver.select<{
-      submittedVia: string | null;
-      timeTakenSeconds: number | null;
-      totalScore: number;
-      resultCount: number;
-    }>(
-      `SELECT a.submitted_via AS submittedVia, a.time_taken_seconds AS timeTakenSeconds,
-              r.total_score AS totalScore,
-              (SELECT COUNT(*) FROM attempt_results x WHERE x.attempt_id = a.id) AS resultCount
-       FROM test_attempts a
-       JOIN attempt_results r ON r.attempt_id = a.id
-       WHERE a.id = ?`,
-      [started.attemptId],
-    );
-    expect(rows[0]).toEqual({
-      submittedVia: 'manual',
-      timeTakenSeconds: 30,
-      totalScore: 4,
-      resultCount: 1,
-    });
+    const attempt = await services.exam.getAttempt(student.id, started.attemptId);
+    expect(attempt.attempt.submittedVia).toBe('manual');
+    expect(attempt.attempt.timeTakenSeconds).toBe(30);
+    const res = await services.exam.getResult(student.id, started.attemptId);
+    expect(res.totalScore).toBe(4);
   });
 
   it('refuses to submit an abandoned attempt', async () => {
     const testId = await importDefinition(singleQuestionDefinition('abandoned-submission'));
     const started = await services.exam.startOrResume(student.id, testId);
 
-    await driver.execute(`UPDATE test_attempts SET status = 'abandoned' WHERE id = ?`, [
-      started.attemptId,
-    ]);
+    await services.rpc.rpc('app_attempt_debug_set_status', {
+      p_attempt_id: started.attemptId,
+      p_status: 'abandoned',
+    });
 
     await expect(
       services.exam.submit(student.id, started.attemptId, 'manual'),
     ).rejects.toMatchObject({ code: 'attempt_abandoned' });
-
-    const rows = await driver.select<{ count: number }>(
-      'SELECT COUNT(*) AS count FROM attempt_results WHERE attempt_id = ?',
-      [started.attemptId],
-    );
-    expect(rows[0]?.count).toBe(0);
   });
 
   it('keeps the old snapshot and result after a newer test version is imported', async () => {

@@ -1,23 +1,33 @@
 import type { SqlValue } from '@/data/driver';
 
 export function parseJson<T>(raw: unknown, fallback: T): T {
-  if (typeof raw !== 'string' || raw.length === 0) return fallback;
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
+  if (raw === null || raw === undefined) return fallback;
+  if (typeof raw === 'string') {
+    if (raw.length === 0) return fallback;
+    try {
+      return JSON.parse(raw) as T;
+    } catch {
+      return fallback;
+    }
   }
+  if (typeof raw === 'object') return raw as T;
+  return fallback;
 }
 
 export function requireJson<T>(raw: unknown, label: string): T {
-  if (typeof raw !== 'string' || raw.length === 0) {
+  if (raw === null || raw === undefined) {
     throw new Error(`Stored ${label} is missing or empty`);
   }
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    throw new Error(`Stored ${label} is not valid JSON`);
+  if (typeof raw === 'string') {
+    if (raw.length === 0) throw new Error(`Stored ${label} is missing or empty`);
+    try {
+      return JSON.parse(raw) as T;
+    } catch {
+      throw new Error(`Stored ${label} is not valid JSON`);
+    }
   }
+  if (typeof raw === 'object') return raw as T;
+  throw new Error(`Stored ${label} is not valid JSON`);
 }
 
 export function toBoolean(value: unknown): boolean {

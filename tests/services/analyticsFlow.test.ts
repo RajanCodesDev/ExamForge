@@ -1,11 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { WebSqliteDriver } from '@/data/sqlite/webDriver';
 import type { AttemptResultRecord, User } from '@/domain/entities';
 import type { QuestionSnapshot } from '@/domain/questions/shared';
 import { createDeadlineIso } from '@/domain/timer';
 import { createAppServices, type AppServices } from '@/services';
 import { correctResponse } from '../helpers/samples';
-import { createMemoryDriver } from '../helpers/sqlite';
+import { createMemoryDriver } from '../helpers/pglite';
 
 interface CompleteAttemptOptions {
   submittedAt: string;
@@ -24,14 +23,11 @@ async function completeAttempt(
   const startedAt =
     options.startedAt ?? new Date(Date.parse(options.submittedAt) - 60_000).toISOString();
 
-  await app.driver.execute(
-    'UPDATE test_attempts SET started_at = ?, deadline_at = ? WHERE id = ?',
-    [
-      startedAt,
-      createDeadlineIso(Date.parse(startedAt), context.attempt.durationSeconds),
-      started.attemptId,
-    ],
-  );
+  await app.rpc.rpc('app_attempt_debug_set_times', {
+    p_attempt_id: started.attemptId,
+    p_started_at: startedAt,
+    p_deadline_at: createDeadlineIso(Date.parse(startedAt), context.attempt.durationSeconds),
+  });
 
   for (const question of context.questions) {
     const answer = options.answer(question);
@@ -207,7 +203,6 @@ function localDate(iso: string): string {
 }
 
 describe('dashboard, analytics, and history over persisted results', () => {
-  let driver: WebSqliteDriver;
   let services: AppServices;
   let admin: User;
   let student: User;
@@ -223,7 +218,7 @@ describe('dashboard, analytics, and history over persisted results', () => {
   let inProgressAttemptId: string;
 
   beforeAll(async () => {
-    driver = await createMemoryDriver();
+    const driver = await createMemoryDriver();
     services = await createAppServices(driver);
 
     admin = await services.auth.register({
@@ -301,14 +296,11 @@ describe('dashboard, analytics, and history over persisted results', () => {
 
     const resumed = await services.exam.startOrResume(student.id, motionTestId);
     inProgressAttemptId = resumed.attemptId;
-    await driver.execute(
-      'UPDATE test_attempts SET started_at = ?, deadline_at = ? WHERE id = ?',
-      [
-        '2026-06-06T09:00:00.000Z',
-        '2026-06-06T09:10:00.000Z',
-        resumed.attemptId,
-      ],
-    );
+    await services.rpc.rpc('app_attempt_debug_set_times', {
+      p_attempt_id: resumed.attemptId,
+      p_started_at: '2026-06-06T09:00:00.000Z',
+      p_deadline_at: '2026-06-06T09:10:00.000Z',
+    });
   });
 
   it('builds dashboard metrics, recent attempts, resume points, and subject performance', async () => {
@@ -572,14 +564,13 @@ describe('dashboard, analytics, and history over persisted results', () => {
 });
 
 describe('history pagination with a larger result set', () => {
-  let driver: WebSqliteDriver;
   let services: AppServices;
   let admin: User;
   let student: User;
   let testId: string;
 
   beforeAll(async () => {
-    driver = await createMemoryDriver();
+    const driver = await createMemoryDriver();
     services = await createAppServices(driver);
     admin = await services.auth.register({
       username: 'pagination.admin',
@@ -613,10 +604,8 @@ describe('history pagination with a larger result set', () => {
   });
 
   it('returns stable, indexed pages with a total count', async () => {
-    const expected = await driver.select<{ id: string }>(
-      'SELECT id FROM test_attempts WHERE user_id = ? ORDER BY started_at DESC, id DESC',
-      [student.id],
-    );
+    const history = await services.exam.history(student.id);
+    const expected = history.map((item) => ({ id: item.attemptId }));
 
     const firstPage = await services.exam.historyPage(student.id, { limit: 10 });
     expect(firstPage).toMatchObject({ total: 27, limit: 10, offset: 0 });

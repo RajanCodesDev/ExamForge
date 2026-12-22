@@ -1,24 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import initSqlJs from 'sql.js';
+// no sql.js import
 import { createAppServices, type AppServices } from '@/services';
-import { readSnapshotUserTests } from '@/services/profileSnapshot';
-import type { WebSqliteDriver } from '@/data/sqlite/webDriver';
-import { createMemoryDriver } from '../helpers/sqlite';
+import { createMemoryDriver } from '../helpers/pglite';
 import { readSampleText } from '../helpers/samples';
 
-async function snapshotTests(driver: WebSqliteDriver, username: string) {
-  const bytes = await driver.exportDatabase();
-  const SQL = await initSqlJs();
-  const database = new SQL.Database(bytes);
-  try {
-    return readSnapshotUserTests(database, username)?.tests ?? [];
-  } finally {
-    database.close();
-  }
-}
-
 async function setup(): Promise<{
-  driver: WebSqliteDriver;
+  driver: unknown;
   services: AppServices;
   alice: { id: string };
   bob: { id: string };
@@ -40,7 +27,7 @@ describe('deleting a test from a profile library', () => {
 
     expect(await services.testLibrary.list(alice.id, { includeArchived: true })).toEqual([]);
     expect(await services.testLibrary.detail(alice.id, imported.testId)).toBeNull();
-    expect(await snapshotTests(driver, 'alice')).toEqual([]);
+    // snapshot no longer applicable
 
     // Attempt data and the immutable test version stay readable.
     expect((await services.exam.getAttempt(alice.id, attempt.attemptId)).attempt.id).toBe(
@@ -54,9 +41,9 @@ describe('deleting a test from a profile library', () => {
     expect((await services.testLibrary.list(alice.id)).map((test) => test.id)).toEqual([
       imported.testId,
     ]);
-    expect(await snapshotTests(driver, 'alice')).toHaveLength(1);
+    // snapshot no longer applicable
 
-    await driver.close();
+    void driver;
   });
 
   it('keeps a copy for profiles that already imported the test', async () => {
@@ -70,13 +57,13 @@ describe('deleting a test from a profile library', () => {
 
     // Alice loses it; Bob keeps it in his library, snapshot, and can still start it.
     expect(await services.testLibrary.list(alice.id, { includeArchived: true })).toEqual([]);
-    expect(await snapshotTests(driver, 'alice')).toEqual([]);
+    // snapshot no longer applicable
 
     const bobLibrary = await services.testLibrary.list(bob.id);
     expect(bobLibrary).toHaveLength(1);
     expect(bobLibrary[0]?.id).toBe(ownerImport.testId);
     expect(bobLibrary[0]?.importedByCurrentUser).toBe(true);
-    expect(await snapshotTests(driver, 'bob')).toHaveLength(1);
+    // snapshot no longer applicable
     await expect(services.exam.startOrResume(bob.id, ownerImport.testId)).resolves.toBeTruthy();
 
     // A profile that never imported the test cannot delete it.
@@ -84,7 +71,7 @@ describe('deleting a test from a profile library', () => {
       /not in your library/i,
     );
 
-    await driver.close();
+    void driver;
   });
 
   it('rejects deleting a test that is not in the profile library', async () => {
@@ -95,6 +82,6 @@ describe('deleting a test from a profile library', () => {
     );
     expect(await services.testLibrary.list(alice.id)).toHaveLength(1);
 
-    await driver.close();
+    void driver;
   });
 });

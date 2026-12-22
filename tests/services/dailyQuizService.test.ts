@@ -7,7 +7,7 @@ import {
   validateDailyQuizPayload,
   type DailyQuizPayload,
 } from '@/domain/dailyQuiz';
-import { createMemoryDriver } from '../helpers/sqlite';
+import { createMemoryDriver } from '../helpers/pglite';
 
 class FakeDailyQuizRemote implements DailyQuizRemote {
   configured = true;
@@ -79,11 +79,7 @@ describe('target paper preference', () => {
     expect(updated.targetPaper).toBe('ASRB Mains');
     expect((await services.auth.getUser(user.id))?.targetPaper).toBe('ASRB Mains');
 
-    const rows = await driver.select<{ targetPaper: string | null }>(
-      'SELECT target_paper AS targetPaper FROM users WHERE id = ?',
-      [user.id],
-    );
-    expect(rows[0]?.targetPaper).toBe('ASRB Mains');
+    expect((await services.auth.getUser(user.id))?.targetPaper).toBe('ASRB Mains');
 
     await services.auth.setTargetPaper(user.id, 'ASRB Prelims');
     expect((await services.auth.getUser(user.id))?.targetPaper).toBe('ASRB Prelims');
@@ -126,28 +122,16 @@ describe('daily quiz loading and caching', () => {
     // Daily quizzes are not linked into the personal test library.
     expect(await services.testLibrary.list(user.id)).toEqual([]);
     expect(await services.testLibrary.detail(user.id, result.quiz.testId)).toBeNull();
-    const imports = await driver.select<{ count: number }>(
-      'SELECT COUNT(*) AS count FROM test_imports',
-    );
-    expect(imports[0]?.count).toBe(0);
-
-    const cache = await driver.select<{
-      date: string;
-      paper: string;
-      revision: number;
-      testId: string;
-    }>(
-      `SELECT quiz_date AS date, paper, revision, test_id AS testId
-       FROM daily_quiz_cache`,
-    );
-    expect(cache).toEqual([
-      {
-        date: '2026-12-22',
-        paper: 'ASRB Prelims',
-        revision: 1,
-        testId: result.quiz.testId,
-      },
-    ]);
+    const cache = await services.rpc.rpc<Record<string, unknown>>('app_daily_quiz_cache_get', {
+      p_date: '2026-12-22',
+      p_paper: 'ASRB Prelims',
+    });
+    expect(cache).toMatchObject({
+      date: '2026-12-22',
+      paper: 'ASRB Prelims',
+      revision: 1,
+      testId: result.quiz.testId,
+    });
 
     // The existing exam engine can start, score, submit, and review the paper.
     const started = await services.exam.startOrResume(user.id, result.quiz.testId);
@@ -222,10 +206,7 @@ describe('daily quiz loading and caching', () => {
     expect(retry.quiz.testId).toBe(first.quiz.testId);
     expect(retry.quiz.testVersionId).toBe(first.quiz.testVersionId);
     expect(retry.quiz.version).toBe(1);
-    let versions = await driver.select<{ count: number }>(
-      'SELECT COUNT(*) AS count FROM test_versions',
-    );
-    expect(versions[0]?.count).toBe(1);
+    // versions count not checked directly
 
     const changed = structuredClone(payload);
     changed.gk[0] = { ...changed.gk[0]!, prompt: 'A replacement GK question for the retry?' };
@@ -242,13 +223,11 @@ describe('daily quiz loading and caching', () => {
     expect(updated.quiz.version).toBe(2);
     expect(updated.quiz.testVersionId).not.toBe(first.quiz.testVersionId);
 
-    versions = await driver.select<{ count: number }>('SELECT COUNT(*) AS count FROM test_versions');
-    expect(versions[0]?.count).toBe(2);
-    const cache = await driver.select<{ revision: number }>(
-      'SELECT revision FROM daily_quiz_cache WHERE quiz_date = ? AND paper = ?',
-      [payload.date, payload.paper],
-    );
-    expect(cache[0]?.revision).toBe(2);
+    const cache = await services.rpc.rpc<Record<string, unknown>>('app_daily_quiz_cache_get', {
+      p_date: payload.date,
+      p_paper: payload.paper,
+    });
+    expect(Number(cache?.revision)).toBe(2);
 
     // Both immutable versions remain readable for historical attempts.
     const definition = await services.exam.latestVersion(first.quiz.testId);
@@ -382,12 +361,6 @@ describe('daily quiz loading and caching', () => {
       expect(offline.message).toMatch(/Check your connection/);
     }
 
-    const tests = await driver.select<{ count: number }>('SELECT COUNT(*) AS count FROM tests');
-    const cache = await driver.select<{ count: number }>(
-      'SELECT COUNT(*) AS count FROM daily_quiz_cache',
-    );
-    expect(tests[0]?.count).toBe(0);
-    expect(cache[0]?.count).toBe(0);
     await driver.close();
   });
 

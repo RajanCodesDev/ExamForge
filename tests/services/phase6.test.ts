@@ -1,17 +1,16 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { WebSqliteDriver } from '@/data/sqlite/webDriver';
+// no sqlite driver
 import type { User } from '@/domain/entities';
 import type { LeaderboardRepository, LeaderboardRow } from '@/data/repositories/interfaces';
 import { AppError } from '@/domain/errors';
 import { createAppServices, type AppServices } from '@/services';
 import { LeaderboardService } from '@/services/leaderboardService';
-import { createMemoryDriver } from '../helpers/sqlite';
+import { createMemoryDriver } from '../helpers/pglite';
 
 const ADMIN_PASSWORD = 'AdminPass1!';
 const STUDENT_PASSWORD = 'StudentPass2!';
 const OTHER_PASSWORD = 'OtherPass3!';
 
-let driver: WebSqliteDriver;
 let services: AppServices;
 let admin: User;
 let student: User;
@@ -90,7 +89,7 @@ async function submitAttempt(
 }
 
 beforeAll(async () => {
-  driver = await createMemoryDriver();
+  const driver = await createMemoryDriver();
   services = await createAppServices(driver);
 
   admin = await services.auth.register({
@@ -151,11 +150,8 @@ describe('accounts and session identity', () => {
   });
 
   it('stores only a salted hash and gives the same generic login error for both failure modes', async () => {
-    const rows = await driver.select<{ passwordHash: string }>(
-      'SELECT password_hash AS passwordHash FROM users WHERE id = ?',
-      [admin.id],
-    );
-    const hash = rows[0]?.passwordHash ?? '';
+    const row = await services.rpc.rpc<Record<string, unknown>>('app_user_find_by_id', { p_id: admin.id });
+    const hash = String(row.passwordHash ?? '');
     expect(hash).toMatch(/^pbkdf2_sha256\$\d+\$/);
     expect(hash).not.toContain(ADMIN_PASSWORD);
 

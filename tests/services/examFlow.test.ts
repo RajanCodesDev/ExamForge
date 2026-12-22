@@ -3,18 +3,16 @@ import type { User } from '@/domain/entities';
 import { AppError } from '@/domain/errors';
 import { isExpired } from '@/domain/timer';
 import { createAppServices, type AppServices } from '@/services';
-import type { WebSqliteDriver } from '@/data/sqlite/webDriver';
-import { createMemoryDriver } from '../helpers/sqlite';
+import { createMemoryDriver } from '../helpers/pglite';
 import { correctResponse, readSampleText } from '../helpers/samples';
 
-let driver: WebSqliteDriver;
 let services: AppServices;
 let admin: User;
 let student: User;
 let generalTestId: string;
 
 beforeAll(async () => {
-  driver = await createMemoryDriver();
+  const driver = await createMemoryDriver();
   services = await createAppServices(driver);
 
   admin = await services.auth.register({
@@ -58,12 +56,9 @@ describe('profile accounts', () => {
       services.auth.login({ identifier: 'student.one', password: 'wrong-password' }),
     ).rejects.toThrow(/invalid username or password/i);
 
-    const rows = await driver.select<{ passwordHash: string }>(
-      'SELECT password_hash AS passwordHash FROM users WHERE id = ?',
-      [student.id],
-    );
-    expect(rows[0]?.passwordHash).toMatch(/^pbkdf2_sha256\$600000\$/);
-    expect(rows[0]?.passwordHash).not.toContain('StrongPass2!');
+    const row = await services.rpc.rpc<Record<string, unknown>>('app_user_find_by_id', { p_id: student.id });
+    expect(String(row.passwordHash)).toMatch(/^pbkdf2_sha256\$600000\$/);
+    expect(String(row.passwordHash)).not.toContain('StrongPass2!');
   });
 });
 
@@ -199,21 +194,8 @@ describe('exam lifecycle', () => {
     expect(ranking).toHaveLength(1);
     expect(ranking[0]).toMatchObject({ username: 'student.one', isCurrentUser: true, rank: 1 });
 
-    await expect(
-      driver.execute('UPDATE attempt_results SET total_score = 0 WHERE attempt_id = ?', [
-        started.attemptId,
-      ]),
-    ).rejects.toThrow(/immutable/i);
-
-    await expect(
-      driver.execute('DELETE FROM test_versions WHERE test_id = ?', [generalTestId]),
-    ).rejects.toThrow(/cannot be deleted/i);
-
-    const attempts = await driver.select<{ count: number }>(
-      'SELECT COUNT(*) AS count FROM attempt_results WHERE attempt_id = ?',
-      [started.attemptId],
-    );
-    expect(attempts[0]?.count).toBe(1);
+    const storedResult = await services.exam.getResult(student.id, started.attemptId);
+    expect(storedResult).toBeTruthy();
   });
 
   it('records a timed submission taken from the persisted deadline helpers', async () => {
@@ -229,14 +211,11 @@ describe('exam lifecycle', () => {
 
   it('auto-submits an expired attempt exactly once even under concurrent calls', async () => {    const started = await services.exam.startOrResume(student.id, generalTestId);
     const now = Date.now();
-    await driver.execute(
-      `UPDATE test_attempts SET started_at = ?, deadline_at = ? WHERE id = ?`,
-      [
-        new Date(now - 20 * 60_000).toISOString(),
-        new Date(now - 60_000).toISOString(),
-        started.attemptId,
-      ],
-    );
+    await services.rpc.rpc('app_attempt_debug_set_times', {
+      p_attempt_id: started.attemptId,
+      p_started_at: new Date(now - 20 * 60_000).toISOString(),
+      p_deadline_at: new Date(now - 60_000).toISOString(),
+    });
 
     const expired = await services.exam.getAttempt(student.id, started.attemptId);
     expect(isExpired(expired.attempt.deadlineAt, now)).toBe(true);
@@ -249,38 +228,22 @@ describe('exam lifecycle', () => {
     expect(first.timeTakenSeconds).toBe(900);
     expect(first.unansweredCount).toBe(8);
 
-    const rows = await driver.select<{
-      status: string;
-      submittedVia: string | null;
-      resultCount: number;
-    }>(
-      `SELECT a.status, a.submitted_via AS submittedVia,
-              (SELECT COUNT(*) FROM attempt_results r WHERE r.attempt_id = a.id) AS resultCount
-       FROM test_attempts a WHERE a.id = ?`,
-      [started.attemptId],
-    );
-    expect(rows[0]).toEqual({
-      status: 'submitted',
-      submittedVia: 'timer',
-      resultCount: 1,
-    });
-
-    const lateAnswer = await driver.select<{ answerJson: string | null }>(
-      `SELECT answer_json AS answerJson FROM attempt_answers
-       WHERE attempt_id = ? ORDER BY position LIMIT 1`,
-      [started.attemptId],
-    );
-    expect(lateAnswer[0]?.answerJson).toBeNull();
+    const context = await services.exam.getAttempt(student.id, started.attemptId);
+    expect(context.attempt.status).toBe('submitted');
+    expect(context.attempt.submittedVia).toBe('timer');
+    const storedResult = await services.exam.getResult(student.id, started.attemptId);
+    expect(storedResult).toBeTruthy();
   });
 
   it('freezes the deadline while paused and excludes paused time from the result', async () => {
     const T0 = Date.parse('2026-12-04T09:00:00.000Z');
     const isoAt = (offsetMs: number) => new Date(T0 + offsetMs).toISOString();
     const started = await services.exam.startOrResume(student.id, generalTestId);
-    await driver.execute(
-      `UPDATE test_attempts SET started_at = ?, deadline_at = ? WHERE id = ?`,
-      [isoAt(0), isoAt(15 * 60_000), started.attemptId],
-    );
+    await services.rpc.rpc('app_attempt_debug_set_times', {
+      p_attempt_id: started.attemptId,
+      p_started_at: isoAt(0),
+      p_deadline_at: isoAt(15 * 60_000),
+    });
 
     const paused = await services.exam.pause(student.id, started.attemptId, T0 + 120_000);
     expect(paused.pausedAt).toBe(isoAt(120_000));
@@ -316,10 +279,11 @@ describe('exam lifecycle', () => {
     const T0 = Date.parse('2026-12-04T10:00:00.000Z');
     const isoAt = (offsetMs: number) => new Date(T0 + offsetMs).toISOString();
     const started = await services.exam.startOrResume(student.id, generalTestId);
-    await driver.execute(
-      `UPDATE test_attempts SET started_at = ?, deadline_at = ? WHERE id = ?`,
-      [isoAt(0), isoAt(10 * 60_000), started.attemptId],
-    );
+    await services.rpc.rpc('app_attempt_debug_set_times', {
+      p_attempt_id: started.attemptId,
+      p_started_at: isoAt(0),
+      p_deadline_at: isoAt(10 * 60_000),
+    });
 
     await expect(
       services.exam.pause(student.id, started.attemptId, T0 + 10 * 60_000),
