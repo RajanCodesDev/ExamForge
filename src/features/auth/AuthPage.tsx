@@ -9,7 +9,12 @@ import { Spinner } from '@/components/ui/spinner';
 import { createProfileSchema, loginSchema, registerSchema } from '@/domain/auth';
 import { errorMessage } from '@/domain/errors';
 import type { User } from '@/domain/entities';
-import { writeSession } from '@/lib/session';
+import {
+  clearLastProfileId,
+  readLastProfileId,
+  writeLastProfileId,
+  writeSession,
+} from '@/lib/session';
 import { useAuthStore } from '@/stores/auth';
 
 type Mode = 'login' | 'register';
@@ -19,7 +24,8 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const signIn = useAuthStore((state) => state.signIn);
   const navigate = useNavigate();
   const location = useLocation();
-  const [profiles, setProfiles] = useState<User[]>([]);
+  const [lastProfile, setLastProfile] = useState<User | null>(null);
+  const [loadingLast, setLoadingLast] = useState(mode === 'login');
   const [selected, setSelected] = useState<User | null>(null);
   const [pin, setPin] = useState('');
   const [username, setUsername] = useState('');
@@ -39,22 +45,39 @@ export function AuthPage({ mode }: { mode: Mode }) {
   })();
 
   useEffect(() => {
+    if (mode !== 'login') return;
     let cancelled = false;
     (async () => {
-      let list: User[];
-      try {
-        list = await auth.listProfiles();
-      } catch {
-        list = [];
+      const lastId = readLastProfileId();
+      if (!lastId) {
+        if (!cancelled) {
+          setLastProfile(null);
+          setLoadingLast(false);
+        }
+        return;
       }
-      if (!cancelled) setProfiles(list);
+      try {
+        const user = await auth.getUser(lastId);
+        if (cancelled) return;
+        if (user) {
+          setLastProfile(user);
+        } else {
+          clearLastProfileId();
+          setLastProfile(null);
+        }
+      } catch {
+        if (!cancelled) setLastProfile(null);
+      } finally {
+        if (!cancelled) setLoadingLast(false);
+      }
     })();
     return () => {
       cancelled = true;
     };
-  }, [auth]);
+  }, [auth, mode]);
 
   function enter(user: User) {
+    writeLastProfileId(user.id);
     writeSession({ userId: user.id });
     signIn(user);
     navigate(destination, { replace: true });
@@ -126,7 +149,35 @@ export function AuthPage({ mode }: { mode: Mode }) {
     }
   }
 
-  const showPicker = mode === 'login' && !showLegacy && !createQuick && !selected;
+  function continueWithProfile(profile: User) {
+    setError(null);
+    if (!profile.passwordless) {
+      setIdentifier(profile.username);
+      setShowLegacy(true);
+      return;
+    }
+    if (!profile.hasPin) {
+      setBusy(true);
+      void auth
+        .unlock(profile.id)
+        .then(enter)
+        .catch((caught: unknown) => setError(errorMessage(caught)))
+        .finally(() => setBusy(false));
+      return;
+    }
+    setSelected(profile);
+    setPin('');
+  }
+
+  const showLoading = mode === 'login' && loadingLast;
+  const showLastProfile =
+    mode === 'login' && !loadingLast && !showLegacy && !createQuick && !selected && lastProfile !== null;
+  const showCreateQuick =
+    mode === 'login' &&
+    !loadingLast &&
+    !showLegacy &&
+    !selected &&
+    (createQuick || lastProfile === null);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
@@ -141,56 +192,43 @@ export function AuthPage({ mode }: { mode: Mode }) {
           </div>
         </div>
 
-        {showPicker ? (
+        {showLoading ? (
+          <Card>
+            <CardContent className="flex items-center justify-center gap-3 p-8 text-sm text-muted-foreground">
+              <Spinner />
+              <span>Checking your last profile...</span>
+            </CardContent>
+          </Card>
+        ) : showLastProfile && lastProfile ? (
           <Card>
             <CardHeader>
-              <CardTitle>Choose a profile</CardTitle>
+              <CardTitle>Welcome back</CardTitle>
               <CardDescription>
-                Select a profile to continue. Profiles keep attempts and analytics separate.
+                Continue with your last profile, or create another profile.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              {profiles.map((profile) => (
-                <Button
-                  key={profile.id}
-                  type="button"
-                  variant="outline"
-                  className="h-auto w-full justify-start gap-3 p-3"
-                  onClick={() => {
-                    setError(null);
-                    if (!profile.passwordless) {
-                      setIdentifier(profile.username);
-                      setShowLegacy(true);
-                      return;
-                    }
-                    if (!profile.hasPin) {
-                      setBusy(true);
-                      void auth
-                        .unlock(profile.id)
-                        .then(enter)
-                        .catch((caught: unknown) => setError(errorMessage(caught)))
-                        .finally(() => setBusy(false));
-                      return;
-                    }
-                    setSelected(profile);
-                    setPin('');
-                  }}
-                >
-                  <span className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    {profile.initials}
+              <Button
+                key={lastProfile.id}
+                type="button"
+                variant="outline"
+                className="h-auto w-full justify-start gap-3 p-3"
+                onClick={() => continueWithProfile(lastProfile)}
+              >
+                <span className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  {lastProfile.initials}
+                </span>
+                <span className="text-left">
+                  <span className="block font-medium">{lastProfile.username}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {!lastProfile.passwordless
+                      ? 'Password account'
+                      : lastProfile.hasPin
+                        ? 'PIN required'
+                        : 'Quick sign-in'}
                   </span>
-                  <span className="text-left">
-                    <span className="block font-medium">{profile.username}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {!profile.passwordless
-                        ? 'Password account'
-                        : profile.hasPin
-                          ? 'PIN required'
-                          : 'Quick sign-in'}
-                    </span>
-                  </span>
-                </Button>
-              ))}
+                </span>
+              </Button>
               {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
               <Button type="button" className="w-full" onClick={() => setCreateQuick(true)}>
                 <Plus /> Create a profile
@@ -200,7 +238,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
               </Button>
             </CardContent>
           </Card>
-        ) : createQuick ? (
+        ) : showCreateQuick ? (
           <Card>
             <CardHeader>
               <CardTitle>Create a profile</CardTitle>
@@ -213,13 +251,22 @@ export function AuthPage({ mode }: { mode: Mode }) {
                   <Input id="profile-username" value={username} onChange={(e) => setUsername(e.target.value)} minLength={3} maxLength={30} required autoFocus />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="profile-pin">PIN <span className="text-muted-foreground">(optional, 4â€“8 digits)</span></Label>
+                  <Label htmlFor="profile-pin">PIN <span className="text-muted-foreground">(optional, 4-8 digits)</span></Label>
                   <Input id="profile-pin" type="password" inputMode="numeric" value={profilePin} onChange={(e) => setProfilePin(e.target.value)} maxLength={8} />
                 </div>
                 {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
                 <Button className="w-full" disabled={busy}>{busy ? <Spinner /> : <UserRound />} Create profile</Button>
-                <Button type="button" variant="ghost" className="w-full" onClick={() => { setCreateQuick(false); setError(null); }}>Back</Button>
+                {lastProfile ? (
+                  <Button type="button" variant="ghost" className="w-full" onClick={() => { setCreateQuick(false); setError(null); }}>Back</Button>
+                ) : null}
+                <Button type="button" variant="ghost" className="w-full" onClick={() => { setShowLegacy(true); setError(null); }}>
+                  Sign in with a password account
+                </Button>
               </form>
+              <p className="mt-4 text-center text-sm text-muted-foreground">
+                Need a password account?{' '}
+                <Link className="text-primary underline" to="/register">Register</Link>
+              </p>
             </CardContent>
           </Card>
         ) : selected && mode === 'login' ? (
@@ -236,7 +283,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
                 </div>
                 {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
                 <Button className="w-full" disabled={busy}>{busy ? <Spinner /> : <LockKeyhole />} Continue</Button>
-                <Button type="button" variant="ghost" className="w-full" onClick={() => { setSelected(null); setError(null); }}>Choose another profile</Button>
+                <Button type="button" variant="ghost" className="w-full" onClick={() => { setSelected(null); setError(null); }}>Back</Button>
               </form>
             </CardContent>
           </Card>
@@ -271,7 +318,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
                 {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
                 <Button className="w-full" disabled={busy}>{busy ? <Spinner /> : <LockKeyhole />} {mode === 'register' ? 'Create account' : 'Sign in'}</Button>
               </form>
-              {mode === 'login' ? <Button variant="ghost" className="mt-3 w-full" onClick={() => setShowLegacy(false)}>Back to profiles</Button> : null}
+              {mode === 'login' ? <Button variant="ghost" className="mt-3 w-full" onClick={() => setShowLegacy(false)}>Back</Button> : null}
               <p className="mt-4 text-center text-sm text-muted-foreground">
                 {mode === 'login' ? 'Need a password account?' : 'Already registered?'}{' '}
                 <Link className="text-primary underline" to={mode === 'login' ? '/register' : '/login'}>

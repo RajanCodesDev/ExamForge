@@ -209,8 +209,6 @@ test('sends newly created quick profiles through paper onboarding before the das
   const username = 'e2e.daily.quick';
 
   await page.goto('/#/login');
-  await expect(page.getByRole('heading', { name: 'Choose a profile' })).toBeVisible();
-  await page.getByRole('button', { name: 'Create a profile' }).click();
   await expect(page.getByRole('heading', { name: 'Create a profile' })).toBeVisible();
   await page.getByLabel('Profile name').fill(username);
   await page.getByRole('button', { name: 'Create profile' }).click();

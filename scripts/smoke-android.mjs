@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+﻿import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
@@ -219,7 +219,7 @@ async function main() {
 
   await waitFor(
     cdp,
-    `document.body.innerText.includes('Welcome back') || document.body.innerText.includes('Choose a profile') || document.body.innerText.includes('Create password account')`,
+    `document.body.innerText.includes('Welcome back') || document.body.innerText.includes('Create a profile') || document.body.innerText.includes('Create password account')`,
     'sign-in screen',
   );
   pass('app launches to auth screen');

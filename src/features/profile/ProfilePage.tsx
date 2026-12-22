@@ -34,6 +34,7 @@ import { PageLoading, Spinner } from '@/components/ui/spinner';
 import { errorMessage } from '@/domain/errors';
 import { useAsync } from '@/hooks/useAsync';
 import { formatDate, formatPercent } from '@/lib/format';
+import { clearLastProfileId } from '@/lib/session';
 import { useCurrentUser, useAuthStore } from '@/stores/auth';
 
 export function ProfilePage() {
@@ -58,6 +59,7 @@ export function ProfilePage() {
     setDeleting(true);
     try {
       await auth.deleteProfile(user.id);
+      clearLastProfileId();
       toast.success('Profile deleted.');
       signOut();
       navigate('/login', { replace: true });

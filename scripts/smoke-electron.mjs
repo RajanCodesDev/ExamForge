@@ -1,4 +1,4 @@
-/* global window */
+﻿/* global window */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -44,7 +44,7 @@ async function launch() {
 let { app, page } = await launch();
 
 try {
-  await page.getByRole('heading', { name: 'Choose a profile' }).waitFor({ timeout: 30_000 });
+  await page.getByRole('heading', { name: 'Create a profile' }).waitFor({ timeout: 30_000 });
   record('packaged app launches to sign-in');
 
   const preferences = await app.evaluate(({ BrowserWindow }) => {
@@ -73,7 +73,7 @@ try {
   if (viewport.width < 800 || viewport.height < 500) {
     throw new Error(`Unexpected viewport after resize: ${JSON.stringify(viewport)}`);
   }
-  await page.getByRole('heading', { name: 'Choose a profile' }).waitFor();
+  await page.getByRole('heading', { name: 'Create a profile' }).waitFor();
   record('window resizes without losing the rendered app', JSON.stringify(viewport));
 
   await page.evaluate(() => {

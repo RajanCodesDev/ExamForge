@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+﻿import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { TestDefinition } from '../../src/domain/test/schema';
@@ -100,9 +100,10 @@ export async function signIn(
   paper: 'ASRB Prelims' | 'ASRB Mains' = 'ASRB Prelims',
 ): Promise<void> {
   await page.goto('/#/login');
-  const picker = page.getByRole('heading', { name: 'Choose a profile' });
-  if (await picker.isVisible()) {
-    await page.getByRole('button', { name: 'Sign in with a password account' }).click();
+  const passwordButton = page.getByRole('button', { name: 'Sign in with a password account' });
+  await passwordButton.waitFor({ state: 'visible', timeout: 10_000 }).catch(() => undefined);
+  if (await passwordButton.isVisible()) {
+    await passwordButton.click();
   }
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await page.getByLabel('Username or email').fill(identifier);
@@ -123,9 +124,10 @@ export async function attemptSignIn(
   password: string,
 ): Promise<void> {
   await page.goto('/#/login');
-  const picker = page.getByRole('heading', { name: 'Choose a profile' });
-  if (await picker.isVisible()) {
-    await page.getByRole('button', { name: 'Sign in with a password account' }).click();
+  const passwordButton = page.getByRole('button', { name: 'Sign in with a password account' });
+  await passwordButton.waitFor({ state: 'visible', timeout: 10_000 }).catch(() => undefined);
+  if (await passwordButton.isVisible()) {
+    await passwordButton.click();
   }
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await page.getByLabel('Username or email').fill(identifier);
@@ -135,7 +137,7 @@ export async function attemptSignIn(
 
 export async function signOut(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByRole('heading', { name: 'Choose a profile' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome back', exact: true })).toBeVisible();
 }
 
 export async function importDefinition(
