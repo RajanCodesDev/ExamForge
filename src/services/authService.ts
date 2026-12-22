@@ -109,6 +109,27 @@ export class AuthService {
     return toUser(stored);
   }
 
+  /**
+   * Unlocks a quick profile by username/email. Used when the last-profile shortcut is not
+   * available on this device, without exposing the full profile list.
+   */
+  async unlockByUsername(identifier: string, pin?: string): Promise<User> {
+    const stored = await this.users.findByUsernameOrEmail(identifier.trim());
+    if (!stored) throw new InvalidCredentialsError('Invalid profile name or PIN');
+    if (!stored.passwordless) {
+      throw new AppError(
+        'This profile uses a password. Sign in with its password.',
+        'password_required',
+      );
+    }
+    if (stored.pinHash) {
+      if (!pin) throw new AppError("Enter this profile's PIN to continue", 'pin_required');
+      const valid = await verifyPassword(pin, stored.pinHash);
+      if (!valid) throw new AppError('That PIN is incorrect', 'invalid_pin');
+    }
+    return toUser(stored);
+  }
+
   async setPin(userId: string, pin: string | null): Promise<void> {
     const stored = await this.users.findById(userId);
     if (!stored) throw new InvalidCredentialsError('Your account could not be found');

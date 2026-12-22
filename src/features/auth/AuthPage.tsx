@@ -37,6 +37,8 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showLegacy, setShowLegacy] = useState(mode === 'register');
+  const [showPinLogin, setShowPinLogin] = useState(false);
+  const [pinIdentifier, setPinIdentifier] = useState('');
   const [createQuick, setCreateQuick] = useState(false);
 
   const destination = (() => {
@@ -90,6 +92,23 @@ export function AuthPage({ mode }: { mode: Mode }) {
     setBusy(true);
     try {
       enter(await auth.unlock(selected.id, pin || undefined));
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function pinLogin(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    if (!pinIdentifier.trim()) {
+      setError('Enter your profile name');
+      return;
+    }
+    setBusy(true);
+    try {
+      enter(await auth.unlockByUsername(pinIdentifier, pin || undefined));
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -171,11 +190,18 @@ export function AuthPage({ mode }: { mode: Mode }) {
 
   const showLoading = mode === 'login' && loadingLast;
   const showLastProfile =
-    mode === 'login' && !loadingLast && !showLegacy && !createQuick && !selected && lastProfile !== null;
+    mode === 'login' &&
+    !loadingLast &&
+    !showLegacy &&
+    !showPinLogin &&
+    !createQuick &&
+    !selected &&
+    lastProfile !== null;
   const showCreateQuick =
     mode === 'login' &&
     !loadingLast &&
     !showLegacy &&
+    !showPinLogin &&
     !selected &&
     (createQuick || lastProfile === null);
 
@@ -236,6 +262,18 @@ export function AuthPage({ mode }: { mode: Mode }) {
               <Button type="button" variant="ghost" className="w-full" onClick={() => setShowLegacy(true)}>
                 Sign in with a password account
               </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="w-full"
+                onClick={() => {
+                  setPin('');
+                  setError(null);
+                  setShowPinLogin(true);
+                }}
+              >
+                Use another profile with a PIN
+              </Button>
             </CardContent>
           </Card>
         ) : showCreateQuick ? (
@@ -262,11 +300,73 @@ export function AuthPage({ mode }: { mode: Mode }) {
                 <Button type="button" variant="ghost" className="w-full" onClick={() => { setShowLegacy(true); setError(null); }}>
                   Sign in with a password account
                 </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="w-full"
+                  onClick={() => {
+                    setPin('');
+                    setError(null);
+                    setShowPinLogin(true);
+                  }}
+                >
+                  Use an existing profile with a PIN
+                </Button>
               </form>
               <p className="mt-4 text-center text-sm text-muted-foreground">
                 Need a password account?{' '}
                 <Link className="text-primary underline" to="/register">Register</Link>
               </p>
+            </CardContent>
+          </Card>
+        ) : showPinLogin && mode === 'login' ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Sign in with a profile name</CardTitle>
+              <CardDescription>
+                Enter an existing quick profile and its PIN. Profiles without a PIN can leave it
+                blank.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form className="space-y-4" onSubmit={pinLogin} noValidate>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pin-profile-name">Profile name</Label>
+                  <Input
+                    id="pin-profile-name"
+                    value={pinIdentifier}
+                    onChange={(e) => setPinIdentifier(e.target.value)}
+                    autoFocus
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pin-profile-pin">PIN</Label>
+                  <Input
+                    id="pin-profile-pin"
+                    type="password"
+                    inputMode="numeric"
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value)}
+                    maxLength={8}
+                  />
+                </div>
+                {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+                <Button className="w-full" disabled={busy}>
+                  {busy ? <Spinner /> : <LockKeyhole />} Continue
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="w-full"
+                  onClick={() => {
+                    setShowPinLogin(false);
+                    setError(null);
+                  }}
+                >
+                  Back
+                </Button>
+              </form>
             </CardContent>
           </Card>
         ) : selected && mode === 'login' ? (
