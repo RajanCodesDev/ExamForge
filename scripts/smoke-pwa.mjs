@@ -36,11 +36,11 @@ async function main() {
 
   try {
     await page.goto(`${baseUrl}/#/register`, { waitUntil: 'networkidle' });
-    await page.getByRole('heading', { name: 'Create your local account' }).waitFor();
-    await page.locator('#username').fill('pwa-tester');
+    await page.getByRole('heading', { name: 'Create password account' }).waitFor();
+    await page.locator('#identifier').fill('pwa-tester');
     await page.locator('#email').fill('pwa@example.test');
     await page.locator('#password').fill('Pwa-Smoke-Pass-1');
-    await page.locator('#confirmPassword').fill('Pwa-Smoke-Pass-1');
+    await page.locator('#confirm-password').fill('Pwa-Smoke-Pass-1');
     await page.getByRole('button', { name: 'Create account' }).click();
     await page.getByText('Welcome back, pwa-tester').waitFor();
     pass('fresh browser account registered on disposable origin');
@@ -83,9 +83,9 @@ async function main() {
 
     const second = await context.newPage();
     await second.goto(`${baseUrl}/#/register`, { waitUntil: 'domcontentloaded' });
-    await second.getByRole('heading', { name: 'Create your local account' }).waitFor({ timeout: 15000 });
+    await second.getByRole('heading', { name: 'Welcome back, pwa-tester' }).waitFor({ timeout: 15000 });
     await second.close();
-    pass('second tab opens without a single-writer lock restriction');
+    pass('second tab opens with the shared session');
 
     await page.evaluate(() => {
       location.hash = '#/import';
@@ -101,7 +101,7 @@ async function main() {
     await page.evaluate(() => {
       location.hash = '#/tests';
     });
-    await page.getByRole('link', { name: 'General Knowledge Sampler' }).click();
+    await page.getByRole('link', { name: 'General Knowledge Sampler' }).first().click();
     await page.getByRole('button', { name: 'Start test' }).click();
     await page.getByText('Question 1 of 8', { exact: true }).waitFor();
     await page.locator('input[type="radio"]').first().check();
@@ -124,15 +124,16 @@ async function main() {
 
     appendFileSync(path.join(process.cwd(), 'dist', 'sw.js'), `\n// pwa-smoke-update ${Date.now()}\n`);
     await page.evaluate(async () => {
+      globalThis.__pwaSmokeMarker = true;
       const registration = await navigator.serviceWorker.getRegistration();
       await registration?.update();
     });
-    await page.getByText('A new version of ExamForge is ready.').waitFor({ timeout: 30000 });
-    pass('service worker update detected and surfaced to the user');
-    await page.getByRole('button', { name: 'Reload' }).click();
+    await page.waitForFunction(() => globalThis.__pwaSmokeMarker === undefined, undefined, {
+      timeout: 30000,
+    });
     await page.getByText('Welcome back, pwa-tester').waitFor();
     await page.getByText('Resume an interrupted attempt').waitFor();
-    pass('post-update reload preserved the account and resumable attempt');
+    pass('auto-update reload preserved the account and resumable attempt');
 
     await page.getByRole('link', { name: 'Resume' }).click();
     await page.getByText('Question 2 of 8', { exact: true }).waitFor();
