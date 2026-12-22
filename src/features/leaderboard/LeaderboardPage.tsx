@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Medal, Trophy, Users } from 'lucide-react';
+import { Medal, Trophy } from 'lucide-react';
 import { useServices } from '@/app/ServicesProvider';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -48,19 +48,7 @@ export function LeaderboardPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Leaderboard"
-        description="Rankings between local accounts on this device. This is not a national or global leaderboard."
-      />
-
-      <div className="flex items-start gap-3 rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm">
-        <Users className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-        <p className="text-muted-foreground">
-          <span className="font-medium text-foreground">Local device only.</span> Rankings are
-          computed from attempt results stored in this device's SQLite database. No data is
-          synchronised to a server, and users on other devices are not included.
-        </p>
-      </div>
+      <PageHeader title="Leaderboard" description="Best results from recorded exam attempts." />
 
       <Card>
         <CardContent className="grid gap-3 p-4 md:grid-cols-5">
@@ -159,7 +147,7 @@ export function LeaderboardPage() {
         </p>
       ) : null}
 
-      {state.status === 'loading' ? <PageLoading label="Calculating local rankings…" /> : null}
+      {state.status === 'loading' ? <PageLoading label="Calculating rankings…" /> : null}
       {state.status === 'error' ? <ErrorPanel message={state.message} onRetry={reload} /> : null}
 
       {state.status === 'success' ? (
@@ -171,7 +159,7 @@ export function LeaderboardPage() {
                 Rankings
               </CardTitle>
               <CardDescription>
-                One best result per local account for the selected metric and filters.
+                One best result per account for the selected metric and filters.
               </CardDescription>
             </CardHeader>
             <CardContent className="p-0">
@@ -242,7 +230,7 @@ export function LeaderboardPage() {
           <EmptyState
             icon={Trophy}
             title="No ranked results yet"
-            description="Submit a completed attempt to appear on the local leaderboard. If filters are active, clear them to include all results."
+            description="Submit a completed attempt to appear on the leaderboard. If filters are active, clear them to include all results."
           />
         )
       ) : null}
