@@ -52,6 +52,14 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Per-profile test deletion (schema v5): removes the test from the deleting profile's
       library and cloud snapshot; other profiles' imported copies, immutable versions, attempts,
       and history remain; re-importing clears the tombstone
+- [x] Exam sections (`ASRB Prelims`, `ASRB Mains`, `NET English`, schema v6): library
+      metadata with filter buttons and per-card assignment, propagated through shared snapshots
+      without changing test versions or content hashes
+- [x] Import all tests from a searched username in one snapshot fetch: skips tests already in
+      the current profile's library, counts invalid shared definitions, and remaps conflicting
+      source IDs to unique local test IDs
+- [x] Per-card Delete test action menu and long-press multi-select with atomic bulk deletion;
+      attempts and results remain readable after deletion
 
 ## JSON system
 

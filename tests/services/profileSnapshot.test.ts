@@ -13,6 +13,10 @@ describe('profile snapshot test discovery', () => {
     const bob = await services.auth.createProfile({ username: 'bob', pin: '' });
     await services.testLibrary.import(readSampleText('general'), alice.id);
     await services.testLibrary.import(readSampleText('technical'), bob.id);
+    const aliceOnly = await services.testLibrary.list(alice.id);
+    const aliceImport = aliceOnly.find((test) => test.importedByCurrentUser);
+    if (!aliceImport) throw new Error('Expected Alice to have one imported test');
+    await services.testLibrary.setExam(alice.id, aliceImport.id, 'ASRB Prelims');
     const bytes = await driver.exportDatabase();
     const sampleId = (readSample('general') as { id: string }).id;
 
@@ -27,6 +31,7 @@ describe('profile snapshot test discovery', () => {
       expect(test?.questionCount).toBeGreaterThan(0);
       expect(test?.totalMarks).toBeGreaterThan(0);
       expect(test?.version).toBeGreaterThanOrEqual(1);
+      expect(test?.exam).toBe('ASRB Prelims');
       expect(JSON.parse(test!.definitionJson).id).toBe(sampleId);
 
       const bobTests = readSnapshotUserTests(database, 'bob');
@@ -60,7 +65,7 @@ describe('profile snapshot test discovery', () => {
     const first = await services.testLibrary.import(readSampleText('general'), alice.id);
     const second = await services.testLibrary.import(readSampleText('general'), bob.id);
 
-    expect(second.status).toBe('noop');
+    expect(second.status).toBe('imported');
     expect(second.testId).toBe(first.testId);
     const bobTests = await services.testLibrary.list(bob.id);
     expect(bobTests.find((test) => test.id === first.testId)?.importedByCurrentUser).toBe(true);

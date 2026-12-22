@@ -41,7 +41,7 @@ export function ImportPage() {
     setBusy(true);
     setResult(null);
     try {
-      setInspection(await testLibrary.inspect(value));
+      setInspection(await testLibrary.inspect(value, user.id));
     } catch (error) {
       toast.error(errorMessage(error));
       setInspection(null);
@@ -103,7 +103,10 @@ export function ImportPage() {
   }
 
   const preview = inspection?.ok ? inspection.preview : undefined;
-  const canImport = Boolean(preview) && inspection?.ok === true && !inspection.existingImport?.identical;
+  const alreadyImported =
+    inspection?.existingImport?.identical === true &&
+    inspection.existingImport.importedByCurrentUser;
+  const canImport = Boolean(preview) && inspection?.ok === true && !alreadyImported;
 
   return (
     <div className="space-y-6">
@@ -235,7 +238,9 @@ export function ImportPage() {
                 </ul>
               </div>
             ) : null}
-            {inspection?.ok && inspection.existingImport?.identical ? (
+            {inspection?.ok &&
+            inspection.existingImport?.identical &&
+            inspection.existingImport.importedByCurrentUser ? (
               <div className="rounded-lg border border-success/30 bg-success/10 p-4 text-sm">
                 <p className="flex items-center gap-2 font-medium text-success">
                   <CheckCircle2 className="size-4" />

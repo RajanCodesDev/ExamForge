@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState, ErrorPanel, PageHeader } from '@/components/ui/feedback';
 import { PageLoading, Spinner } from '@/components/ui/spinner';
-import { errorMessage } from '@/domain/errors';
+import { AppError, errorMessage } from '@/domain/errors';
 import { useAsync } from '@/hooks/useAsync';
 import { formatDuration, titleCase } from '@/lib/format';
 import { useCurrentUser } from '@/stores/auth';
@@ -40,14 +40,24 @@ export function SharedTestPage() {
     if (!shared) return;
     setImporting(true);
     try {
-      const result = await testLibrary.import(JSON.stringify(shared.definition), user.id);
+      const result = await testLibrary.importMany(
+        [{ definition: shared.definition, exam: shared.exam }],
+        user.id,
+      );
+      const testId = result.importedTestIds[0] ?? result.skippedTestIds[0];
+      if (!testId) {
+        throw new AppError(
+          result.errors[0]?.message ?? 'The shared test could not be imported',
+          'import_validation',
+        );
+      }
       void cloudSync.pushProfileSnapshot(user.username, driver).catch(() => undefined);
       toast.success(
-        result.status === 'noop'
+        result.skipped > 0
           ? `"${shared.title}" is ready in your library.`
           : `Imported "${shared.title}" into your library.`,
       );
-      navigate(`/tests/${result.testId}`);
+      navigate(`/tests/${testId}`);
     } catch (error) {
       toast.error(errorMessage(error));
       setImporting(false);
@@ -105,6 +115,7 @@ export function SharedTestPage() {
           </Badge>
           <Badge variant="secondary">{shared.subject}</Badge>
           <Badge variant="outline">{shared.category}</Badge>
+          {shared.exam ? <Badge>{shared.exam}</Badge> : null}
           <Badge variant="outline">{titleCase(shared.difficulty)}</Badge>
           <Badge variant="outline">Version {shared.version}</Badge>
           {shared.tags.map((tag) => (

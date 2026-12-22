@@ -13,8 +13,9 @@ Status: `[ ]` pending · `[~]` in progress · `[x]` done
 - [x] Add scroll-margin/safe anchor offset for section headings.
 - [x] Verify on narrow viewport logic via responsive classes; run typecheck/lint.
 
-## 3. Test library sections (Global Library / Your Tests)
-- [x] Define split: "Your Tests" = tests imported by the current profile (any import by this user, from `test_imports`). "Global Library" = all tests available on this device (shared library). A test imported by you appears in both sections for quick access and is marked "Imported by you".
+## 3. Test library sections (superseded)
+
+- [x] Original split: "Your Tests" = tests imported by the current profile (from `test_imports`); "Global Library" = all tests on the device. That split was later superseded: Global Library was removed as redundant under cloud sync, leaving only the current profile's tests organized by exam sections, with username search + import-all and per-card delete/long-press bulk delete.
 - [x] Expose ownership flag in test summary query/repo/service (`importedByCurrentUser`) using existing import/version records (no migration).
 - [x] Update Tests page UI into two sections with counts and per-section empty states; keep existing filters/archive/resume behavior.
 - [x] Add/update tests for ownership classification and UI behavior.

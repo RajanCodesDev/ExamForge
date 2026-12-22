@@ -144,6 +144,7 @@ export async function inspectTestFile(
           version: existing.version,
           createdAt: existing.createdAt,
           identical,
+          importedByCurrentUser: true,
         }
       : undefined,
   };

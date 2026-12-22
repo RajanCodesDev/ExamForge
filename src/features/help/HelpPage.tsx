@@ -261,6 +261,20 @@ export function HelpPage() {
                     <li>Same content under a new version: rejected as a duplicate.</li>
                   </ul>
                 </div>
+                <p>
+                  <strong className="text-foreground">Exam sections and library actions.</strong>{' '}
+                  Assign a test to <em>ASRB Prelims</em>, <em>ASRB Mains</em>, or{' '}
+                  <em>NET English</em> from its card action menu, or filter the library by exam.
+                  Exam labels do not change the versioned JSON definition or its content hash.
+                  Deleting from the card menu removes the test only from your library and cloud
+                  snapshot; long-press a card to select several tests for bulk deletion.
+                </p>
+                <p>
+                  <strong className="text-foreground">Finding another user&apos;s tests.</strong>{' '}
+                  Search a username in the Test library to browse that profile&apos;s shared
+                  snapshot. Import one test or choose <strong className="text-foreground">Import all
+                  tests</strong> to add new tests while skipping tests already in your library.
+                </p>
               </CardContent>
             </Card>
           </section>

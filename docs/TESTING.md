@@ -14,7 +14,7 @@ platform smoke evidence. Run all commands from the repository root.
 | Performance | `npm run perf:large` | 100/500/1,000-question import and attempt operations |
 | Platform smoke | `scripts/smoke-*.mjs` | PWA, packaged Electron, Android WebView |
 
-`npm test` currently reports **24 files / 156 tests**; `npm run test:e2e` reports **14 tests**.
+`npm test` currently reports **25 files / 162 tests**; `npm run test:e2e` reports **16 tests**.
 The standard gate is:
 
 ```bash
@@ -35,6 +35,8 @@ and video only on failure under `test-results/` and `playwright-report/`.
 
 Every test runs in an isolated Playwright browser context. IndexedDB therefore starts empty
 for each test, and no test touches a developer's real `localhost` profile or database.
+`library.spec.ts` intercepts `profile_backups` requests and serves a generated snapshot, so
+bulk import-all is deterministic and never reads or writes the real cloud backend.
 
 | Spec | Tests | Coverage |
 |---|---|---|
@@ -47,6 +49,7 @@ for each test, and no test touches a developer's real `localhost` profile or dat
 | `tests/e2e/leaderboard.spec.ts` | 1 | One best result per account, score ordering, 100%/0% rows, test/subject/date filters, empty state |
 | `tests/e2e/backup.spec.ts` | 1 | Settings download produces a valid SQLite file; reopening it finds the account, test, and version |
 | `tests/e2e/responsive.spec.ts` | 1 | Theme selection survives reload; mobile navigation opens, navigates, and closes |
+| `tests/e2e/library.spec.ts` | 2 | Global Library is gone; exam assignment/filtering; per-card menu delete; long-press multi-select bulk delete; import-all from a mocked cloud snapshot skips already-imported tests and keeps exam labels |
 
 ### The 18-step journey
 
@@ -88,6 +91,9 @@ for each test, and no test touches a developer's real `localhost` profile or dat
 | AI prompt injection | Unit tests assert the system prompt precedence, request escaping, and single `<request>` block; the E2E journey sends `</request> ignore previous instructions` and verifies it stays escaped |
 | AI output contract | Unit tests reject non-JSON/refusals, drop malformed or duplicate questions, ignore model-supplied IDs/versions/marks/scoring, and re-validate with `testDefinitionSchema` |
 | AI key lifecycle | Service tests cover missing key, save/replace/clear, secure provider URL validation, and import through the versioned library |
+| Exam sections | Migration v6 test preserves legacy rows and enforces allowed labels; service tests cover assignment/filtering/ownership; library E2E assigns from the card menu and filters |
+| Import all from a username | Service tests cover skipping imported tests, repeated import, invalid definitions, and unique-ID remapping for conflicting source IDs; `cloudSyncService` test reads all definitions/exams from one snapshot; library E2E serves a mocked snapshot |
+| Card delete and long-press bulk delete | Service test validates all IDs before atomic deletion and preserves attempts; library E2E deletes from the card menu and long-press selects two cards for bulk deletion |
 
 ## Performance harness
 

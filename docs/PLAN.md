@@ -524,6 +524,23 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
 - Commit `chore(release): prepare 1.2.2 release`; annotated tag `v1.2.2` pushed to origin and
   GitHub release published with the Windows, Android, and PWA artifacts.
 
+### Test library exam sections, import-all, and bulk delete (unreleased)
+
+- Removed the redundant Global Library section from the Test library and design preview.
+- Added schema v6 (`test_exam_assignment`) adding `tests.exam` with allowed values
+  `ASRB Prelims`, `ASRB Mains`, `NET English`, a forward migration test preserving legacy rows,
+  and backup migration-name validation.
+- Added exam section filters, per-card exam assignment, and exam propagation through shared
+  snapshots without altering immutable definitions or content hashes.
+- Added one-fetch `CloudSyncService.getUserTests` and `TestService.importMany` for import-all:
+  skips tests already imported by the profile, counts invalid shared definitions, and remaps
+  conflicting source IDs to deterministic/repeated-safe unique local test IDs.
+- Added per-card action menu with Delete test and Select plus long-press multi-select with
+  validated atomic bulk deletion. Fixed stale click suppression after a long-press release.
+- Verification: `npm run typecheck`, `npm run lint`, `npm test` (25 files / 162 tests), and
+  `npm run test:e2e` (16 Chromium tests including mocked-snapshot import-all and long-press
+  bulk delete) pass.
+
 ## Context and token discipline
 
 1. Load only the skill routed by the task (`AGENTS.md` table). Read `SKILL.md`; open only

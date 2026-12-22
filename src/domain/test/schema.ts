@@ -16,6 +16,18 @@ export type QuestionType = (typeof questionTypes)[number];
 export const difficultyLevels = ['easy', 'medium', 'hard'] as const;
 export type Difficulty = (typeof difficultyLevels)[number];
 
+/**
+ * Exam sections used to organize the library. These labels are library metadata stored
+ * on the `tests` row, not part of the versioned JSON definition, so assigning an exam
+ * never changes a test's content hash or immutable version history.
+ */
+export const examCategories = ['ASRB Prelims', 'ASRB Mains', 'NET English'] as const;
+export type ExamCategory = (typeof examCategories)[number];
+
+export function isExamCategory(value: unknown): value is ExamCategory {
+  return typeof value === 'string' && (examCategories as readonly string[]).includes(value);
+}
+
 const idSchema = z
   .string()
   .trim()

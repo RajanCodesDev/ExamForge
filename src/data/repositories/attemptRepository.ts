@@ -13,8 +13,8 @@ import type {
   TestVersion,
 } from '@/domain/entities';
 import type { QuestionSnapshot } from '@/domain/questions/shared';
-import type { Difficulty } from '@/domain/test/schema';
-import { testDefinitionSchema } from '@/domain/test/schema';
+import type { Difficulty, ExamCategory } from '@/domain/test/schema';
+import { isExamCategory, testDefinitionSchema } from '@/domain/test/schema';
 import { AlreadySubmittedError } from '@/domain/errors';
 import type {
   AttemptHistoryPage,
@@ -64,6 +64,7 @@ interface AttemptContextRow extends AttemptRow {
   testCategory: string;
   testSubject: string;
   testDifficulty: string;
+  exam: string | null;
   testTagsJson: string;
   testArchivedAt: string | null;
   testCreatedAt: string;
@@ -130,6 +131,7 @@ interface InProgressRow extends AttemptRow {
   testCategory: string;
   testSubject: string;
   testDifficulty: string;
+  exam: string | null;
   testTagsJson: string;
   testArchivedAt: string | null;
   testCreatedAt: string;
@@ -440,8 +442,9 @@ export class SqliteAttemptRepository implements AttemptRepository {
               a.current_question_index AS currentQuestionIndex,
               a.last_activity_at AS lastActivityAt, a.created_at AS createdAt,
               t.title AS testTitle, t.description AS testDescription, t.category AS testCategory,
-              t.subject AS testSubject, t.difficulty AS testDifficulty, t.tags_json AS testTagsJson,
-              t.source_id AS testSourceId, t.archived_at AS testArchivedAt, t.created_at AS testCreatedAt,
+              t.subject AS testSubject, t.difficulty AS testDifficulty, t.exam AS exam,
+              t.tags_json AS testTagsJson, t.source_id AS testSourceId,
+              t.archived_at AS testArchivedAt, t.created_at AS testCreatedAt,
               t.updated_at AS testUpdatedAt,
               v.version AS versionNumber, v.content_hash AS versionContentHash,
               v.definition_json AS versionDefinitionJson, v.total_marks AS versionTotalMarks,
@@ -472,6 +475,7 @@ export class SqliteAttemptRepository implements AttemptRepository {
     const attempt = mapAttempt(row);
     const difficulty: Difficulty =
       row.testDifficulty === 'easy' || row.testDifficulty === 'hard' ? row.testDifficulty : 'medium';
+    const exam: ExamCategory | null = isExamCategory(row.exam) ? row.exam : null;
     const test: TestSummary = {
       id: row.testId,
       sourceId: row.testSourceId,
@@ -480,6 +484,7 @@ export class SqliteAttemptRepository implements AttemptRepository {
       category: row.testCategory,
       subject: row.testSubject,
       difficulty,
+      exam,
       tags: parseJson<string[]>(row.testTagsJson, []),
       archivedAt: row.testArchivedAt,
       latestVersion: row.versionNumber,
@@ -693,8 +698,9 @@ export class SqliteAttemptRepository implements AttemptRepository {
               a.current_question_index AS currentQuestionIndex,
               a.last_activity_at AS lastActivityAt, a.created_at AS createdAt,
               t.title AS testTitle, t.description AS testDescription, t.category AS testCategory,
-              t.subject AS testSubject, t.difficulty AS testDifficulty, t.tags_json AS testTagsJson,
-              t.source_id AS testSourceId, t.archived_at AS testArchivedAt, t.created_at AS testCreatedAt,
+              t.subject AS testSubject, t.difficulty AS testDifficulty, t.exam AS exam,
+              t.tags_json AS testTagsJson, t.source_id AS testSourceId,
+              t.archived_at AS testArchivedAt, t.created_at AS testCreatedAt,
               t.updated_at AS testUpdatedAt,
               v.version AS versionLatest, v.total_marks AS versionTotalMarks,
               v.question_count AS versionQuestionCount,
@@ -715,6 +721,7 @@ export class SqliteAttemptRepository implements AttemptRepository {
         row.testDifficulty === 'easy' || row.testDifficulty === 'hard'
           ? row.testDifficulty
           : 'medium';
+      const exam: ExamCategory | null = isExamCategory(row.exam) ? row.exam : null;
       return {
         attempt: mapAttempt(row),
         test: {
@@ -725,6 +732,7 @@ export class SqliteAttemptRepository implements AttemptRepository {
           category: row.testCategory,
           subject: row.testSubject,
           difficulty,
+          exam,
           tags: parseJson<string[]>(row.testTagsJson, []),
           archivedAt: row.testArchivedAt,
           latestVersion: row.versionLatest,

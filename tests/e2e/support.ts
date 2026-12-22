@@ -131,9 +131,8 @@ export async function openTest(page: Page, title: string): Promise<void> {
   // link does not, so we target the sidebar version using exact name match.
   await page.getByRole('link', { name: 'Test library', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Test library' })).toBeVisible();
-  // The library lists a test in Your Tests and again in Global Library; open the
-  // first (user-owned) card so the heading wait below is unambiguous.
-  await page.getByRole('link', { name: title }).first().click();
+  // Each imported test renders once in the profile's library.
+  await page.getByRole('link', { name: title, exact: true }).click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 }
 

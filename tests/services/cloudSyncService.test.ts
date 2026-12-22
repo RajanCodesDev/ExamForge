@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SqlDriver } from '@/data/driver';
 import { CloudSyncService } from '@/services/cloudSyncService';
+import { createAppServices } from '@/services';
+import { createMemoryDriver } from '../helpers/sqlite';
+import { readSample, readSampleText } from '../helpers/samples';
 
 interface Gate {
   started: Promise<void>;
@@ -154,5 +157,38 @@ describe('cloud snapshot push/delete coordination', () => {
     state.activeUsername = 'alice';
     expect(await service.pushProfileSnapshot('alice', fakeDriver('v2'))).toBe(true);
     expect(state.rows.has('alice')).toBe(true);
+  });
+
+  it('reads all shared definitions and exam labels from one snapshot for import-all', async () => {
+    const driver = await createMemoryDriver();
+    const services = await createAppServices(driver);
+    const alice = await services.auth.createProfile({ username: 'alice', pin: '' });
+    const general = await services.testLibrary.import(readSampleText('general'), alice.id);
+    const technical = await services.testLibrary.import(readSampleText('technical'), alice.id);
+    await services.testLibrary.setExam(alice.id, general.testId, 'ASRB Prelims');
+    await services.testLibrary.setExam(alice.id, technical.testId, 'NET English');
+
+    const bytes = await driver.exportDatabase();
+    state.rows.set('alice', {
+      snapshot: Buffer.from(bytes).toString('base64'),
+      updated_at: new Date().toISOString(),
+    });
+
+    const service = new CloudSyncService();
+    const generalSourceId = (readSample('general') as { id: string }).id;
+    const search = await service.searchTestsByUsername('ALICE');
+    expect(search?.tests).toHaveLength(2);
+    expect(search?.tests.find((test) => test.id === generalSourceId)?.exam).toBe('ASRB Prelims');
+
+    const collection = await service.getUserTests('alice');
+    expect(collection?.ownerUsername).toBe('alice');
+    expect(collection?.invalidCount).toBe(0);
+    expect(collection?.tests).toHaveLength(2);
+    const sharedGeneral = collection?.tests.find((test) => test.id === generalSourceId);
+    expect(sharedGeneral?.exam).toBe('ASRB Prelims');
+    expect(sharedGeneral?.definition.id).toBe(generalSourceId);
+    expect(sharedGeneral?.definition.sections.length).toBeGreaterThan(0);
+
+    await driver.close();
   });
 });

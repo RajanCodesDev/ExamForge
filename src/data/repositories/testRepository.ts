@@ -5,8 +5,8 @@ import type {
   TestSummary,
   TestVersion,
 } from '@/domain/entities';
-import type { Difficulty, TestDefinition } from '@/domain/test/schema';
-import { computeTotalMarks, testDefinitionSchema } from '@/domain/test/schema';
+import type { Difficulty, ExamCategory, TestDefinition } from '@/domain/test/schema';
+import { computeTotalMarks, isExamCategory, testDefinitionSchema } from '@/domain/test/schema';
 import { uuid } from '@/lib/id';
 import type {
   ImportDefinitionInput,
@@ -24,6 +24,7 @@ interface SummaryRow {
   category: string;
   subject: string;
   difficulty: string;
+  exam: string | null;
   tagsJson: string;
   archivedAt: string | null;
   latestVersion: number;
@@ -75,6 +76,7 @@ function mapSummary(row: SummaryRow): TestSummary {
     category: row.category,
     subject: row.subject,
     difficulty,
+    exam: isExamCategory(row.exam) ? row.exam : null,
     tags: parseJson<string[]>(row.tagsJson, []),
     archivedAt: row.archivedAt,
     latestVersion: toNumber(row.latestVersion, 1),
@@ -115,7 +117,7 @@ function mapVersion(row: VersionRow): TestVersion {
 const SUMMARY_SELECT = `
   SELECT
     t.id, t.source_id AS sourceId, t.title, t.description, t.category, t.subject,
-    t.difficulty, t.tags_json AS tagsJson, t.archived_at AS archivedAt,
+    t.difficulty, t.exam, t.tags_json AS tagsJson, t.archived_at AS archivedAt,
     t.created_at AS createdAt, t.updated_at AS updatedAt,
     lv.version AS latestVersion, lv.total_marks AS totalMarks,
     lv.duration_seconds AS durationSeconds, lv.question_count AS totalQuestions,
@@ -191,6 +193,10 @@ export class SqliteTestRepository implements TestRepository {
       where.push('t.difficulty = ?');
       params.push(filters.difficulty);
     }
+    if (filters.exam) {
+      where.push('t.exam = ?');
+      params.push(filters.exam);
+    }
     return this.summaries(userId, where, params);
   }
 
@@ -260,6 +266,35 @@ export class SqliteTestRepository implements TestRepository {
       },
     ]);
     return results[0]?.changes ?? 0;
+  }
+
+  async removeImportsMany(
+    userId: string,
+    testIds: string[],
+    deletedAt: string,
+  ): Promise<number> {
+    if (testIds.length === 0) return 0;
+    const statements: SqlStatement[] = [];
+    for (const testId of testIds) {
+      statements.push(
+        {
+          sql: 'DELETE FROM test_imports WHERE imported_by = ? AND test_id = ?',
+          params: [userId, testId],
+        },
+        {
+          sql: `INSERT INTO test_deletions (user_id, test_id, deleted_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT (user_id, test_id) DO UPDATE SET deleted_at = excluded.deleted_at`,
+          params: [userId, testId, deletedAt],
+        },
+      );
+    }
+    const results = await this.db.transaction(statements);
+    let removed = 0;
+    for (let index = 0; index < results.length; index += 2) {
+      removed += results[index]?.changes ?? 0;
+    }
+    return removed;
   }
 
   async recordImport(input: {
@@ -452,6 +487,14 @@ export class SqliteTestRepository implements TestRepository {
   async setArchived(testId: string, archivedAt: string | null): Promise<void> {
     await this.db.execute('UPDATE tests SET archived_at = ?, updated_at = ? WHERE id = ?', [
       archivedAt,
+      new Date().toISOString(),
+      testId,
+    ]);
+  }
+
+  async setExam(testId: string, exam: ExamCategory | null): Promise<void> {
+    await this.db.execute('UPDATE tests SET exam = ?, updated_at = ? WHERE id = ?', [
+      exam,
       new Date().toISOString(),
       testId,
     ]);

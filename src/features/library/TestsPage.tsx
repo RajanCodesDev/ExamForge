@@ -1,67 +1,244 @@
-import { useMemo, useState } from 'react';
+import {
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   BookOpenCheck,
+  Check,
   Clock,
+  Download,
   FileText,
   Globe,
-  Library,
+  GraduationCap,
+  MoreVertical,
   PlayCircle,
   Search,
   Timer,
+  Trash2,
   Trophy,
   Upload,
   UserRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useServices } from '@/app/ServicesProvider';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { EmptyState, ErrorPanel, PageHeader } from '@/components/ui/feedback';
 import { Checkbox, Input, Select } from '@/components/ui/input';
 import { PageLoading, Spinner } from '@/components/ui/spinner';
 import { useAsync } from '@/hooks/useAsync';
 import { errorMessage } from '@/domain/errors';
 import type { TestSummary } from '@/domain/entities';
-import { difficultyLevels } from '@/domain/test/schema';
+import {
+  difficultyLevels,
+  examCategories,
+  type ExamCategory,
+} from '@/domain/test/schema';
 import { formatDuration, formatPercent, titleCase } from '@/lib/format';
+import { cn } from '@/lib/cn';
 import type { SharedTestSummary } from '@/services/cloudSyncService';
 import { useCurrentUser } from '@/stores/auth';
+
+const LONG_PRESS_MS = 550;
+const LONG_PRESS_CLICK_SUPPRESS_MS = 800;
 
 function TestGrid({
   tests,
   resumeByTest,
   startingId,
   onStart,
+  selectedIds,
+  onSelectOnly,
+  onToggleSelect,
+  onAssignExam,
+  onDeleteRequest,
 }: {
   tests: TestSummary[];
   resumeByTest: Map<string, string>;
   startingId: string | null;
   onStart: (testId: string) => void;
+  selectedIds: Set<string>;
+  onSelectOnly: (testId: string) => void;
+  onToggleSelect: (testId: string) => void;
+  onAssignExam: (test: TestSummary, exam: ExamCategory | null) => void;
+  onDeleteRequest: (test: TestSummary) => void;
 }) {
+  const selectionMode = selectedIds.size > 0;
+  const pressTimer = useRef<number | null>(null);
+  const pressOrigin = useRef<{ x: number; y: number } | null>(null);
+  const longPressAt = useRef(0);
+
+  function cancelLongPress() {
+    if (pressTimer.current !== null) {
+      window.clearTimeout(pressTimer.current);
+      pressTimer.current = null;
+    }
+  }
+
+  function beginLongPress(event: ReactPointerEvent<HTMLDivElement>, testId: string) {
+    if (selectionMode) {
+      // A new pointer sequence starts after the previous long-press release; do not
+      // let stale click suppression swallow this tap on another card.
+      longPressAt.current = 0;
+      return;
+    }
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    cancelLongPress();
+    longPressAt.current = 0;
+    pressOrigin.current = { x: event.clientX, y: event.clientY };
+    pressTimer.current = window.setTimeout(() => {
+      pressTimer.current = null;
+      longPressAt.current = performance.now();
+      onSelectOnly(testId);
+    }, LONG_PRESS_MS);
+  }
+
+  function moveLongPress(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!pressOrigin.current || pressTimer.current === null) return;
+    const dx = event.clientX - pressOrigin.current.x;
+    const dy = event.clientY - pressOrigin.current.y;
+    if (dx * dx + dy * dy > 100) cancelLongPress();
+  }
+
+  function finishLongPress() {
+    cancelLongPress();
+    pressOrigin.current = null;
+  }
+
   return (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {tests.map((test) => {
         const resumeId = resumeByTest.get(test.id);
+        const selected = selectedIds.has(test.id);
         return (
-          <Card key={test.id} className="flex flex-col">
+          <Card
+            key={test.id}
+            data-testid="library-test-card"
+            className={cn(
+              'flex select-none flex-col',
+              selectionMode && 'cursor-pointer',
+              selected && 'border-primary ring-2 ring-primary/20',
+            )}
+            onPointerDown={(event) => beginLongPress(event, test.id)}
+            onPointerMove={moveLongPress}
+            onPointerUp={finishLongPress}
+            onPointerCancel={finishLongPress}
+            onPointerLeave={finishLongPress}
+            onContextMenu={(event) => event.preventDefault()}
+            onClickCapture={(event) => {
+              if (longPressAt.current > 0) {
+                const elapsed = performance.now() - longPressAt.current;
+                longPressAt.current = 0;
+                if (elapsed < LONG_PRESS_CLICK_SUPPRESS_MS) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  return;
+                }
+              }
+              if (selectionMode) {
+                event.preventDefault();
+                event.stopPropagation();
+                onToggleSelect(test.id);
+              }
+            }}
+          >
             <CardHeader className="flex-1">
               <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1">
+                <div className="min-w-0 space-y-1">
                   <CardTitle className="text-base leading-snug">
-                    <Link to={`/tests/${test.id}`} className="hover:underline">
-                      {test.title}
-                    </Link>
+                    {selectionMode ? (
+                      test.title
+                    ) : (
+                      <Link to={`/tests/${test.id}`} className="hover:underline">
+                        {test.title}
+                      </Link>
+                    )}
                   </CardTitle>
                   <CardDescription className="line-clamp-2">
                     {test.description || 'No description provided.'}
                   </CardDescription>
                 </div>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  <Badge variant={test.archivedAt ? 'destructive' : 'outline'}>
-                    {test.archivedAt ? 'Archived' : `v${test.latestVersion}`}
-                  </Badge>
+                <div className="flex shrink-0 flex-col items-end gap-2">
+                  <div className="flex items-center gap-1">
+                    <Badge variant={test.archivedAt ? 'destructive' : 'outline'}>
+                      {test.archivedAt ? 'Archived' : `v${test.latestVersion}`}
+                    </Badge>
+                    {selectionMode ? (
+                      <Checkbox
+                        checked={selected}
+                        readOnly
+                        aria-label={`Select ${test.title}`}
+                      />
+                    ) : (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="-mr-2 size-8"
+                            aria-label={`Actions for ${test.title}`}
+                          >
+                            <MoreVertical />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuLabel>Exam section</DropdownMenuLabel>
+                          <DropdownMenuRadioGroup
+                            value={test.exam ?? 'none'}
+                            onValueChange={(value) =>
+                              onAssignExam(
+                                test,
+                                value === 'none' ? null : (value as ExamCategory),
+                              )
+                            }
+                          >
+                            <DropdownMenuRadioItem value="none">No exam</DropdownMenuRadioItem>
+                            {examCategories.map((examName) => (
+                              <DropdownMenuRadioItem key={examName} value={examName}>
+                                {examName}
+                              </DropdownMenuRadioItem>
+                            ))}
+                          </DropdownMenuRadioGroup>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem onSelect={() => onToggleSelect(test.id)}>
+                            <Check />
+                            Select
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onSelect={() => onDeleteRequest(test)}
+                            className="text-destructive focus:text-destructive"
+                          >
+                            <Trash2 />
+                            Delete test
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
+                  </div>
                   {test.bestScore !== null ? (
                     <Badge variant="success">
                       <Trophy className="size-3" />
@@ -71,10 +248,15 @@ function TestGrid({
                 </div>
               </div>
               <div className="flex flex-wrap gap-1.5 pt-2">
+                {test.exam ? (
+                  <Badge>
+                    <GraduationCap className="size-3" />
+                    {test.exam}
+                  </Badge>
+                ) : null}
                 <Badge variant="secondary">{test.subject}</Badge>
                 <Badge variant="outline">{test.category}</Badge>
                 <Badge variant="outline">{titleCase(test.difficulty)}</Badge>
-                {test.importedByCurrentUser ? <Badge variant="outline">Imported by you</Badge> : null}
                 {test.tags.slice(0, 2).map((tag) => (
                   <Badge key={tag} variant="outline">
                     {tag}
@@ -102,28 +284,38 @@ function TestGrid({
                   <Clock className="size-3.5" />
                   {test.attemptCount} attempt{test.attemptCount === 1 ? '' : 's'}
                 </span>
-                <div className="flex gap-2">
-                  <Button variant="ghost" size="sm" asChild>
-                    <Link to={`/tests/${test.id}`}>Details</Link>
-                  </Button>
-                  {test.archivedAt ? (
-                    <Button size="sm" disabled>
-                      Archived
+                {selectionMode ? (
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {selected ? 'Selected' : 'Tap to select'}
+                  </span>
+                ) : (
+                  <div className="flex gap-2">
+                    <Button variant="ghost" size="sm" asChild>
+                      <Link to={`/tests/${test.id}`}>Details</Link>
                     </Button>
-                  ) : resumeId ? (
-                    <Button size="sm" asChild>
-                      <Link to={`/exam/${resumeId}`}>
-                        <PlayCircle />
-                        Resume
-                      </Link>
-                    </Button>
-                  ) : (
-                    <Button size="sm" onClick={() => void onStart(test.id)} disabled={startingId === test.id}>
-                      {startingId === test.id ? <Spinner /> : <Timer />}
-                      Start
-                    </Button>
-                  )}
-                </div>
+                    {test.archivedAt ? (
+                      <Button size="sm" disabled>
+                        Archived
+                      </Button>
+                    ) : resumeId ? (
+                      <Button size="sm" asChild>
+                        <Link to={`/exam/${resumeId}`}>
+                          <PlayCircle />
+                          Resume
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        onClick={() => void onStart(test.id)}
+                        disabled={startingId === test.id}
+                      >
+                        {startingId === test.id ? <Spinner /> : <Timer />}
+                        Start
+                      </Button>
+                    )}
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -135,7 +327,7 @@ function TestGrid({
 
 export function TestsPage() {
   const user = useCurrentUser();
-  const { testLibrary, exam, cloudSync } = useServices();
+  const { testLibrary, exam, cloudSync, driver } = useServices();
   const navigate = useNavigate();
   const { state, reload } = useAsync(
     async () => {
@@ -143,9 +335,8 @@ export function TestsPage() {
         testLibrary.list(user.id, { includeArchived: true }),
         exam.resumable(user.id),
       ]);
-      const active = tests;
       const resumeByTest = new Map(resumable.map((item) => [item.test.id, item.attempt.id]));
-      return { tests: active, resumeByTest };
+      return { tests, resumeByTest };
     },
     [user.id, user.role],
   );
@@ -154,30 +345,45 @@ export function TestsPage() {
   const [category, setCategory] = useState('all');
   const [subject, setSubject] = useState('all');
   const [difficulty, setDifficulty] = useState('all');
+  const [selectedExam, setSelectedExam] = useState<'all' | ExamCategory>('all');
   const [showArchived, setShowArchived] = useState(false);
   const [startingId, setStartingId] = useState<string | null>(null);
-  const [globalUsername, setGlobalUsername] = useState('');
-  const [globalOwner, setGlobalOwner] = useState<string | null>(null);
-  const [globalResults, setGlobalResults] = useState<SharedTestSummary[]>([]);
-  const [globalBusy, setGlobalBusy] = useState(false);
+  const [lookupUsername, setLookupUsername] = useState('');
+  const [lookupOwner, setLookupOwner] = useState<string | null>(null);
+  const [lookupResults, setLookupResults] = useState<SharedTestSummary[]>([]);
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const [importingAll, setImportingAll] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [deleteTarget, setDeleteTarget] = useState<TestSummary | null>(null);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const data = state.status === 'success' ? state.data : null;
 
-  const categories = useMemo(
-    () => [...new Set((data?.tests ?? []).map((test) => test.category))].sort(),
+  const ownTests = useMemo(
+    () => (data?.tests ?? []).filter((test) => test.importedByCurrentUser),
     [data],
   );
+  const mySourceIds = useMemo(
+    () => new Set(ownTests.map((test) => test.sourceId)),
+    [ownTests],
+  );
+
+  const categories = useMemo(
+    () => [...new Set(ownTests.map((test) => test.category))].sort(),
+    [ownTests],
+  );
   const subjects = useMemo(
-    () => [...new Set((data?.tests ?? []).map((test) => test.subject))].sort(),
-    [data],
+    () => [...new Set(ownTests.map((test) => test.subject))].sort(),
+    [ownTests],
   );
 
   const filtered = useMemo(() => {
-    if (!data) return [];
     const term = search.trim().toLowerCase();
-    return data.tests.filter((test) => {
+    return ownTests.filter((test) => {
       if (!showArchived && test.archivedAt) return false;
       if (showArchived && !test.archivedAt) return false;
+      if (selectedExam !== 'all' && test.exam !== selectedExam) return false;
       if (category !== 'all' && test.category !== category) return false;
       if (subject !== 'all' && test.subject !== subject) return false;
       if (difficulty !== 'all' && test.difficulty !== difficulty) return false;
@@ -189,10 +395,32 @@ export function TestsPage() {
         test.tags.some((tag) => tag.toLowerCase().includes(term))
       );
     });
-  }, [data, search, category, subject, difficulty, showArchived]);
+  }, [ownTests, search, selectedExam, category, subject, difficulty, showArchived]);
 
-  const yourTests = useMemo(() => filtered.filter((test) => test.importedByCurrentUser), [filtered]);
-  const globalLibrary = useMemo(() => filtered, [filtered]);
+  const visibleIds = useMemo(() => filtered.map((test) => test.id), [filtered]);
+  const allVisibleSelected =
+    visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+
+  function toggleSelect(testId: string) {
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(testId)) next.delete(testId);
+      else next.add(testId);
+      return next;
+    });
+  }
+
+  function toggleSelectAllVisible() {
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+      if (allVisibleSelected) {
+        visibleIds.forEach((id) => next.delete(id));
+      } else {
+        visibleIds.forEach((id) => next.add(id));
+      }
+      return next;
+    });
+  }
 
   async function start(testId: string) {
     setStartingId(testId);
@@ -205,27 +433,139 @@ export function TestsPage() {
     }
   }
 
+  async function assignExam(test: TestSummary, examName: ExamCategory | null) {
+    try {
+      await testLibrary.setExam(user.id, test.id, examName);
+      void cloudSync.pushProfileSnapshot(user.username, driver).catch(() => undefined);
+      toast.success(
+        examName
+          ? `Moved "${test.title}" to ${examName}.`
+          : `Cleared the exam section for "${test.title}".`,
+      );
+      reload();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+
+  async function handleDeleteTest() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    const { id, title } = deleteTarget;
+    try {
+      await testLibrary.deleteTest(user.id, id);
+      void cloudSync.pushProfileSnapshot(user.username, driver).catch(() => undefined);
+      setSelectedIds((previous) => {
+        const next = new Set(previous);
+        next.delete(id);
+        return next;
+      });
+      setDeleteTarget(null);
+      toast.success(`Deleted "${title}" from your library.`);
+      reload();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function handleBulkDelete() {
+    const ids = [...selectedIds];
+    if (ids.length === 0) return;
+    setDeleting(true);
+    try {
+      const deleted = await testLibrary.deleteTests(user.id, ids);
+      void cloudSync.pushProfileSnapshot(user.username, driver).catch(() => undefined);
+      setSelectedIds(new Set());
+      setBulkDeleteOpen(false);
+      toast.success(`Deleted ${deleted} test${deleted === 1 ? '' : 's'} from your library.`);
+      reload();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   async function searchGlobalTests() {
-    const name = globalUsername.trim();
+    const name = lookupUsername.trim();
     if (!name) return;
-    setGlobalBusy(true);
+    setLookupBusy(true);
     try {
       const result = await cloudSync.searchTestsByUsername(name);
       if (!result) {
-        setGlobalOwner(null);
-        setGlobalResults([]);
-        toast.info(`No profile found for “${name}”.`);
+        setLookupOwner(null);
+        setLookupResults([]);
+        toast.info(`No profile found for "${name}".`);
         return;
       }
-      setGlobalOwner(result.ownerUsername);
-      setGlobalResults(result.tests);
+      setLookupOwner(result.ownerUsername);
+      setLookupResults(result.tests);
       if (result.tests.length === 0) {
         toast.info(`${result.ownerUsername} has not added any tests yet.`);
       }
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
-      setGlobalBusy(false);
+      setLookupBusy(false);
+    }
+  }
+
+  async function importAllFromUser() {
+    if (!lookupOwner) return;
+    setImportingAll(true);
+    try {
+      const shared = await cloudSync.getUserTests(lookupOwner);
+      if (!shared) {
+        toast.info(`No profile found for "${lookupOwner}".`);
+        return;
+      }
+      if (shared.tests.length === 0 && shared.invalidCount === 0) {
+        toast.info(`${shared.ownerUsername} has no tests available to import.`);
+        return;
+      }
+      const result = await testLibrary.importMany(
+        shared.tests.map((test) => ({ definition: test.definition, exam: test.exam })),
+        user.id,
+      );
+      if (result.imported > 0) {
+        void cloudSync.pushProfileSnapshot(user.username, driver).catch(() => undefined);
+      }
+      if (result.failed > 0) {
+        toast.error(
+          `${result.failed} test${result.failed === 1 ? '' : 's'} could not be imported: ${
+            result.errors[0]?.message ?? 'unknown error'
+          }`,
+        );
+      }
+      if (result.imported === 0 && result.failed === 0) {
+        toast.info(
+          result.skipped > 0
+            ? `All ${result.skipped} shared test${result.skipped === 1 ? '' : 's'} are already in your library.`
+            : 'No tests were imported.',
+        );
+      } else if (result.imported > 0) {
+        const conflictNote =
+          result.renamed > 0
+            ? ` (${result.renamed} saved with a unique ID to avoid conflicts)`
+            : '';
+        const skipNote =
+          result.skipped > 0
+            ? `; skipped ${result.skipped} already in your library`
+            : '';
+        toast.success(`Imported ${result.imported} test${result.imported === 1 ? '' : 's'}${conflictNote}${skipNote}.`);
+      }
+      if (shared.invalidCount > 0) {
+        toast.warning(
+          `${shared.invalidCount} shared test${shared.invalidCount === 1 ? '' : 's'} had invalid definitions and were skipped.`,
+        );
+      }
+      reload();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setImportingAll(false);
     }
   }
 
@@ -233,7 +573,7 @@ export function TestsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Test library"
-        description="Every available test version, with your personal attempt count and best score."
+        description="Your imported tests, organized by exam section, with attempts and best scores."
         actions={
           <Button asChild>
             <Link to="/import">
@@ -244,11 +584,48 @@ export function TestsPage() {
         }
       />
 
-      {state.status === 'loading' ? <PageLoading label="Loading tests…" /> : null}
+      {state.status === 'loading' ? <PageLoading label="Loading tests..." /> : null}
       {state.status === 'error' ? <ErrorPanel message={state.message} onRetry={reload} /> : null}
 
       {data ? (
         <>
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <GraduationCap className="size-4" />
+                Exam sections
+              </CardTitle>
+              <CardDescription>
+                Filter your library by exam. Assign a test from its action menu.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant={selectedExam === 'all' ? 'default' : 'outline'}
+                aria-pressed={selectedExam === 'all'}
+                onClick={() => setSelectedExam('all')}
+              >
+                All exams
+                <Badge variant="secondary">{ownTests.length}</Badge>
+              </Button>
+              {examCategories.map((examName) => (
+                <Button
+                  key={examName}
+                  size="sm"
+                  variant={selectedExam === examName ? 'default' : 'outline'}
+                  aria-pressed={selectedExam === examName}
+                  onClick={() => setSelectedExam(examName)}
+                >
+                  {examName}
+                  <Badge variant="secondary">
+                    {ownTests.filter((test) => test.exam === examName).length}
+                  </Badge>
+                </Button>
+              ))}
+            </CardContent>
+          </Card>
+
           <Card>
             <CardContent className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-[1fr_150px_180px_170px_auto]">
               <div className="relative">
@@ -307,69 +684,85 @@ export function TestsPage() {
             </CardContent>
           </Card>
 
-          {filtered.length > 0 ? (
-            <div className="space-y-8">
-              <section className="space-y-3">
-                <div className="flex flex-wrap items-end justify-between gap-2">
-                  <div>
-                    <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-                      <UserRound className="size-4 text-primary" />
-                      Your Tests
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      Tests you imported into your library.
-                    </p>
-                  </div>
-                  <Badge variant="secondary">{yourTests.length}</Badge>
+          {selectedIds.size > 0 ? (
+            <Card className="border-primary/30 bg-primary/5">
+              <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <Check className="size-4 text-primary" />
+                  {selectedIds.size} selected
                 </div>
-                {yourTests.length > 0 ? (
-                  <TestGrid
-                    tests={yourTests}
-                    resumeByTest={data.resumeByTest}
-                    startingId={startingId}
-                    onStart={start}
-                  />
-                ) : (
-                  <div className="rounded-xl border border-dashed bg-card/40 px-4 py-6 text-sm text-muted-foreground">
-                    {data.tests.some((test) => test.importedByCurrentUser)
-                      ? 'No tests you imported match these filters.'
-                      : 'You have not imported any tests yet. Tests you import will appear here.'}
-                  </div>
-                )}
-              </section>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={toggleSelectAllVisible}
+                    disabled={visibleIds.length === 0}
+                  >
+                    {allVisibleSelected ? 'Clear visible' : 'Select all visible'}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSelectedIds(new Set())}
+                    disabled={deleting}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setBulkDeleteOpen(true)}
+                    disabled={deleting}
+                  >
+                    <Trash2 />
+                    Delete selected
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ) : null}
 
-              <section className="space-y-3">
-                <div className="flex flex-wrap items-end justify-between gap-2">
-                  <div>
-                    <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-                      <Library className="size-4 text-primary" />
-                      Global Library
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      All tests in the library, including tests imported by other profiles.
-                    </p>
-                  </div>
-                  <Badge variant="secondary">{globalLibrary.length}</Badge>
+          {filtered.length > 0 ? (
+            <section className="space-y-3">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+                    <UserRound className="size-4 text-primary" />
+                    Your Tests
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    Tests you imported into your library. Long-press a card to select multiple.
+                  </p>
                 </div>
-                <TestGrid
-                  tests={globalLibrary}
-                  resumeByTest={data.resumeByTest}
-                  startingId={startingId}
-                  onStart={start}
-                />
-              </section>
-            </div>
+                <Badge variant="secondary">{filtered.length}</Badge>
+              </div>
+              <TestGrid
+                tests={filtered}
+                resumeByTest={data.resumeByTest}
+                startingId={startingId}
+                onStart={start}
+                selectedIds={selectedIds}
+                onSelectOnly={(testId) => setSelectedIds(new Set([testId]))}
+                onToggleSelect={toggleSelect}
+                onAssignExam={(test, examName) => void assignExam(test, examName)}
+                onDeleteRequest={(test) => setDeleteTarget(test)}
+              />
+            </section>
           ) : (
             <EmptyState
               icon={BookOpenCheck}
-              title={data.tests.length === 0 ? 'No tests have been imported yet' : 'No tests match these filters'}
+              title={
+                ownTests.length === 0
+                  ? 'No tests in your library yet'
+                  : 'No tests match these filters'
+              }
               description={
-                  data.tests.length === 0
-                    ? 'Import a versioned JSON test file or search a username to add tests to the library.'
-                    : 'Adjust the search term, subject, difficulty, or archived filter.'
+                ownTests.length === 0
+                  ? 'Import a versioned JSON test file or search a username below to add tests to your library.'
+                  : 'Adjust the exam section, search term, subject, difficulty, or archived filter.'
               }
               action={
-                data.tests.length === 0 ? (
+                ownTests.length === 0 ? (
                   <Button asChild>
                     <Link to="/import">
                       <FileText />
@@ -382,6 +775,7 @@ export function TestsPage() {
           )}
         </>
       ) : null}
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -389,8 +783,8 @@ export function TestsPage() {
             Find a user&apos;s tests
           </CardTitle>
           <CardDescription>
-            Search a username to browse the tests in that profile&apos;s library. Open a test to
-            import it into your own library.
+            Search a username to browse that profile&apos;s library. Import one test or import
+            all new tests at once; tests already in your library are skipped.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -402,8 +796,8 @@ export function TestsPage() {
             }}
           >
             <Input
-              value={globalUsername}
-              onChange={(event) => setGlobalUsername(event.target.value)}
+              value={lookupUsername}
+              onChange={(event) => setLookupUsername(event.target.value)}
               placeholder="Username"
               className="max-w-xs"
               aria-label="Username to search"
@@ -411,21 +805,31 @@ export function TestsPage() {
             <Button
               type="submit"
               variant="outline"
-              disabled={globalBusy || !globalUsername.trim()}
+              disabled={lookupBusy || !lookupUsername.trim()}
             >
-              {globalBusy ? <Spinner /> : <Search />}
+              {lookupBusy ? <Spinner /> : <Search />}
               Search
             </Button>
           </form>
-          {globalResults.length > 0 ? (
+          {lookupResults.length > 0 ? (
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                <UserRound className="size-4" />
-                Tests by <span className="font-medium text-foreground">{globalOwner}</span>
-                <Badge variant="secondary">{globalResults.length}</Badge>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-2">
+                  <UserRound className="size-4" />
+                  Tests by <span className="font-medium text-foreground">{lookupOwner}</span>
+                  <Badge variant="secondary">{lookupResults.length}</Badge>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => void importAllFromUser()}
+                  disabled={importingAll}
+                >
+                  {importingAll ? <Spinner /> : <Download />}
+                  Import all tests
+                </Button>
               </div>
               <div className="grid gap-3 md:grid-cols-2">
-                {globalResults.map((shared) => (
+                {lookupResults.map((shared) => (
                   <Card key={`${shared.ownerUsername}:${shared.id}`} className="flex flex-col">
                     <CardHeader className="flex-1">
                       <CardTitle className="text-base leading-snug">{shared.title}</CardTitle>
@@ -433,10 +837,19 @@ export function TestsPage() {
                         {shared.description || 'No description provided.'}
                       </CardDescription>
                       <div className="flex flex-wrap gap-1.5 pt-2">
+                        {shared.exam ? (
+                          <Badge>
+                            <GraduationCap className="size-3" />
+                            {shared.exam}
+                          </Badge>
+                        ) : null}
                         <Badge variant="secondary">{shared.subject}</Badge>
                         <Badge variant="outline">{shared.category}</Badge>
                         <Badge variant="outline">{titleCase(shared.difficulty)}</Badge>
                         <Badge variant="outline">v{shared.version}</Badge>
+                        {mySourceIds.has(shared.id) ? (
+                          <Badge variant="success">Already in library</Badge>
+                        ) : null}
                       </div>
                     </CardHeader>
                     <CardContent className="space-y-3">
@@ -469,6 +882,70 @@ export function TestsPage() {
           ) : null}
         </CardContent>
       </Card>
+
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this test?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes &quot;{deleteTarget?.title}&quot; from your library and your shared
+              profile. Other profiles keep their own copy, and your past attempts and results
+              stay available.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                void handleDeleteTest();
+              }}
+              disabled={deleting}
+            >
+              {deleting ? <Spinner /> : null}
+              Delete test
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={bulkDeleteOpen}
+        onOpenChange={(open) => {
+          if (!deleting) setBulkDeleteOpen(open);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete {selectedIds.size} selected test{selectedIds.size === 1 ? '' : 's'}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              The selected tests are removed from your library and shared profile. Other
+              profiles keep their own copies, and your past attempts and results remain
+              available.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                void handleBulkDelete();
+              }}
+              disabled={deleting}
+            >
+              {deleting ? <Spinner /> : <Trash2 />}
+              Delete selected
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

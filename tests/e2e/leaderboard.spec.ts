@@ -28,6 +28,8 @@ test('ranks one best result per account and filters by test', async ({ page }) =
   await signOut(page);
 
   await register(page, first);
+  // With Global Library removed, each profile imports the test it attempts.
+  await importDefinition(page, definition);
   await startTest(page, definition.title);
   await answerSampleCorrectly(page);
   await submitAttempt(page);
@@ -37,6 +39,7 @@ test('ranks one best result per account and filters by test', async ({ page }) =
   await signOut(page);
 
   await register(page, second);
+  await importDefinition(page, definition);
   await startTest(page, definition.title);
   await submitAttempt(page);
   await expect(page.getByText('0 / 16 marks')).toBeVisible();

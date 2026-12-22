@@ -32,6 +32,7 @@ describe('database backup export', () => {
         [3, 'attempt_pause_support'],
         [4, 'profile_soft_delete'],
         [5, 'test_deletion_tombstones'],
+        [6, 'test_exam_assignment'],
       ]);
     } finally {
       restored.close();

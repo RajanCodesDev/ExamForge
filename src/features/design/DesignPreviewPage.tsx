@@ -110,16 +110,14 @@ function DashboardPreview() {
 function LibraryPreview() {
   return (
     <div className="space-y-4 p-4 sm:p-5">
-      <div className="flex items-end justify-between gap-3"><div><h2 className="text-2xl font-semibold tracking-tight">Test library</h2><p className="text-sm text-muted-foreground">Your imports and the shared library.</p></div><Button size="sm"><Upload className="size-4" /> Import</Button></div>
+      <div className="flex items-end justify-between gap-3"><div><h2 className="text-2xl font-semibold tracking-tight">Test library</h2><p className="text-sm text-muted-foreground">Your imports, organized by exam section.</p></div><Button size="sm"><Upload className="size-4" /> Import</Button></div>
+      <div className="flex flex-wrap gap-2"><Button size="sm">All exams</Button><Button size="sm" variant="outline">ASRB Prelims</Button><Button size="sm" variant="outline">ASRB Mains</Button><Button size="sm" variant="outline">NET English</Button></div>
       <div className="grid gap-3 rounded-xl border bg-card p-4 md:grid-cols-3"><div className="md:col-span-1"><div className="mb-1 text-xs text-muted-foreground">Search</div><div className="relative"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><Input className="pl-9" defaultValue="physics" /></div></div><div><div className="mb-1 text-xs text-muted-foreground">Subject</div><Select defaultValue="all"><option>All subjects</option></Select></div><div><div className="mb-1 text-xs text-muted-foreground">Difficulty</div><Select defaultValue="all"><option>All levels</option></Select></div></div>
       <section className="space-y-2"><div className="flex items-center justify-between"><h3 className="flex items-center gap-2 font-semibold"><UserRound className="size-4 text-primary" />Your Tests</h3><Badge variant="secondary">2</Badge></div>
         <div className="grid gap-3 md:grid-cols-2">
           <Card><CardHeader className="pb-3"><div className="flex justify-between gap-2"><CardTitle className="text-base">Physics Mechanics</CardTitle><Badge variant="outline">v1</Badge></div><CardDescription>Imported by this profile</CardDescription><div className="flex gap-1.5 pt-1"><Badge variant="secondary">Imported by you</Badge><Badge variant="outline">Medium</Badge></div></CardHeader><CardContent className="flex justify-between items-center"><span className="text-xs text-muted-foreground">Not attempted</span><Button size="sm"><Timer className="size-4" /> Start</Button></CardContent></Card>
           <Card><CardHeader className="pb-3"><div className="flex justify-between gap-2"><CardTitle className="text-base">General Knowledge</CardTitle><Badge variant="outline">v2</Badge></div><CardDescription>Imported by this profile</CardDescription><div className="flex gap-1.5 pt-1"><Badge variant="secondary">Imported by you</Badge><Badge variant="outline">Easy</Badge></div></CardHeader><CardContent className="flex justify-between items-center"><span className="text-xs text-muted-foreground">Best 78%</span><Button size="sm"><Timer className="size-4" /> Start</Button></CardContent></Card>
         </div>
-      </section>
-      <section className="space-y-2"><div className="flex items-center justify-between"><h3 className="flex items-center gap-2 font-semibold"><BookOpenCheck className="size-4 text-primary" />Global Library</h3><Badge variant="secondary">6</Badge></div>
-        <Card><CardHeader className="pb-3"><div className="flex justify-between gap-2"><CardTitle className="text-base">Computer Science Basics</CardTitle><Badge variant="outline">v1</Badge></div><CardDescription>Available in the shared library.</CardDescription><div className="flex gap-1.5 pt-1"><Badge variant="outline">Shared library</Badge><Badge variant="outline">Easy</Badge></div></CardHeader><CardContent className="flex justify-between items-center"><span className="text-xs text-muted-foreground">Best 92%</span><Button size="sm"><Timer className="size-4" /> Start</Button></CardContent></Card>
       </section>
     </div>
   );
@@ -197,7 +195,7 @@ export function DesignPreviewPage() {
         {(t) => <DesktopFrame theme={t} title="Dashboard">{<DashboardPreview />}</DesktopFrame>}
       </Section>}
 
-      {show('library') && <Section id="library" title="Test Library" desc="Your Tests / Global Library sections, filters, card actions, ownership badge.">
+      {show('library') && <Section id="library" title="Test Library" desc="Exam sections, filters, per-card exam/delete actions, and long-press bulk selection.">
         {(t) => <DesktopFrame theme={t} title="Test library">{<LibraryPreview />}</DesktopFrame>}
       </Section>}
 

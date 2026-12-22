@@ -37,15 +37,19 @@ discovery, per-profile test deletion, and a shared web database engine on Androi
   session restoration, password change, profile switching, and account-scoped authorization.
 - Cloud profiles and test discovery: while signed in, the app uploads changed profile snapshots
   to the embedded cloud backend; the login screen can load a profile from another device by
-  username, and the Test library can search a username to browse and import that profile's
-  tests. There is no separate sharing action.
+  username, and the Test library can search a username to browse that profile's tests, import
+  one, or import all new tests at once (tests already in your library are skipped and
+  conflicting test IDs are kept unique). Exam sections (`ASRB Prelims`, `ASRB Mains`,
+  `NET English`) organize the library, and tests can be deleted from each card's action menu
+  or long-pressed to select several for bulk deletion.
 - Installable PWA hosted on GitHub Pages with Workbox offline precache and automatic update
   reload outside an exam (with a reload notice during an attempt); Electron with
   `better-sqlite3` and an OS save dialog for SQLite backups; Android with the same sql.js +
   IndexedDB engine as the PWA, cloud profile snapshots, force-stop recovery, and a portable
   backup share sheet.
-- SQLite schema v5 with forward-only migrations, profile fields, pause state, profile soft
-  delete, per-profile test deletion tombstones, foreign keys, indexes, and immutability triggers.
+- SQLite schema v6 with forward-only migrations, profile fields, pause state, profile soft
+  delete, per-profile test deletion tombstones, optional exam-section metadata, foreign keys,
+  indexes, and immutability triggers.
 
 ## TODO / FUTURE DEVELOPMENT
 
@@ -189,7 +193,11 @@ created in one browser, desktop app, or Android device can be opened from anothe
 signing in uploads changed snapshots automatically, and the login screen's **Open a profile
 from another device** box downloads the latest snapshot by username. The same snapshot powers
 user test discovery: searching a username on the Test library page lists the tests that profile
-imported, and opening one lets you import it into your own library. There is no separate
+imported. Open one to preview and import it, or choose **Import all tests** to add every test
+not already in your library in one pass (already-imported tests are skipped and conflicting
+source IDs receive a unique local test ID). Exam sections label tests without changing their
+versioned definitions, and each library card's action menu can assign an exam or delete the
+test; long-press a card to select several tests for bulk deletion. There is no separate
 "share" step because the snapshot uploads automatically whenever the profile changes. Deleting
 a test removes it from your library and your uploaded snapshot, but profiles that already
 imported it keep their own copy. Because the table is readable by anyone holding the public

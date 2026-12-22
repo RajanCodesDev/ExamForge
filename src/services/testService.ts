@@ -13,11 +13,32 @@ import type {
 } from '@/domain/entities';
 import { AppError, NotFoundError } from '@/domain/errors';
 import {
+  isExamCategory,
+  type ExamCategory,
+  type TestDefinition,
+} from '@/domain/test/schema';
+import {
   buildPreview,
   parseImportText,
   validateTestDefinition,
 } from '@/domain/test/validation';
-import { nowIso } from '@/lib/id';
+import { nowIso, uuid } from '@/lib/id';
+
+/** Result of importing one or more shared tests into a profile's library. */
+export interface BulkImportResult {
+  imported: number;
+  skipped: number;
+  failed: number;
+  renamed: number;
+  importedTestIds: string[];
+  skippedTestIds: string[];
+  errors: { title: string; message: string }[];
+}
+
+export interface BulkImportItem {
+  definition: TestDefinition;
+  exam?: ExamCategory | null;
+}
 
 export interface ImportServiceResult {
   status: 'imported' | 'noop';
@@ -76,34 +97,38 @@ export class TestService {
     return this.tests.listImports(limit);
   }
 
-  async inspect(text: string): Promise<ImportValidationResult> {
+  async inspect(text: string, userId = ''): Promise<ImportValidationResult> {
     const parsed = parseImportText(text);
     if (!parsed.ok) return { ok: false, errors: parsed.errors };
 
     const definition = parsed.value;
     const preview = await buildPreview(definition);
-    const existing = await this.tests.findSummaryBySourceId('', definition.id);
-    // findSummaryBySourceId needs a user for aggregate columns; the identity lookup is
-    // independent of the user, so an empty id is safe and returns zeroed aggregates.
+    // Passing the profile lets the inspection distinguish a shared version this profile
+    // already imports from one that exists for another profile but can still be added here.
+    const existing = await this.tests.findSummaryBySourceId(userId, definition.id);
     if (!existing) return { ok: true, errors: [], preview };
 
     const sameVersion = await this.tests.findVersionByNumber(existing.id, definition.version);
     if (sameVersion) {
       if (sameVersion.contentHash === preview.contentHash) {
+        const importedByCurrentUser = Boolean(userId) && existing.importedByCurrentUser;
         return {
           ok: true,
           errors: [],
           preview: {
             ...preview,
-            warnings: [
-              ...preview.warnings,
-              `Version ${definition.version} is already imported with identical content. Nothing will be written.`,
-            ],
+            warnings: importedByCurrentUser
+              ? [
+                  ...preview.warnings,
+                  `Version ${definition.version} is already imported with identical content. Nothing will be written.`,
+                ]
+              : preview.warnings,
           },
           existingImport: {
             version: sameVersion.version,
             createdAt: sameVersion.createdAt,
             identical: true,
+            importedByCurrentUser,
           },
         };
       }
@@ -149,7 +174,7 @@ export class TestService {
 
   async import(text: string, userId: string): Promise<ImportServiceResult> {
     await this.requireUser(userId);
-    const inspection = await this.inspect(text);
+    const inspection = await this.inspect(text, userId);
     if (!inspection.ok || !inspection.preview) {
       const message =
         inspection.errors.map((error) => error.message).join(' ') || 'The test file is invalid';
@@ -174,6 +199,13 @@ export class TestService {
             warnings: preview.warnings,
             createdAt: nowIso(),
           });
+          return {
+            status: 'imported',
+            preview,
+            testId: existing.id,
+            version: preview.definition.version,
+            warnings: preview.warnings,
+          };
         }
       }
       return {
@@ -202,9 +234,148 @@ export class TestService {
     };
   }
 
+  /**
+   * Imports a batch of shared tests. Tests this profile already imported are skipped,
+   * never duplicated or version-bumped. If another profile's local row already owns a
+   * source id with conflicting content, the incoming test gets a fresh unique source id
+   * so every imported test has its own identity and nothing is overwritten.
+   */
+  async importMany(items: BulkImportItem[], userId: string): Promise<BulkImportResult> {
+    await this.requireUser(userId);
+    const result: BulkImportResult = {
+      imported: 0,
+      skipped: 0,
+      failed: 0,
+      renamed: 0,
+      importedTestIds: [],
+      skippedTestIds: [],
+      errors: [],
+    };
+
+    for (const item of items) {
+      const validated = validateTestDefinition(item.definition);
+      if (!validated.ok) {
+        result.failed += 1;
+        result.errors.push({
+          title: item.definition.title || 'Untitled test',
+          message: validated.errors[0]?.message ?? 'The test definition is invalid',
+        });
+        continue;
+      }
+      const definition = validated.value;
+      const existing = await this.tests.findSummaryBySourceId(userId, definition.id);
+      if (existing?.importedByCurrentUser) {
+        result.skipped += 1;
+        result.skippedTestIds.push(existing.id);
+        continue;
+      }
+
+      const exam = isExamCategory(item.exam) ? item.exam : null;
+      let conflictId: string | null = null;
+      if (existing) {
+        // Another local row owns this source id. A deterministic id derived from the
+        // incoming content lets a repeated import recognize the earlier remapped copy
+        // instead of creating duplicates.
+        const preview = await buildPreview(definition);
+        conflictId = `${definition.id.slice(0, 80 - 9)}-${preview.contentHash.slice(0, 8)}`;
+        const alreadyRemapped = await this.tests.findSummaryBySourceId(userId, conflictId);
+        if (alreadyRemapped?.importedByCurrentUser) {
+          result.skipped += 1;
+          result.skippedTestIds.push(alreadyRemapped.id);
+          continue;
+        }
+      }
+      let outcome: ImportServiceResult;
+      let renamed = false;
+      try {
+        outcome = await this.import(JSON.stringify(definition), userId);
+      } catch (error) {
+        const identityConflict =
+          error instanceof AppError &&
+          error.code === 'import_validation' &&
+          existing !== null;
+        if (!identityConflict) {
+          result.failed += 1;
+          result.errors.push({
+            title: definition.title,
+            message: error instanceof Error ? error.message : 'Import failed',
+          });
+          continue;
+        }
+        const retryDefinition: TestDefinition = {
+          ...definition,
+          id: conflictId ?? (await this.uniqueSourceId(definition.id)),
+        };
+        try {
+          outcome = await this.import(JSON.stringify(retryDefinition), userId);
+          renamed = true;
+        } catch (retryError) {
+          if (conflictId) {
+            const fallback: TestDefinition = {
+              ...definition,
+              id: await this.uniqueSourceId(definition.id),
+            };
+            try {
+              outcome = await this.import(JSON.stringify(fallback), userId);
+              renamed = true;
+            } catch (fallbackError) {
+              result.failed += 1;
+              result.errors.push({
+                title: definition.title,
+                message: fallbackError instanceof Error ? fallbackError.message : 'Import failed',
+              });
+              continue;
+            }
+          } else {
+            result.failed += 1;
+            result.errors.push({
+              title: definition.title,
+              message: retryError instanceof Error ? retryError.message : 'Import failed',
+            });
+            continue;
+          }
+        }
+      }
+
+      if (exam) await this.tests.setExam(outcome.testId, exam);
+      if (renamed) result.renamed += 1;
+      result.imported += 1;
+      result.importedTestIds.push(outcome.testId);
+    }
+
+    return result;
+  }
+
+  private async uniqueSourceId(base: string): Promise<string> {
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const suffix = `-${uuid().replace(/-/g, '').slice(0, 8)}`;
+      const candidate = `${base.slice(0, 80 - suffix.length)}${suffix}`;
+      const existing = await this.tests.findSummaryBySourceId('', candidate);
+      if (!existing) return candidate;
+    }
+    throw new AppError('Could not allocate a unique test ID', 'import_conflict');
+  }
+
   async setArchived(actorId: string, testId: string, archived: boolean): Promise<void> {
     await this.requireUser(actorId);
     await this.tests.setArchived(testId, archived ? nowIso() : null);
+  }
+
+  /** Assigns an exam section (or clears it) for a test in this profile's library. */
+  async setExam(
+    actorId: string,
+    testId: string,
+    exam: ExamCategory | null,
+  ): Promise<void> {
+    await this.requireUser(actorId);
+    if (exam !== null && !isExamCategory(exam)) {
+      throw new AppError('Choose a supported exam section', 'validation');
+    }
+    const detail = await this.tests.getDetail(actorId, testId);
+    if (!detail || !detail.importedByCurrentUser) {
+      throw new NotFoundError('That test is not in your library');
+    }
+    await this.tests.setExam(testId, exam);
   }
 
   /**
@@ -224,6 +395,24 @@ export class TestService {
     if (removed === 0) {
       throw new NotFoundError('That test is not in your library');
     }
+  }
+
+  /** Deletes several tests from one profile's library, preserving attempts/results. */
+  async deleteTests(userId: string, testIds: string[]): Promise<number> {
+    await this.requireUser(userId);
+    const uniqueIds = [...new Set(testIds)];
+    if (uniqueIds.length === 0) return 0;
+    for (const testId of uniqueIds) {
+      const detail = await this.tests.getDetail(userId, testId);
+      if (!detail || !detail.importedByCurrentUser) {
+        throw new NotFoundError('One of those tests is not in your library');
+      }
+    }
+    const removed = await this.tests.removeImportsMany(userId, uniqueIds, nowIso());
+    if (removed !== uniqueIds.length) {
+      throw new NotFoundError('One of those tests is not in your library');
+    }
+    return removed;
   }
 
   /**

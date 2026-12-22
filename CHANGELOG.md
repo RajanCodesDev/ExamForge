@@ -2,6 +2,36 @@
 
 All notable changes to ExamForge are recorded here. This project follows semantic versioning.
 
+## Unreleased
+
+### Added
+
+- Test library exam sections (`ASRB Prelims`, `ASRB Mains`, `NET English`) stored as
+  library metadata on `tests.exam` (schema v6), with exam filters, per-card assignment from
+  the action menu, and propagation through shared profile snapshots.
+- Import all tests from a searched username in one snapshot fetch. The bulk import skips
+  tests the current profile already imported, counts invalid shared definitions, and gives
+  incoming tests with a conflicting source ID a unique local test ID.
+- Per-test delete in each library card's action menu and long-press multi-select with
+  validated atomic bulk deletion. Past attempts and results remain available.
+
+### Changed
+
+- Removed the redundant Global Library section from the Test library and design preview.
+- Shared test previews show their exam section; single-test import uses the same
+  collision-safe import path. Importing an existing shared version links it to the current
+  profile's library, while an identical re-import by the same profile remains a no-op.
+
+### Fixed
+
+- A released long-press no longer swallows the next card tap when the browser emits no
+  click event for the completed long press.
+
+### Verification
+
+- `npm run typecheck`, `npm run lint`, `npm test` (25 files / 162 tests), and
+  `npm run test:e2e` (16 Chromium tests) pass.
+
 ## 1.2.2 — 2026-12-22
 
 ### Added

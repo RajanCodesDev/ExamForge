@@ -1,4 +1,10 @@
-import type { Difficulty, QuestionType, TestDefinition, TestSection } from '@/domain/test/schema';
+import type {
+  Difficulty,
+  ExamCategory,
+  QuestionType,
+  TestDefinition,
+  TestSection,
+} from '@/domain/test/schema';
 import type { AttemptResultComputation } from '@/domain/scoring';
 import type { QuestionSnapshot } from '@/domain/questions/shared';
 
@@ -35,6 +41,8 @@ export interface TestSummary {
   category: string;
   subject: string;
   difficulty: Difficulty;
+  /** Optional exam-section label assigned in the library. */
+  exam: ExamCategory | null;
   tags: string[];
   archivedAt: string | null;
   latestVersion: number;
@@ -206,6 +214,8 @@ export interface ImportValidationResult {
     version: number;
     createdAt: string;
     identical: boolean;
+    /** Whether this exact version is already linked to the current profile's library. */
+    importedByCurrentUser: boolean;
   };
 }
 

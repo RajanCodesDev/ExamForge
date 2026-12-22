@@ -49,7 +49,7 @@ describe('deleting a test from a profile library', () => {
 
     // Importing the same file again re-links it to the profile.
     const reimported = await services.testLibrary.import(readSampleText('general'), alice.id);
-    expect(reimported.status).toBe('noop');
+    expect(reimported.status).toBe('imported');
     expect(reimported.testId).toBe(imported.testId);
     expect((await services.testLibrary.list(alice.id)).map((test) => test.id)).toEqual([
       imported.testId,
@@ -63,7 +63,7 @@ describe('deleting a test from a profile library', () => {
     const { driver, services, alice, bob } = await setup();
     const ownerImport = await services.testLibrary.import(readSampleText('general'), alice.id);
     const importerImport = await services.testLibrary.import(readSampleText('general'), bob.id);
-    expect(importerImport.status).toBe('noop');
+    expect(importerImport.status).toBe('imported');
     expect(importerImport.testId).toBe(ownerImport.testId);
 
     await services.testLibrary.deleteTest(alice.id, ownerImport.testId);

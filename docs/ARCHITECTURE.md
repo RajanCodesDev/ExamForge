@@ -144,7 +144,13 @@ Integrity rules enforced in SQL and services:
 - `test_versions` rows are insert-only; no UPDATE/DELETE triggers.
 - `test_attempts` with `status='submitted'` and `attempt_results` rows are immutable
   (BEFORE UPDATE/DELETE triggers raise).
-- Archiving sets `tests.archived_at`; it never deletes.
+- Archiving sets `tests.archived_at`; it never deletes. Optional exam-section metadata is
+  stored separately in `tests.exam` (schema v6, one of `ASRB Prelims`, `ASRB Mains`,
+  `NET English`, or null), so assigning an exam never changes a version's definition or
+  content hash.
+- Test deletion removes only the deleting profile's import links and records tombstones;
+  tests, immutable versions, attempts, and results remain readable. Bulk deletion validates
+  every selected test and writes one transaction.
 - Import writes the version, sections, and questions in one transaction.
 - Import and normal library access require an authenticated user, not an administrator
   role. New password accounts are ordinary profiles; legacy role values remain readable.

@@ -1,4 +1,4 @@
-import type { Difficulty } from '@/domain/test/schema';
+import type { Difficulty, ExamCategory } from '@/domain/test/schema';
 import type {
   Attempt,
   AttemptHistoryItem,
@@ -22,6 +22,7 @@ export interface TestListFilters {
   category?: string;
   subject?: string;
   difficulty?: Difficulty;
+  exam?: ExamCategory;
   includeArchived?: boolean;
 }
 
@@ -91,8 +92,11 @@ export interface TestRepository {
   }): Promise<void>;
   importDefinition(input: ImportDefinitionInput): Promise<ImportOutcome>;
   removeImports(userId: string, testId: string, deletedAt: string): Promise<number>;
+  /** Atomically removes several import links and writes one tombstone per test. */
+  removeImportsMany(userId: string, testIds: string[], deletedAt: string): Promise<number>;
   listQuestionIds(versionId: string): Promise<{ id: string; sourceId: string }[]>;
   setArchived(testId: string, archivedAt: string | null): Promise<void>;
+  setExam(testId: string, exam: ExamCategory | null): Promise<void>;
   listImports(limit?: number): Promise<TestImportRecord[]>;
   listSubjects(): Promise<string[]>;
 }

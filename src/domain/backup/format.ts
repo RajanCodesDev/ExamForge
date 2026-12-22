@@ -36,6 +36,7 @@ export const KNOWN_MIGRATION_NAMES = [
   'attempt_pause_support',
   'profile_soft_delete',
   'test_deletion_tombstones',
+  'test_exam_assignment',
 ] as const;
 
 export const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;

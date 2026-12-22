@@ -286,6 +286,17 @@ const testDeletionTombstones: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_test_deletions_user ON test_deletions (user_id)`,
 ];
 
+/**
+ * Optional exam-section labels on the library test row. Metadata only: the versioned
+ * definition and its content hash are untouched, and existing tests start unassigned.
+ */
+const testExamAssignment: string[] = [
+  `ALTER TABLE tests ADD COLUMN exam TEXT CHECK (
+    exam IS NULL OR exam IN ('ASRB Prelims', 'ASRB Mains', 'NET English')
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_tests_exam ON tests (exam)`,
+];
+
 export const migrations: Migration[] = [
   {
     version: 1,
@@ -311,6 +322,11 @@ export const migrations: Migration[] = [
     version: 5,
     name: 'test_deletion_tombstones',
     statements: testDeletionTombstones,
+  },
+  {
+    version: 6,
+    name: 'test_exam_assignment',
+    statements: testExamAssignment,
   },
 ];
 

@@ -1,6 +1,7 @@
 import initSqlJs from 'sql.js';
 import type { Database, SqlValue } from 'sql.js';
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
+import { isExamCategory, type ExamCategory } from '@/domain/test/schema';
 
 export interface SnapshotTestRecord {
   sourceId: string;
@@ -9,6 +10,7 @@ export interface SnapshotTestRecord {
   subject: string;
   category: string;
   difficulty: string;
+  exam: ExamCategory | null;
   tags: string[];
   version: number;
   totalMarks: number;
@@ -36,6 +38,7 @@ interface TestRow {
   subject: string;
   category: string;
   difficulty: string;
+  exam: string | null;
   tagsJson: string;
   version: number;
   totalMarks: number;
@@ -106,6 +109,12 @@ export function readSnapshotUserTests(
   const user = users[0];
   if (!user) return null;
 
+  // Older snapshots predate the exam column; treat them as unassigned instead of failing.
+  const testColumns = selectRows<{ name: string }>(database, 'PRAGMA table_info(tests)').map(
+    (column) => column.name,
+  );
+  const examColumn = testColumns.includes('exam') ? 't.exam' : 'NULL';
+
   const rows = selectRows<TestRow>(
     database,
     `SELECT
@@ -115,6 +124,7 @@ export function readSnapshotUserTests(
        t.subject AS subject,
        t.category AS category,
        t.difficulty AS difficulty,
+       ${examColumn} AS exam,
        t.tags_json AS tagsJson,
        t.created_at AS createdAt,
        v.version AS version,
@@ -149,6 +159,7 @@ export function readSnapshotUserTests(
       subject: row.subject,
       category: row.category,
       difficulty: row.difficulty,
+      exam: isExamCategory(row.exam) ? row.exam : null,
       tags: parseTags(row.tagsJson),
       version: Number(row.version),
       totalMarks: Number(row.totalMarks),

@@ -8,12 +8,12 @@ describe('database migrations', () => {
     const driver = await createMemoryDriver();
 
     const first = await migrate(driver);
-    expect(first.appliedVersions).toEqual([1, 2, 3, 4, 5]);
-    expect(first.currentVersion).toBe(5);
+    expect(first.appliedVersions).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(first.currentVersion).toBe(6);
 
     const second = await migrate(driver);
     expect(second.appliedVersions).toEqual([]);
-    expect(second.currentVersion).toBe(5);
+    expect(second.currentVersion).toBe(6);
 
     const applied = await driver.select<{ version: number; name: string }>(
       'SELECT version, name FROM schema_migrations ORDER BY version',
@@ -24,6 +24,7 @@ describe('database migrations', () => {
       { version: 3, name: 'attempt_pause_support' },
       { version: 4, name: 'profile_soft_delete' },
       { version: 5, name: 'test_deletion_tombstones' },
+      { version: 6, name: 'test_exam_assignment' },
     ]);
 
     const attemptColumns = await driver.select<{ name: string }>(
@@ -32,6 +33,9 @@ describe('database migrations', () => {
     expect(attemptColumns.map((column) => column.name)).toEqual(
       expect.arrayContaining(['paused_at', 'paused_seconds']),
     );
+
+    const testColumns = await driver.select<{ name: string }>('PRAGMA table_info(tests)');
+    expect(testColumns.map((column) => column.name)).toContain('exam');
 
     const tables = await driver.select<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -79,7 +83,47 @@ describe('database migrations', () => {
     await migrate(driver);
     const users = await driver.select<{ count: number }>('SELECT COUNT(*) AS count FROM users');
     expect(users[0]?.count).toBe(1);
-    expect(migrations).toHaveLength(5);
+    expect(migrations).toHaveLength(6);
+
+    await driver.close();
+  });
+
+  it('adds exam assignment to existing test rows without rewriting their data', async () => {
+    const driver = await createMemoryDriver();
+    await migrate(driver, migrations.slice(0, 5));
+
+    await driver.execute(
+      `INSERT INTO users (id, username, email, password_hash, role, created_at, updated_at)
+       VALUES ('legacy-user', 'legacy', 'legacy@example.com', 'hash', 'student',
+               '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    );
+    await driver.execute(
+      `INSERT INTO tests
+         (id, source_id, title, description, category, subject, difficulty, tags_json, created_at, updated_at)
+       VALUES ('legacy-test', 'legacy-paper', 'Legacy Paper', 'Kept across migration', 'Practice',
+               'History', 'medium', '[]', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    );
+
+    const result = await migrate(driver);
+    expect(result.appliedVersions).toEqual([6]);
+
+    const rows = await driver.select<{
+      id: string;
+      title: string;
+      exam: string | null;
+    }>('SELECT id, title, exam FROM tests WHERE id = ?', ['legacy-test']);
+    expect(rows).toEqual([{ id: 'legacy-test', title: 'Legacy Paper', exam: null }]);
+
+    await driver.execute("UPDATE tests SET exam = 'ASRB Prelims' WHERE id = ?", ['legacy-test']);
+    const updated = await driver.select<{ exam: string | null }>(
+      'SELECT exam FROM tests WHERE id = ?',
+      ['legacy-test'],
+    );
+    expect(updated[0]?.exam).toBe('ASRB Prelims');
+
+    await expect(
+      driver.execute("UPDATE tests SET exam = 'Unknown Exam' WHERE id = ?", ['legacy-test']),
+    ).rejects.toThrow(/CHECK constraint/i);
 
     await driver.close();
   });
@@ -94,17 +138,17 @@ describe('database migrations', () => {
                '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
     );
 
-    // The release ships schema v5. This synthetic v6 exercises the production
+    // The release ships schema v6. This synthetic v7 exercises the production
     // migration runner's forward path, ordering, transaction, and data preservation.
-    const versionSix: Migration = {
-      version: 6,
+    const versionSeven: Migration = {
+      version: 7,
       name: 'synthetic_forward_migration',
       statements: ['ALTER TABLE users ADD COLUMN nickname TEXT'],
     };
 
-    const result = await migrate(driver, [...migrations, versionSix]);
-    expect(result.appliedVersions).toEqual([6]);
-    expect(result.currentVersion).toBe(6);
+    const result = await migrate(driver, [...migrations, versionSeven]);
+    expect(result.appliedVersions).toEqual([7]);
+    expect(result.currentVersion).toBe(7);
 
     const users = await driver.select<{ id: string; username: string; nickname: string | null }>(
       'SELECT id, username, nickname FROM users ORDER BY id',
@@ -120,7 +164,8 @@ describe('database migrations', () => {
       { version: 3, name: 'attempt_pause_support' },
       { version: 4, name: 'profile_soft_delete' },
       { version: 5, name: 'test_deletion_tombstones' },
-      { version: 6, name: 'synthetic_forward_migration' },
+      { version: 6, name: 'test_exam_assignment' },
+      { version: 7, name: 'synthetic_forward_migration' },
     ]);
 
     await driver.close();

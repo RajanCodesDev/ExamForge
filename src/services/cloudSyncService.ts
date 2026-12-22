@@ -1,5 +1,5 @@
 import type { SqlDriver } from '@/data/driver';
-import { testDefinitionSchema, type TestDefinition } from '@/domain/test/schema';
+import { testDefinitionSchema, type ExamCategory, type TestDefinition } from '@/domain/test/schema';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { resolveCloudConfig, type CloudBackendConfig } from '@/config/cloud';
 import {
@@ -16,6 +16,7 @@ export interface SharedTestSummary {
   subject: string;
   category: string;
   difficulty: string;
+  exam: ExamCategory | null;
   durationSeconds: number;
   questionCount: number;
   totalMarks: number;
@@ -31,6 +32,14 @@ export interface SharedTest extends SharedTestSummary {
 export interface SharedTestSearchResult {
   ownerUsername: string;
   tests: SharedTestSummary[];
+}
+
+/** A profile's complete shared library read from one snapshot fetch. */
+export interface SharedTestCollection {
+  ownerUsername: string;
+  tests: SharedTest[];
+  /** Entries whose stored definition failed validation or parsing. */
+  invalidCount: number;
 }
 
 export type ProfilePullResult = 'restored' | 'up_to_date' | 'missing';
@@ -100,6 +109,7 @@ function toSummary(ownerUsername: string, test: SnapshotTestRecord): SharedTestS
     subject: test.subject,
     category: test.category,
     difficulty: test.difficulty,
+    exam: test.exam,
     durationSeconds: test.durationSeconds,
     questionCount: test.questionCount,
     totalMarks: test.totalMarks,
@@ -179,6 +189,43 @@ export class CloudSyncService {
     };
   }
 
+  private parseSharedDefinition(test: SnapshotTestRecord): TestDefinition | null {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(test.definitionJson);
+    } catch {
+      return null;
+    }
+    const validated = testDefinitionSchema.safeParse(raw);
+    return validated.success ? validated.data : null;
+  }
+
+  /**
+   * Loads a profile's active shared tests and definitions from one snapshot fetch, so
+   * bulk import does not download the snapshot once per test. Invalid definitions are
+   * counted and skipped instead of blocking the rest of the library.
+   */
+  async getUserTests(username: string): Promise<SharedTestCollection | null> {
+    const row = await this.fetchProfileSnapshot(username);
+    if (!row) return null;
+    const parsed = await this.parseSnapshotTests(username, row.snapshot);
+    if (!parsed) return null;
+    const tests: SharedTest[] = [];
+    let invalidCount = 0;
+    for (const record of parsed.tests) {
+      const definition = this.parseSharedDefinition(record);
+      if (!definition) {
+        invalidCount += 1;
+        continue;
+      }
+      tests.push({
+        ...toSummary(parsed.ownerUsername, record),
+        definition,
+      });
+    }
+    return { ownerUsername: parsed.ownerUsername, tests, invalidCount };
+  }
+
   /** Loads one test from a profile's public cloud snapshot for preview and import. */
   async getUserTest(username: string, testId: string): Promise<SharedTest | null> {
     const row = await this.fetchProfileSnapshot(username);
@@ -187,19 +234,13 @@ export class CloudSyncService {
     if (!parsed) return null;
     const test = parsed.tests.find((item) => item.sourceId === testId);
     if (!test) return null;
-    let raw: unknown;
-    try {
-      raw = JSON.parse(test.definitionJson);
-    } catch {
-      throw new Error('This shared test could not be read');
-    }
-    const validated = testDefinitionSchema.safeParse(raw);
-    if (!validated.success) {
+    const definition = this.parseSharedDefinition(test);
+    if (!definition) {
       throw new Error('This shared test definition is invalid');
     }
     return {
       ...toSummary(parsed.ownerUsername, test),
-      definition: validated.data,
+      definition,
     };
   }
 

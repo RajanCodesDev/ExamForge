@@ -83,7 +83,7 @@ test.describe('profile accounts and authorization', () => {
 
     await register(page, admin);
     await nav(page, 'Profile');
-    await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Profile', exact: true })).toBeVisible();
 
     await page.getByLabel('Current password').fill('WrongPassword1!');
     await page.getByLabel('New password', { exact: true }).fill(newPassword);

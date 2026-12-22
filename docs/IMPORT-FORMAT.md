@@ -310,6 +310,10 @@ higher version; the old version remains readable and old attempts still referenc
 - Hindi/Devanagari and any other Unicode text can be stored directly as UTF-8. Use
   `language` for metadata and filtering, not to restrict the content.
 
+Exam sections (`ASRB Prelims`, `ASRB Mains`, `NET English`) are library metadata stored on
+the database `tests` row, not fields in the import JSON. Assigning or clearing an exam section
+from the library does not change the test definition, its version number, or its content hash.
+
 ## Importing
 
 1. Sign in to any profile.
