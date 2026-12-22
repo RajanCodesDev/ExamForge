@@ -7,6 +7,9 @@ import type {
   AttemptResultRecord,
   AttemptStatus,
   AttemptWithContext,
+  CatalogTestDetail,
+  CatalogTestSummary,
+  ExamSection,
   ResumedAttempt,
   StoredUser,
   TestDetail,
@@ -115,6 +118,9 @@ export interface TestRepository {
   setExam(testId: string, exam: ExamCategory | null): Promise<void>;
   listImports(limit?: number): Promise<TestImportRecord[]>;
   listSubjects(): Promise<string[]>;
+  listExamSections(): Promise<ExamSection[]>;
+  listExamLibrary(exam?: ExamCategory): Promise<CatalogTestSummary[]>;
+  getExamLibraryEntry(entryId: string): Promise<CatalogTestDetail | null>;
 }
 
 export interface SaveProgressInput {

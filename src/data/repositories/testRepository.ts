@@ -1,5 +1,8 @@
 import type { RpcClient } from '@/data/rpcClient';
 import type {
+  CatalogTestDetail,
+  CatalogTestSummary,
+  ExamSection,
   TestDetail,
   TestImportRecord,
   TestSummary,
@@ -66,6 +69,43 @@ function mapVersion(row: Record<string, unknown>): TestVersion {
     importedBy: String(row.importedBy),
     createdAt: String(row.createdAt),
   };
+}
+
+function mapCatalogSummary(row: Record<string, unknown>): CatalogTestSummary {
+  const exam = isExamCategory(row.exam) ? (row.exam as ExamCategory) : 'ASRB Prelims';
+  const difficulty: Difficulty =
+    row.difficulty === 'easy' || row.difficulty === 'hard' ? (row.difficulty as Difficulty) : 'medium';
+  return {
+    entryId: String(row.entryId),
+    testId: String(row.testId),
+    testVersionId: String(row.testVersionId),
+    sourceId: String(row.sourceId),
+    exam,
+    title: String(row.title),
+    description: String(row.description ?? ''),
+    subject: String(row.subject),
+    category: String(row.category),
+    difficulty,
+    tags: parseJson<string[]>(row.tags, []),
+    version: toNumber(row.version, 1),
+    totalQuestions: toNumber(row.totalQuestions),
+    totalMarks: toNumber(row.totalMarks),
+    passingMarks: toNumber(row.passingMarks),
+    durationSeconds: toNumber(row.durationSeconds),
+    createdAt: String(row.createdAt),
+    updatedAt: String(row.updatedAt),
+  };
+}
+
+function mapCatalogDetail(row: Record<string, unknown>): CatalogTestDetail {
+  const raw = requireJson<unknown>(row.definition, 'catalog test definition');
+  const parsed = testDefinitionSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error(
+      `Catalog test definition ${row.entryId} is invalid: ${parsed.error.issues[0]?.message ?? 'unknown error'}`,
+    );
+  }
+  return { ...mapCatalogSummary(row), definition: parsed.data };
 }
 
 export class SupabaseTestRepository implements TestRepository {
@@ -260,6 +300,34 @@ export class SupabaseTestRepository implements TestRepository {
   async listSubjects(): Promise<string[]> {
     const rows = await this.rpc.rpc<unknown[]>('app_test_list_subjects', {});
     return (Array.isArray(rows) ? rows : []).map((row) => String(row));
+  }
+
+  async listExamSections(): Promise<ExamSection[]> {
+    const rows = await this.rpc.rpc<unknown[]>('app_exam_sections_list', {});
+    return (Array.isArray(rows) ? rows : []).map((row) => {
+      const r = row as Record<string, unknown>;
+      return {
+        id: String(r.id),
+        title: String(r.title),
+        sortOrder: toNumber(r.sortOrder),
+      };
+    });
+  }
+
+  async listExamLibrary(exam?: ExamCategory): Promise<CatalogTestSummary[]> {
+    const rows = await this.rpc.rpc<unknown[]>('app_catalog_list', {
+      p_exam_section_id: exam || null,
+    });
+    return (Array.isArray(rows) ? rows : []).map((row) =>
+      mapCatalogSummary(row as Record<string, unknown>),
+    );
+  }
+
+  async getExamLibraryEntry(entryId: string): Promise<CatalogTestDetail | null> {
+    const row = await this.rpc.rpc<Record<string, unknown> | null>('app_catalog_get', {
+      p_entry_id: entryId,
+    });
+    return row ? mapCatalogDetail(row) : null;
   }
 }
 

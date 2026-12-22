@@ -331,12 +331,21 @@ export function TestsPage() {
   const navigate = useNavigate();
   const { state, reload } = useAsync(
     async () => {
-      const [tests, resumable] = await Promise.all([
+      const [tests, resumable, catalogResult] = await Promise.all([
         testLibrary.list(user.id, { includeArchived: true }),
         exam.resumable(user.id),
+        testLibrary
+          .listExamLibrary()
+          .then((entries) => ({ entries, error: null as string | null }))
+          .catch((caught: unknown) => ({ entries: [], error: errorMessage(caught) })),
       ]);
       const resumeByTest = new Map(resumable.map((item) => [item.test.id, item.attempt.id]));
-      return { tests, resumeByTest };
+      return {
+        tests,
+        resumeByTest,
+        catalog: catalogResult.entries,
+        catalogError: catalogResult.error,
+      };
     },
     [user.id, user.role],
   );
@@ -346,6 +355,7 @@ export function TestsPage() {
   const [subject, setSubject] = useState('all');
   const [difficulty, setDifficulty] = useState('all');
   const [selectedExam, setSelectedExam] = useState<'all' | ExamCategory>('all');
+  const [catalogExam, setCatalogExam] = useState<'all' | ExamCategory>('all');
   const [showArchived, setShowArchived] = useState(false);
   const [startingId, setStartingId] = useState<string | null>(null);
   const [lookupUsername, setLookupUsername] = useState('');
@@ -396,6 +406,11 @@ export function TestsPage() {
       );
     });
   }, [ownTests, search, selectedExam, category, subject, difficulty, showArchived]);
+
+  const filteredCatalog = useMemo(() => {
+    const entries = data?.catalog ?? [];
+    return catalogExam === 'all' ? entries : entries.filter((entry) => entry.exam === catalogExam);
+  }, [data, catalogExam]);
 
   const visibleIds = useMemo(() => filtered.map((test) => test.id), [filtered]);
   const allVisibleSelected =
@@ -699,7 +714,7 @@ export function TestsPage() {
                 <div>
                   <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
                     <UserRound className="size-4 text-primary" />
-                    Your Tests
+                    My Library
                   </h2>
                   <p className="text-sm text-muted-foreground">
                     Tests you imported into your library. Long-press a card to select multiple.
@@ -744,6 +759,129 @@ export function TestsPage() {
               }
             />
           )}
+
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+                  <GraduationCap className="size-4 text-primary" />
+                  Exam Library
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Curated tests published under an exam section. Start any test without importing it
+                  into your personal library.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Select
+                  value={catalogExam}
+                  onChange={(event) =>
+                    setCatalogExam(event.target.value as 'all' | ExamCategory)
+                  }
+                  aria-label="Filter exam library by exam"
+                >
+                  <option value="all">All exams</option>
+                  {examCategories.map((examName) => (
+                    <option key={examName} value={examName}>
+                      {examName}
+                    </option>
+                  ))}
+                </Select>
+                <Badge variant="secondary">{filteredCatalog.length}</Badge>
+              </div>
+            </div>
+
+            {data.catalogError && data.catalog.length === 0 ? (
+              <ErrorPanel message={data.catalogError} onRetry={reload} />
+            ) : filteredCatalog.length > 0 ? (
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {filteredCatalog.map((entry) => {
+                  const resumeId = data.resumeByTest.get(entry.testId);
+                  const inLibrary = mySourceIds.has(entry.sourceId);
+                  return (
+                    <Card
+                      key={entry.entryId}
+                      data-testid="exam-library-card"
+                      className="flex flex-col"
+                    >
+                      <CardHeader className="flex-1">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-1">
+                            <CardTitle className="text-base leading-snug">{entry.title}</CardTitle>
+                            <CardDescription className="line-clamp-2">
+                              {entry.description || 'No description provided.'}
+                            </CardDescription>
+                          </div>
+                          <Badge variant="outline">v{entry.version}</Badge>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 pt-2">
+                          <Badge>
+                            <GraduationCap className="size-3" />
+                            {entry.exam}
+                          </Badge>
+                          <Badge variant="secondary">{entry.subject}</Badge>
+                          <Badge variant="outline">{entry.category}</Badge>
+                          <Badge variant="outline">{titleCase(entry.difficulty)}</Badge>
+                          {inLibrary ? <Badge variant="success">In my library</Badge> : null}
+                        </div>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        <dl className="grid grid-cols-3 gap-2 text-sm">
+                          <div>
+                            <dt className="text-xs text-muted-foreground">Questions</dt>
+                            <dd className="font-medium">{entry.totalQuestions}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-muted-foreground">Marks</dt>
+                            <dd className="font-medium">{entry.totalMarks}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-muted-foreground">Duration</dt>
+                            <dd className="font-medium">
+                              {formatDuration(entry.durationSeconds)}
+                            </dd>
+                          </div>
+                        </dl>
+                        <div className="flex justify-end gap-2">
+                          {resumeId ? (
+                            <Button size="sm" asChild>
+                              <Link to={`/exam/${resumeId}`}>
+                                <PlayCircle />
+                                Resume
+                              </Link>
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              onClick={() => void start(entry.testId)}
+                              disabled={startingId === entry.testId}
+                            >
+                              {startingId === entry.testId ? <Spinner /> : <Timer />}
+                              Start
+                            </Button>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            ) : (
+              <EmptyState
+                icon={GraduationCap}
+                title={
+                  data.catalog.length === 0
+                    ? 'No exam library tests yet'
+                    : 'No exam library tests match this filter'
+                }
+                description={
+                  data.catalog.length === 0
+                    ? 'Published exam-section tests will appear here. You can still import tests into your personal library above.'
+                    : 'Choose another exam section to see more published tests.'
+                }
+              />
+            )}
+          </section>
         </>
       ) : null}
 

@@ -78,6 +78,38 @@ export interface TestDetail extends TestSummary {
   versions: TestVersion[];
 }
 
+export interface ExamSection {
+  id: string;
+  title: string;
+  sortOrder: number;
+}
+
+/** A published entry in the global Exam Library, separate from personal imports. */
+export interface CatalogTestSummary {
+  entryId: string;
+  testId: string;
+  testVersionId: string;
+  sourceId: string;
+  exam: ExamCategory;
+  title: string;
+  description: string;
+  subject: string;
+  category: string;
+  difficulty: Difficulty;
+  tags: string[];
+  version: number;
+  totalQuestions: number;
+  totalMarks: number;
+  passingMarks: number;
+  durationSeconds: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CatalogTestDetail extends CatalogTestSummary {
+  definition: TestDefinition;
+}
+
 export interface TestImportRecord {
   id: string;
   testId: string;

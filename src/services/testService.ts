@@ -4,6 +4,9 @@ import type {
   UserRepository,
 } from '@/data/repositories/interfaces';
 import type {
+  CatalogTestDetail,
+  CatalogTestSummary,
+  ExamSection,
   ImportValidationResult,
   StoredUser,
   TestDetail,
@@ -86,6 +89,19 @@ export class TestService {
 
   async subjects(): Promise<string[]> {
     return this.tests.listSubjects();
+  }
+
+  async examSections(): Promise<ExamSection[]> {
+    return this.tests.listExamSections();
+  }
+
+  /** Curated global Exam Library entries, separate from a profile's imports. */
+  async listExamLibrary(exam?: ExamCategory): Promise<CatalogTestSummary[]> {
+    return this.tests.listExamLibrary(exam);
+  }
+
+  async examLibraryEntry(entryId: string): Promise<CatalogTestDetail | null> {
+    return this.tests.getExamLibraryEntry(entryId);
   }
 
   async detail(userId: string, testId: string): Promise<TestDetail | null> {
