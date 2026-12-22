@@ -148,6 +148,22 @@ Notes:
 - Browser E2E and smoke tests use disposable Playwright contexts and never touch an existing
   user's localhost data.
 
+### Cloud sync backend (embedded configuration)
+
+The web build can talk to a shared Supabase backend so tests and results follow the account
+instead of a single browser. The project URL and anon key are compiled into the bundle; users
+never paste credentials. Configure them in one of two ways:
+
+1. **Embedded (default):** set `EMBEDDED_SUPABASE_URL` and `EMBEDDED_SUPABASE_ANON_KEY` in
+   [`src/config/cloud.ts`](src/config/cloud.ts) and rebuild.
+2. **Build-time override:** export `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` before
+   `npm run build:web` / `npm run build:pages`. The GitHub Pages workflow reads the repository
+   variables `SUPABASE_URL` and `SUPABASE_ANON_KEY`, so a public build can be configured without
+   committing values.
+
+The anon key is a public client key; row-level security policies, not key secrecy, protect the
+data. Never embed the service-role key. Leave both values empty to ship a local-only build.
+
 ## Builds and release
 
 Verified 1.2.0 artifacts are under `release/` (ignored by Git):

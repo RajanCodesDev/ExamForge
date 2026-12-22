@@ -1,10 +1,8 @@
 import type { SqlDriver } from '@/data/driver';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
+import { resolveCloudConfig, type CloudBackendConfig } from '@/config/cloud';
 
-export interface CloudSyncConfig {
-  url: string;
-  anonKey: string;
-}
+export type CloudSyncConfig = CloudBackendConfig;
 
 export interface SharedTest {
   id: string;
@@ -25,8 +23,6 @@ export interface CloudSyncStatus {
   message: string | null;
 }
 
-const CONFIG_KEY = 'examforge.cloud.url';
-const KEY_KEY = 'examforge.cloud.key';
 const LAST_SYNC_KEY_PREFIX = 'examforge.cloud.lastSync.';
 
 export class CloudSyncService {
@@ -34,42 +30,15 @@ export class CloudSyncService {
   private config: CloudSyncConfig | null = null;
 
   constructor() {
-    const url =
-      (import.meta.env.VITE_SUPABASE_URL as string | undefined) ??
-      (typeof localStorage !== 'undefined' ? localStorage.getItem(CONFIG_KEY) : null) ??
-      '';
-    const anonKey =
-      (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ??
-      (typeof localStorage !== 'undefined' ? localStorage.getItem(KEY_KEY) : null) ??
-      '';
-    if (url && anonKey) {
-      this.config = { url, anonKey };
-      this.client = createClient(url, anonKey);
+    const embedded = resolveCloudConfig();
+    if (embedded) {
+      this.config = embedded;
+      this.client = createClient(embedded.url, embedded.anonKey);
     }
   }
 
   isConfigured(): boolean {
     return this.client !== null;
-  }
-
-  setConfig(url: string, anonKey: string): void {
-    const trimmedUrl = url.trim();
-    const trimmedKey = anonKey.trim();
-    if (!trimmedUrl || !trimmedKey) {
-      this.config = null;
-      this.client = null;
-      if (typeof localStorage !== 'undefined') {
-        localStorage.removeItem(CONFIG_KEY);
-        localStorage.removeItem(KEY_KEY);
-      }
-      return;
-    }
-    this.config = { url: trimmedUrl, anonKey: trimmedKey };
-    this.client = createClient(trimmedUrl, trimmedKey);
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(CONFIG_KEY, trimmedUrl);
-      localStorage.setItem(KEY_KEY, trimmedKey);
-    }
   }
 
   getConfig(): CloudSyncConfig | null {

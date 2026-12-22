@@ -28,8 +28,6 @@ export function SettingsPage() {
   const [exporting, setExporting] = useState(false);
   const [lastBackup, setLastBackup] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
-  const [cloudUrl, setCloudUrl] = useState(cloudSync.getConfig()?.url ?? '');
-  const [cloudKey, setCloudKey] = useState(cloudSync.getConfig()?.anonKey ?? '');
   const [cloudEmail, setCloudEmail] = useState('');
   const [cloudPassword, setCloudPassword] = useState('');
   const [cloudUser, setCloudUser] = useState<string | null>(null);
@@ -97,12 +95,6 @@ export function SettingsPage() {
     } finally {
       setRestoring(false);
     }
-  }
-
-  async function saveCloudConfig() {
-    cloudSync.setConfig(cloudUrl, cloudKey);
-    setCloudStatus(cloudSync.isConfigured() ? 'Cloud sync configured.' : 'Cloud sync cleared.');
-    toast.success(cloudSync.isConfigured() ? 'Cloud sync configured.' : 'Cloud sync cleared.');
   }
 
   async function cloudSignIn() {
@@ -309,29 +301,19 @@ export function SettingsPage() {
             Cloud sync (Supabase)
           </CardTitle>
           <CardDescription>
-            Store a global copy of this device's database in Supabase so other browsers/devices can
-            pull it. Optional; leave blank to keep using local-only storage.
+            Cloud sync is built into this app. Sign in with an email and password to keep your
+            library and results available across browsers and devices.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">Supabase URL</label>
-              <Input value={cloudUrl} onChange={(event) => setCloudUrl(event.target.value)} placeholder="https://xxx.supabase.co" />
+          {!cloudSync.isConfigured() ? (
+            <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-muted-foreground">
+              This build has no cloud backend embedded, so it stays local-only. Set
+              <code className="mx-1">VITE_SUPABASE_URL</code> and
+              <code className="mx-1">VITE_SUPABASE_ANON_KEY</code> (or the embedded values in
+              <code className="mx-1">src/config/cloud.ts</code>) and rebuild to enable cloud sync.
             </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">Anon key</label>
-              <Input value={cloudKey} onChange={(event) => setCloudKey(event.target.value)} placeholder="eyJ..." />
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => void saveCloudConfig()}>
-              {cloudSync.isConfigured() ? 'Update config' : 'Save config'}
-            </Button>
-            {cloudSync.isConfigured() ? (
-              <span className="text-xs text-muted-foreground self-center">Configured</span>
-            ) : null}
-          </div>
+          ) : null}
 
           {cloudSync.isConfigured() ? (
             <>
