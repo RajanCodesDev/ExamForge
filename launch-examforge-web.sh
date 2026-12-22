@@ -133,6 +133,23 @@ open_browser() {
 }
 
 #######################################
+setup_lan() {
+    local wsl_ip
+    wsl_ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
+    if [ -z "$wsl_ip" ]; then return 0; fi
+    if command -v cmd.exe >/dev/null 2>&1; then
+        cmd.exe /c "netsh interface portproxy add v4tov4 listenport=$VITE_PORT listenaddress=0.0.0.0 connectport=$VITE_PORT connectaddress=$wsl_ip" >/dev/null 2>&1 || true
+        cmd.exe /c "netsh advfirewall firewall add rule name=\"ExamForge $VITE_PORT\" dir=in action=allow protocol=TCP localport=$VITE_PORT" >/dev/null 2>&1 || true
+    fi
+}
+
+#######################################
+teardown_lan() {
+    if command -v cmd.exe >/dev/null 2>&1; then
+        cmd.exe /c "netsh interface portproxy delete v4tov4 listenport=$VITE_PORT listenaddress=0.0.0.0" >/dev/null 2>&1 || true
+        cmd.exe /c "netsh advfirewall firewall delete rule name=\"ExamForge $VITE_PORT\"" >/dev/null 2>&1 || true
+    fi
+}
 kill_tree() {
     local pid="$1" sig="${2:-TERM}" child
     for child in $(ps -o pid= --ppid "$pid" 2>/dev/null); do
@@ -143,6 +160,7 @@ kill_tree() {
 
 #######################################
 cleanup() {
+    teardown_lan
     if [ -n "$VITE_PID" ] && kill -0 "$VITE_PID" 2>/dev/null; then
         echo ""
         echo "Stopping Vite dev server..."
@@ -206,6 +224,13 @@ main() {
     echo -e "${GREEN}============================================================================${NC}"
     echo ""
     echo "Local URL: $VITE_URL"
+    echo ""
+    setup_lan
+    windows_lan_ip="$(cmd.exe /c ipconfig 2>/dev/null | grep -i 'IPv4' | grep -v '127.0.0.1' | head -1 | sed -E 's/.*: *//' | tr -d '[:space:]')"
+    if [ -n "$windows_lan_ip" ]; then
+        echo "LAN URL:   http://$windows_lan_ip:$VITE_PORT"
+        echo "           (other devices on the same network; admin rights may be needed for the port proxy)"
+    fi
     echo ""
     echo "Notes:"
     echo "- SQLite data persists in browser IndexedDB (per origin)"

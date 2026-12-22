@@ -7,9 +7,9 @@ $ErrorActionPreference = 'Stop'
 $ScriptDir = $PSScriptRoot
 if (-not $ScriptDir) { $ScriptDir = (Get-Location).Path }
 
-$ViteHost = '127.0.0.1'
+$ViteHost = '0.0.0.0'
 $VitePort = 5173
-$ViteUrl  = "http://${ViteHost}:${VitePort}"
+$ViteUrl  = "http://localhost:${VitePort}"
 $LogDir   = Join-Path $env:TEMP 'examforge'
 $OutLog   = Join-Path $LogDir 'vite-out.log'
 $ErrLog   = Join-Path $LogDir 'vite-err.log'
@@ -118,11 +118,11 @@ if (-not (Test-Path $nodeModules)) {
 # ---------------------------------------------------------------------------
 # Launch
 # ---------------------------------------------------------------------------
-if (Test-PortOpen -ComputerName $ViteHost -Port $VitePort) {
+if (Test-PortOpen -ComputerName 'localhost' -Port $VitePort) {
     Write-Host "Vite dev server is already running on port $VitePort"
     Write-Host ""
     Write-Host "ExamForge is already available at: $ViteUrl" -ForegroundColor Green
-    Write-Host "Reuse the ExamForge tab that is already open (not opening a duplicate tab)."
+    Write-Host "Reuse the existing tab; not opening a duplicate."
     Write-Host "If no tab is open, visit: $ViteUrl"
     exit 0
 }
@@ -146,7 +146,7 @@ $proc = Start-Process -FilePath 'cmd.exe' `
 $ready = $false
 for ($i = 0; $i -lt 120; $i++) {
     if ($proc.HasExited) { break }
-    if (Test-PortOpen -ComputerName $ViteHost -Port $VitePort) {
+    if (Test-PortOpen -ComputerName 'localhost' -Port $VitePort) {
         $ready = $true
         break
     }
@@ -164,6 +164,22 @@ if (-not $ready) {
     exit 1
 }
 
+# Best-effort firewall allowance for LAN access.
+try {
+    & netsh.exe advfirewall firewall add rule name="ExamForge $VitePort" dir=in action=allow protocol=TCP localport=$VitePort 2>$null | Out-Null
+} catch {}
+
+$lanIps = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+    Where-Object { $_.IPAddress -notlike '127.*' -and $_.PrefixOrigin -ne 'WellKnown' } |
+    Select-Object -ExpandProperty IPAddress -Unique
+if ($lanIps) {
+    Write-Host "LAN URL(s):"
+    foreach ($ip in $lanIps) {
+        Write-Host "  http://${ip}:${VitePort}"
+    }
+    Write-Host ""
+}
+
 Write-Host "============================================================================" -ForegroundColor Green
 Write-Host "ExamForge is now running!" -ForegroundColor Green
 Write-Host "============================================================================" -ForegroundColor Green
@@ -172,7 +188,7 @@ Write-Host "Local URL: $ViteUrl"
 Write-Host ""
 Write-Host "Notes:"
 Write-Host "- SQLite data persists in browser IndexedDB (per origin)"
-Write-Host "- For LAN access, run: npm run dev:lan"
+Write-Host "- LAN access uses the Windows firewall rule above (admin may be needed)"
 Write-Host ""
 Write-Host "Press Ctrl+C to stop the server and exit this script."
 Write-Host ""
@@ -186,4 +202,7 @@ finally {
     if (-not $proc.HasExited) {
         Stop-ProcessTree -ProcessId $proc.Id
     }
+    try {
+        & netsh.exe advfirewall firewall delete rule name="ExamForge $VitePort" 2>$null | Out-Null
+    } catch {}
 }
