@@ -1,3 +1,4 @@
+import type { SqlDriver } from '@/data/driver';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { resolveCloudConfig, type CloudBackendConfig } from '@/config/cloud';
 
@@ -11,6 +12,59 @@ export interface SharedTest {
   durationSeconds: number;
   definition: unknown;
   createdAt: string;
+}
+
+export type ProfilePullResult = 'restored' | 'up_to_date' | 'missing';
+
+const PROFILE_SYNC_STATE_PREFIX = 'examforge.profileSync.';
+
+interface ProfileSyncState {
+  updatedAt: string;
+  hash: string;
+}
+
+function profileKey(username: string): string {
+  return username.trim().toLowerCase();
+}
+
+function readProfileSyncState(key: string): ProfileSyncState | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(PROFILE_SYNC_STATE_PREFIX + key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ProfileSyncState>;
+    if (typeof parsed.updatedAt !== 'string' || typeof parsed.hash !== 'string') return null;
+    return { updatedAt: parsed.updatedAt, hash: parsed.hash };
+  } catch {
+    return null;
+  }
+}
+
+function writeProfileSyncState(key: string, state: ProfileSyncState): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(PROFILE_SYNC_STATE_PREFIX + key, JSON.stringify(state));
+  } catch {
+    // Storage may be full or unavailable; sync still works, only change detection is lost.
+  }
+}
+
+function clearProfileSyncState(key: string): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.removeItem(PROFILE_SYNC_STATE_PREFIX + key);
+  } catch {
+    // Ignore unavailable storage.
+  }
+}
+
+function hashBytes(bytes: Uint8Array): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < bytes.length; index += 1) {
+    hash ^= bytes[index]!;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
 }
 
 /**
@@ -78,4 +132,78 @@ export class CloudSyncService {
       createdAt: row.created_at,
     }));
   }
+
+  /**
+   * Downloads the latest cloud copy of a profile's database and restores it locally.
+   * Returns `up_to_date` when this device already holds the newest snapshot.
+   */
+  async pullProfileSnapshot(username: string, driver: SqlDriver): Promise<ProfilePullResult> {
+    if (!this.client) throw new Error('Cloud profile sync is not configured');
+    if (!driver.restoreDatabase) throw new Error('This platform cannot restore cloud profiles');
+    const key = profileKey(username);
+    if (!key) throw new Error('Enter a username');
+    const { data, error } = await this.client
+      .from('profile_backups')
+      .select('snapshot, updated_at')
+      .eq('username', key)
+      .maybeSingle();
+    if (error) throw error;
+    const snapshot = data && typeof (data as { snapshot?: unknown }).snapshot === 'string'
+      ? (data as { snapshot: string }).snapshot
+      : null;
+    if (!snapshot) return 'missing';
+    const updatedAt = String((data as { updated_at: unknown }).updated_at);
+    const local = readProfileSyncState(key);
+    if (local && Date.parse(updatedAt) <= Date.parse(local.updatedAt)) return 'up_to_date';
+    const bytes = base64ToBytes(snapshot);
+    await driver.restoreDatabase(bytes);
+    writeProfileSyncState(key, { updatedAt, hash: hashBytes(bytes) });
+    return 'restored';
+  }
+
+  /**
+   * Uploads the local database image for a profile when it changed since the last sync.
+   * Returns true when bytes were uploaded.
+   */
+  async pushProfileSnapshot(username: string, driver: SqlDriver): Promise<boolean> {
+    if (!this.client) return false;
+    const key = profileKey(username);
+    if (!key) return false;
+    const bytes = await driver.exportDatabase();
+    const digest = hashBytes(bytes);
+    const local = readProfileSyncState(key);
+    if (local?.hash === digest) return false;
+    const now = new Date().toISOString();
+    const { error } = await this.client
+      .from('profile_backups')
+      .upsert({ username: key, snapshot: bytesToBase64(bytes), updated_at: now }, { onConflict: 'username' });
+    if (error) throw error;
+    writeProfileSyncState(key, { updatedAt: now, hash: digest });
+    return true;
+  }
+
+  async deleteProfileSnapshot(username: string): Promise<void> {
+    if (!this.client) return;
+    const key = profileKey(username);
+    if (!key) return;
+    const { error } = await this.client.from('profile_backups').delete().eq('username', key);
+    if (error) throw error;
+    clearProfileSyncState(key);
+  }
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(value: string): Uint8Array {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { BookOpenCheck, LockKeyhole, Plus, UserRound } from 'lucide-react';
+import { BookOpenCheck, CloudDownload, LockKeyhole, Plus, UserRound } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useServices } from '@/app/ServicesProvider';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,7 @@ import { useAuthStore } from '@/stores/auth';
 type Mode = 'login' | 'register';
 
 export function AuthPage({ mode }: { mode: Mode }) {
-  const { auth } = useServices();
+  const { auth, cloudSync, driver } = useServices();
   const signIn = useAuthStore((state) => state.signIn);
   const navigate = useNavigate();
   const location = useLocation();
@@ -33,6 +33,9 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const [busy, setBusy] = useState(false);
   const [showLegacy, setShowLegacy] = useState(mode === 'register');
   const [createQuick, setCreateQuick] = useState(false);
+  const [cloudUsername, setCloudUsername] = useState('');
+  const [cloudMessage, setCloudMessage] = useState<string | null>(null);
+  const [cloudBusy, setCloudBusy] = useState(false);
 
   const destination = (() => {
     const state = location.state as { from?: unknown } | null;
@@ -41,15 +44,38 @@ export function AuthPage({ mode }: { mode: Mode }) {
 
   useEffect(() => {
     let cancelled = false;
-    auth.listProfiles().then((value) => {
-      if (!cancelled) setProfiles(value);
-    }).catch(() => {
-      if (!cancelled) setProfiles([]);
-    });
+    (async () => {
+      let list: User[] = [];
+      try {
+        list = await auth.listProfiles();
+      } catch {
+        list = [];
+      }
+      if (cloudSync.isConfigured() && driver.restoreDatabase) {
+        let restored = false;
+        for (const profile of list) {
+          try {
+            const outcome = await cloudSync.pullProfileSnapshot(profile.username, driver);
+            if (outcome === 'restored') restored = true;
+          } catch {
+            // Offline or backend unavailable: keep using the local copy.
+          }
+          if (cancelled) return;
+        }
+        if (restored) {
+          try {
+            list = await auth.listProfiles();
+          } catch {
+            // Keep the pre-restore list if re-reading fails.
+          }
+        }
+      }
+      if (!cancelled) setProfiles(list);
+    })();
     return () => {
       cancelled = true;
     };
-  }, [auth]);
+  }, [auth, cloudSync, driver]);
 
   function enter(user: User) {
     writeSession({ userId: user.id });
@@ -115,11 +141,46 @@ export function AuthPage({ mode }: { mode: Mode }) {
     }
     setBusy(true);
     try {
+      if (cloudSync.isConfigured()) {
+        try {
+          await cloudSync.pullProfileSnapshot(parsed.data.identifier, driver);
+        } catch {
+          // Offline or no cloud copy: fall through to the local login attempt.
+        }
+      }
       enter(await auth.login(parsed.data));
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function loadFromCloud(event: FormEvent) {
+    event.preventDefault();
+    const name = cloudUsername.trim();
+    if (!name) return;
+    setError(null);
+    setCloudMessage(null);
+    setCloudBusy(true);
+    try {
+      const outcome = await cloudSync.pullProfileSnapshot(name, driver);
+      if (outcome === 'missing') {
+        setError(`No cloud profile found for “${name}”.`);
+        return;
+      }
+      const list = await auth.listProfiles();
+      setProfiles(list);
+      if (outcome === 'up_to_date') {
+        setCloudMessage('This device already has the latest copy of that profile.');
+        return;
+      }
+      setCloudUsername('');
+      setCloudMessage('Profile loaded from the cloud. Choose it below to continue.');
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setCloudBusy(false);
     }
   }
 
@@ -188,6 +249,29 @@ export function AuthPage({ mode }: { mode: Mode }) {
                   </span>
                 </Button>
               ))}
+              {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+              {cloudMessage ? <p className="text-sm text-muted-foreground">{cloudMessage}</p> : null}
+              {cloudSync.isConfigured() ? (
+                <form className="space-y-2 rounded-lg border p-3" onSubmit={loadFromCloud}>
+                  <Label htmlFor="cloud-username">Open a profile from another device</Label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="cloud-username"
+                      value={cloudUsername}
+                      onChange={(event) => setCloudUsername(event.target.value)}
+                      placeholder="Username"
+                    />
+                    <Button type="submit" variant="outline" disabled={cloudBusy || !cloudUsername.trim()}>
+                      {cloudBusy ? <Spinner /> : <CloudDownload />}
+                      Load
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Downloads the latest cloud copy of that profile. It replaces this device's local
+                    database with that cloud snapshot.
+                  </p>
+                </form>
+              ) : null}
               <Button type="button" className="w-full" onClick={() => setCreateQuick(true)}>
                 <Plus /> Create a profile
               </Button>

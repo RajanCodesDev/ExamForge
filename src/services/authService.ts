@@ -195,6 +195,19 @@ export class AuthService {
   async listUsers(): Promise<User[]> {
     return this.users.listPublic();
   }
+
+  /**
+   * Deletes a profile from this device. Personal rows stay in the immutable history tables
+   * for referential integrity, but the profile is hidden from every lookup, its credentials
+   * are cleared, and its username is freed for reuse.
+   */
+  async deleteProfile(userId: string): Promise<User> {
+    const stored = await this.users.findById(userId);
+    if (!stored) throw new InvalidCredentialsError('That profile could not be found');
+    const user = toUser(stored);
+    await this.users.softDelete(userId, nowIso());
+    return user;
+  }
 }
 
 export type { ChangePasswordInput, LoginInput, RegisterInput };

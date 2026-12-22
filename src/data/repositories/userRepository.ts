@@ -71,7 +71,9 @@ export class SqliteUserRepository implements UserRepository {
   constructor(private readonly db: SqlDriver) {}
 
   async count(): Promise<number> {
-    const rows = await this.db.select<{ count: number }>('SELECT COUNT(*) AS count FROM users');
+    const rows = await this.db.select<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM users WHERE is_deleted = 0',
+    );
     return rows[0]?.count ?? 0;
   }
 
@@ -138,14 +140,14 @@ export class SqliteUserRepository implements UserRepository {
   }
 
   async findById(id: string): Promise<StoredUser | null> {
-    const rows = await this.db.select<UserRow>(`${SELECT_USER} WHERE id = ?`, [id]);
+    const rows = await this.db.select<UserRow>(`${SELECT_USER} WHERE id = ? AND is_deleted = 0`, [id]);
     const row = rows[0];
     return row ? mapUser(row) : null;
   }
 
   async findByUsernameOrEmail(identifier: string): Promise<StoredUser | null> {
     const rows = await this.db.select<UserRow>(
-      `${SELECT_USER} WHERE username = ? COLLATE NOCASE OR email = ? COLLATE NOCASE LIMIT 1`,
+      `${SELECT_USER} WHERE (username = ? COLLATE NOCASE OR email = ? COLLATE NOCASE) AND is_deleted = 0 LIMIT 1`,
       [identifier, identifier],
     );
     const row = rows[0];
@@ -153,13 +155,13 @@ export class SqliteUserRepository implements UserRepository {
   }
 
   async listPublic(): Promise<User[]> {
-    const rows = await this.db.select<UserRow>(`${SELECT_USER} ORDER BY created_at ASC`);
+    const rows = await this.db.select<UserRow>(`${SELECT_USER} WHERE is_deleted = 0 ORDER BY created_at ASC`);
     return rows.map((row) => toPublicUser(mapUser(row)));
   }
 
   async usernameExists(username: string): Promise<boolean> {
     const rows = await this.db.select<{ found: number }>(
-      'SELECT 1 AS found FROM users WHERE username = ? COLLATE NOCASE LIMIT 1',
+      'SELECT 1 AS found FROM users WHERE username = ? COLLATE NOCASE AND is_deleted = 0 LIMIT 1',
       [username],
     );
     return rows.length > 0;
@@ -167,7 +169,7 @@ export class SqliteUserRepository implements UserRepository {
 
   async emailExists(email: string): Promise<boolean> {
     const rows = await this.db.select<{ found: number }>(
-      'SELECT 1 AS found FROM users WHERE email = ? COLLATE NOCASE LIMIT 1',
+      'SELECT 1 AS found FROM users WHERE email = ? COLLATE NOCASE AND is_deleted = 0 LIMIT 1',
       [email],
     );
     return rows.length > 0;
@@ -175,7 +177,7 @@ export class SqliteUserRepository implements UserRepository {
 
   async updatePassword(userId: string, passwordHash: string, updatedAt: string): Promise<void> {
     const result = await this.db.execute(
-      'UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?',
+      'UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ? AND is_deleted = 0',
       [passwordHash, updatedAt, userId],
     );
     if (result.changes === 0) {
@@ -185,11 +187,29 @@ export class SqliteUserRepository implements UserRepository {
 
   async updatePin(userId: string, pinHash: string | null, updatedAt: string): Promise<void> {
     const result = await this.db.execute(
-      'UPDATE users SET pin_hash = ?, updated_at = ? WHERE id = ?',
+      'UPDATE users SET pin_hash = ?, updated_at = ? WHERE id = ? AND is_deleted = 0',
       [pinHash, updatedAt, userId],
     );
     if (result.changes === 0) {
       throw new Error('The account no longer exists');
+    }
+  }
+
+  async softDelete(userId: string, updatedAt: string): Promise<void> {
+    const result = await this.db.execute(
+      `UPDATE users
+          SET username = 'deleted-' || id,
+              email = 'deleted-' || id || '@local.examforge',
+              password_hash = '!deleted',
+              pin_hash = NULL,
+              is_passwordless = 0,
+              is_deleted = 1,
+              updated_at = ?
+        WHERE id = ? AND is_deleted = 0`,
+      [updatedAt, userId],
+    );
+    if (result.changes === 0) {
+      throw new Error('The profile no longer exists');
     }
   }
 }

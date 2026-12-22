@@ -164,6 +164,12 @@ never paste credentials. Configure them in one of two ways:
 The anon key is a public client key; row-level security policies, not key secrecy, protect the
 data. Never embed the service-role key. Leave both values empty to ship a local-only build.
 
+Besides the global test library, the embedded backend keeps a per-username database snapshot in
+`profile_backups` so a profile created in one browser can be opened from another device:
+signing in uploads changed snapshots automatically, and the login screen's **Open a profile
+from another device** box downloads the latest snapshot by username. Because the table is
+readable by anyone holding the public key, do not treat cloud-backed profiles as private.
+
 ## Builds and release
 
 Verified 1.2.0 artifacts are under `release/` (ignored by Git):

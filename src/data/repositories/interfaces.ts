@@ -55,6 +55,7 @@ export interface UserRepository {
   emailExists(email: string): Promise<boolean>;
   updatePassword(userId: string, passwordHash: string, updatedAt: string): Promise<void>;
   updatePin(userId: string, pinHash: string | null, updatedAt: string): Promise<void>;
+  softDelete(userId: string, updatedAt: string): Promise<void>;
 }
 
 export interface ImportDefinitionInput {

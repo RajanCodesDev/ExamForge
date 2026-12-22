@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Calendar,
   CheckCircle2,
@@ -8,11 +8,23 @@ import {
   Settings,
   ShieldCheck,
   Target,
+  Trash2,
   Trophy,
   UserRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useServices } from '@/app/ServicesProvider';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,11 +34,13 @@ import { PageLoading, Spinner } from '@/components/ui/spinner';
 import { errorMessage } from '@/domain/errors';
 import { useAsync } from '@/hooks/useAsync';
 import { formatDate, formatPercent } from '@/lib/format';
-import { useCurrentUser } from '@/stores/auth';
+import { useCurrentUser, useAuthStore } from '@/stores/auth';
 
 export function ProfilePage() {
   const user = useCurrentUser();
-  const { analytics, auth } = useServices();
+  const { analytics, auth, cloudSync } = useServices();
+  const navigate = useNavigate();
+  const signOut = useAuthStore((state) => state.signOut);
   const { state, reload } = useAsync(async () => {
     return { dashboard: await analytics.dashboard(user.id) };
   }, [user.id]);
@@ -38,6 +52,25 @@ export function ProfilePage() {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [pin, setPin] = useState('');
   const [pinBusy, setPinBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleDeleteProfile() {
+    setDeleting(true);
+    try {
+      const removed = await auth.deleteProfile(user.id);
+      try {
+        await cloudSync.deleteProfileSnapshot(removed.username);
+      } catch {
+        // The cloud copy may already be gone or this device may be offline.
+      }
+      toast.success('Profile deleted.');
+      signOut();
+      navigate('/login', { replace: true });
+    } catch (error) {
+      toast.error(errorMessage(error));
+      setDeleting(false);
+    }
+  }
 
   async function handlePin(savePin: string | null) {
     setPinBusy(true);
@@ -251,6 +284,43 @@ export function ProfilePage() {
             </CardContent>
           </Card>
 
+          <Card className="border-destructive/40">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base text-destructive">
+                <Trash2 className="size-4" />
+                Delete profile
+              </CardTitle>
+              <CardDescription>
+                Removes this profile and its cloud copy, then signs you out. Past results stay in
+                the device's protected history but are no longer reachable from a profile.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="destructive" disabled={deleting}>
+                    {deleting ? <Spinner /> : <Trash2 />}
+                    Delete profile
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Delete {user.username}?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      This cannot be undone. The profile is removed from this device and the cloud
+                      snapshot is deleted. You will be signed out immediately.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => void handleDeleteProfile()}>
+                      Delete profile
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </CardContent>
+          </Card>
         </>
       ) : null}
     </div>

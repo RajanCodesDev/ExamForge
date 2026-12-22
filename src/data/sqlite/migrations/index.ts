@@ -262,6 +262,15 @@ const attemptPauseSupport: string[] = [
   `ALTER TABLE test_attempts ADD COLUMN paused_seconds INTEGER NOT NULL DEFAULT 0 CHECK (paused_seconds >= 0)`,
 ];
 
+/**
+ * Profile deletion keeps the `users` row (attempts, results, and test provenance keep
+ * their foreign keys) but marks it deleted and frees the username/email so the name
+ * can be reused. Deleted profiles are hidden from every profile lookup.
+ */
+const profileSoftDelete: string[] = [
+  `ALTER TABLE users ADD COLUMN is_deleted INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1))`,
+];
+
 export const migrations: Migration[] = [
   {
     version: 1,
@@ -277,6 +286,11 @@ export const migrations: Migration[] = [
     version: 3,
     name: 'attempt_pause_support',
     statements: attemptPauseSupport,
+  },
+  {
+    version: 4,
+    name: 'profile_soft_delete',
+    statements: profileSoftDelete,
   },
 ];
 

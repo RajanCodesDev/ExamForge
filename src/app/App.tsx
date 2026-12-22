@@ -4,6 +4,7 @@ import { Toaster } from 'sonner';
 import { Compass } from 'lucide-react';
 import { AuthBootstrap } from '@/app/AuthBootstrap';
 import { NativeLifecycle } from '@/app/NativeLifecycle';
+import { ProfileCloudSync } from '@/app/ProfileCloudSync';
 import { ServiceWorkerUpdateNotice } from '@/app/ServiceWorkerUpdateNotice';
 import { ServicesProvider } from '@/app/ServicesProvider';
 import { ThemeManager } from '@/app/ThemeManager';
@@ -83,6 +84,7 @@ export function App() {
       <Toaster richColors closeButton position="top-right" />
       <ServiceWorkerUpdateNotice />
       <AuthBootstrap>
+        <ProfileCloudSync />
         <HashRouter>
           <NativeLifecycle />
           <Suspense fallback={<PageLoading label="Loading screenâ€¦" />}>
