@@ -41,14 +41,6 @@ export const registerSchema = z
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 
-export const initialsSchema = z
-  .string()
-  .trim()
-  .min(1, 'Initials are required')
-  .max(3, 'Use at most 3 initials')
-  .regex(/^[A-Za-z0-9]+$/, 'Initials may contain letters and digits only')
-  .transform((value) => value.toUpperCase());
-
 export const pinSchema = z
   .string()
   .trim()
@@ -56,7 +48,6 @@ export const pinSchema = z
 
 export const createProfileSchema = z.object({
   username: usernameSchema,
-  initials: initialsSchema.optional(),
   pin: z.union([pinSchema, z.literal('')]).optional(),
 });
 

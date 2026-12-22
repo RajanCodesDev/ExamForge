@@ -23,7 +23,6 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const [selected, setSelected] = useState<User | null>(null);
   const [pin, setPin] = useState('');
   const [username, setUsername] = useState('');
-  const [initials, setInitials] = useState('');
   const [profilePin, setProfilePin] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [email, setEmail] = useState('');
@@ -100,7 +99,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
   async function createProfile(event: FormEvent) {
     event.preventDefault();
     setError(null);
-    const parsed = createProfileSchema.safeParse({ username, initials, pin: profilePin });
+    const parsed = createProfileSchema.safeParse({ username, pin: profilePin });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? 'Check the profile details');
       return;
@@ -284,17 +283,13 @@ export function AuthPage({ mode }: { mode: Mode }) {
           <Card>
             <CardHeader>
               <CardTitle>Create a local profile</CardTitle>
-              <CardDescription>Name and initials are visible only on this device. A PIN is optional.</CardDescription>
+              <CardDescription>Name is visible only on this device. A PIN is optional.</CardDescription>
             </CardHeader>
             <CardContent>
               <form className="space-y-4" onSubmit={createProfile} noValidate>
                 <div className="space-y-1.5">
                   <Label htmlFor="profile-username">Profile name</Label>
                   <Input id="profile-username" value={username} onChange={(e) => setUsername(e.target.value)} minLength={3} maxLength={30} required autoFocus />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="profile-initials">Initials <span className="text-muted-foreground">(optional)</span></Label>
-                  <Input id="profile-initials" value={initials} onChange={(e) => setInitials(e.target.value)} maxLength={3} />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="profile-pin">PIN <span className="text-muted-foreground">(optional, 4–8 digits)</span></Label>

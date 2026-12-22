@@ -6,8 +6,8 @@ describe('profile deletion', () => {
   it('hides the profile, frees its username, and keeps other profiles intact', async () => {
     const driver = await createMemoryDriver();
     const services = await createAppServices(driver);
-    const alice = await services.auth.createProfile({ username: 'alice', initials: 'AL', pin: '' });
-    await services.auth.createProfile({ username: 'bob', initials: 'BO', pin: '' });
+    const alice = await services.auth.createProfile({ username: 'alice', pin: '' });
+    await services.auth.createProfile({ username: 'bob', pin: '' });
 
     const removed = await services.auth.deleteProfile(alice.id);
     expect(removed.username).toBe('alice');
@@ -20,7 +20,7 @@ describe('profile deletion', () => {
     expect(await services.auth.getUser(alice.id)).toBeNull();
 
     // The username can be reused after deletion.
-    const recreated = await services.auth.createProfile({ username: 'alice', initials: 'AL', pin: '' });
+    const recreated = await services.auth.createProfile({ username: 'alice', pin: '' });
     expect(recreated.id).not.toBe(alice.id);
     expect((await services.auth.listProfiles()).map((profile) => profile.username)).toEqual(['bob', 'alice']);
 

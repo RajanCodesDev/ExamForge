@@ -184,7 +184,7 @@ export function HelpPage() {
               </CardHeader>
               <CardContent className="space-y-4 text-sm text-muted-foreground">
                 <p>
-                  Create a profile with a name, optional initials, and an optional 4â€“8 digit PIN.
+                  Create a profile with a name and an optional 4â€“8 digit PIN.
                   Without a PIN, selecting the profile switches instantly. With a PIN, the PIN is
                   required each time. Only a salted PBKDF2 hash is stored; the PIN itself is never
                   written to the database or a backup in readable form.

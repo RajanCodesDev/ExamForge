@@ -74,7 +74,7 @@ export class AuthService {
         id,
         username,
         email: `profile-${id}@local.examforge`,
-        initials: parsed.data.initials ?? deriveInitials(username),
+        initials: deriveInitials(username),
         createdAt,
         pinHash,
       });
