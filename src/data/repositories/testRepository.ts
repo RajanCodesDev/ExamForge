@@ -72,7 +72,8 @@ function mapVersion(row: Record<string, unknown>): TestVersion {
 }
 
 function mapCatalogSummary(row: Record<string, unknown>): CatalogTestSummary {
-  const exam = isExamCategory(row.exam) ? (row.exam as ExamCategory) : 'ASRB Prelims';
+  const examSectionId = String(row.examSectionId ?? row.exam ?? '');
+  const examSectionTitle = String(row.examSectionTitle ?? row.exam ?? examSectionId);
   const difficulty: Difficulty =
     row.difficulty === 'easy' || row.difficulty === 'hard' ? (row.difficulty as Difficulty) : 'medium';
   return {
@@ -80,7 +81,9 @@ function mapCatalogSummary(row: Record<string, unknown>): CatalogTestSummary {
     testId: String(row.testId),
     testVersionId: String(row.testVersionId),
     sourceId: String(row.sourceId),
-    exam,
+    exam: String(row.exam ?? examSectionTitle),
+    examSectionId,
+    examSectionTitle,
     title: String(row.title),
     description: String(row.description ?? ''),
     subject: String(row.subject),
@@ -314,7 +317,7 @@ export class SupabaseTestRepository implements TestRepository {
     });
   }
 
-  async listExamLibrary(exam?: ExamCategory): Promise<CatalogTestSummary[]> {
+  async listExamLibrary(exam?: string): Promise<CatalogTestSummary[]> {
     const rows = await this.rpc.rpc<unknown[]>('app_catalog_list', {
       p_exam_section_id: exam || null,
     });

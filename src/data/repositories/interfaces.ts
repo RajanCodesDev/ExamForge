@@ -1,9 +1,11 @@
 import type { TargetPaper } from '@/domain/auth';
 import type { Difficulty, ExamCategory } from '@/domain/test/schema';
 import type {
+  AdminCatalogEntry,
   AdminProfilePage,
   AdminProfileQuery,
   AdminProfileSummary,
+  AdminTestPage,
   Attempt,
   AttemptHistoryItem,
   AttemptResultDetails,
@@ -122,7 +124,7 @@ export interface TestRepository {
   listImports(limit?: number): Promise<TestImportRecord[]>;
   listSubjects(): Promise<string[]>;
   listExamSections(): Promise<ExamSection[]>;
-  listExamLibrary(exam?: ExamCategory): Promise<CatalogTestSummary[]>;
+  listExamLibrary(exam?: string): Promise<CatalogTestSummary[]>;
   getExamLibraryEntry(entryId: string): Promise<CatalogTestDetail | null>;
 }
 
@@ -239,4 +241,18 @@ export interface LeaderboardRepository {
 export interface AdminRepository {
   listProfiles(actorId: string, query?: AdminProfileQuery): Promise<AdminProfilePage>;
   setRole(actorId: string, profileId: string, role: UserRole): Promise<AdminProfileSummary>;
+  createExamSection(
+    actorId: string,
+    input: { title: string; id?: string | null; sortOrder?: number | null },
+  ): Promise<ExamSection>;
+  listTests(
+    actorId: string,
+    query?: { search?: string; limit?: number; offset?: number },
+  ): Promise<AdminTestPage>;
+  listCatalogEntries(actorId: string, examSectionId?: string): Promise<AdminCatalogEntry[]>;
+  publishCatalogEntry(
+    actorId: string,
+    input: { testId: string; examSectionId: string; testVersionId?: string | null },
+  ): Promise<void>;
+  unpublishCatalogEntry(actorId: string, entryId: string): Promise<void>;
 }

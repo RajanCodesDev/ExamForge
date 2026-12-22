@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createAppServices } from '@/services';
 import { createMemoryDriver } from '../helpers/pglite';
+import { readSampleText } from '../helpers/samples';
 
 async function setup() {
   const driver = await createMemoryDriver();
@@ -59,6 +60,53 @@ describe('admin accounts', () => {
     expect(audit.rows[0]?.count).toBe(4);
 
     await expect(services.auth.deleteProfile(alice.id)).rejects.toThrow(/primary admin cannot be deleted/i);
+
+    await driver.close();
+  });
+
+  it('creates exam libraries and publishes or unpublishes tests', async () => {
+    const { driver, services, alice, bob } = await setup();
+    const general = await services.testLibrary.import(readSampleText('general'), alice.id);
+
+    await expect(
+      services.admin.createExamSection(bob.id, { title: 'SSC CGL' }),
+    ).rejects.toThrow(/admin access required/i);
+
+    const section = await services.admin.createExamSection(alice.id, { title: 'SSC CGL' });
+    expect(section).toMatchObject({ id: 'ssc_cgl', title: 'SSC CGL' });
+    await expect(
+      services.admin.createExamSection(alice.id, { title: 'SSC CGL' }),
+    ).rejects.toThrow(/already exists/i);
+
+    const tests = await services.admin.listTests(alice.id);
+    expect(tests.items.some((test) => test.id === general.testId)).toBe(true);
+
+    await services.admin.publishCatalogEntry(alice.id, {
+      testId: general.testId,
+      examSectionId: section.id,
+    });
+
+    const published = await services.testLibrary.listExamLibrary(section.id);
+    expect(published).toHaveLength(1);
+    expect(published[0]).toMatchObject({
+      examSectionId: 'ssc_cgl',
+      examSectionTitle: 'SSC CGL',
+    });
+
+    const adminEntries = await services.admin.listCatalogEntries(alice.id);
+    expect(adminEntries).toHaveLength(1);
+    expect(adminEntries[0]?.status).toBe('published');
+
+    await services.admin.unpublishCatalogEntry(alice.id, adminEntries[0]!.entryId);
+    expect(await services.testLibrary.listExamLibrary(section.id)).toEqual([]);
+    const afterUnpublish = await services.admin.listCatalogEntries(alice.id);
+    expect(afterUnpublish[0]?.status).toBe('archived');
+
+    const audit = await driver.query<{ count: number }>(
+      `select count(*)::int as count from public.admin_audit_log
+        where action in ('create_exam_section', 'publish_catalog_entry', 'unpublish_catalog_entry')`,
+    );
+    expect(audit.rows[0]?.count).toBe(3);
 
     await driver.close();
   });

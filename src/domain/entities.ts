@@ -60,6 +60,46 @@ export interface AdminProfileQuery {
   offset?: number;
 }
 
+export interface AdminTestSummary {
+  id: string;
+  sourceId: string;
+  title: string;
+  description: string;
+  subject: string;
+  category: string;
+  difficulty: Difficulty;
+  exam: string | null;
+  archivedAt: string | null;
+  latestVersion: number;
+  latestVersionId: string;
+  totalQuestions: number;
+  totalMarks: number;
+  durationSeconds: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminTestPage {
+  items: AdminTestSummary[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface AdminCatalogEntry {
+  entryId: string;
+  testId: string;
+  sourceId: string;
+  title: string;
+  testVersionId: string;
+  version: number;
+  examSectionId: string;
+  examSectionTitle: string;
+  status: 'draft' | 'published' | 'archived';
+  publishedAt: string | null;
+  publishedByName: string | null;
+}
+
 export type AttemptStatus = 'in_progress' | 'submitted' | 'abandoned';
 export type SubmissionReason = 'manual' | 'timer';
 
@@ -117,7 +157,9 @@ export interface CatalogTestSummary {
   testId: string;
   testVersionId: string;
   sourceId: string;
-  exam: ExamCategory;
+  exam: string;
+  examSectionId: string;
+  examSectionTitle: string;
   title: string;
   description: string;
   subject: string;

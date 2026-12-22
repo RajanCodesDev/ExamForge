@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Search, ShieldCheck, UserRound, Users } from 'lucide-react';
+import { Archive, Library, Plus, Search, ShieldCheck, Upload, UserRound, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { useServices } from '@/app/ServicesProvider';
 import {
@@ -16,7 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState, ErrorPanel, PageHeader } from '@/components/ui/feedback';
-import { Input, Select } from '@/components/ui/input';
+import { Input, Label, Select } from '@/components/ui/input';
 import { PageLoading, Spinner } from '@/components/ui/spinner';
 import {
   Table,
@@ -39,21 +39,90 @@ interface RoleChangeTarget {
 
 export function AdminPage() {
   const user = useCurrentUser();
-  const { admin } = useServices();
+  const { admin, testLibrary } = useServices();
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<UserRole | 'all'>('all');
   const [target, setTarget] = useState<RoleChangeTarget | null>(null);
   const [changing, setChanging] = useState(false);
+  const [newLibraryTitle, setNewLibraryTitle] = useState('');
+  const [newLibraryCode, setNewLibraryCode] = useState('');
+  const [creatingLibrary, setCreatingLibrary] = useState(false);
+  const [publishTestId, setPublishTestId] = useState('');
+  const [publishSectionId, setPublishSectionId] = useState('');
+  const [publishing, setPublishing] = useState(false);
+  const [unpublishingId, setUnpublishingId] = useState<string | null>(null);
 
   const { state, reload } = useAsync(
     () => admin.listProfiles(user.id, { search, role: roleFilter }),
     [user.id, search, roleFilter],
   );
 
+  const catalog = useAsync(
+    async () => {
+      const [sections, tests, entries] = await Promise.all([
+        testLibrary.examSections(),
+        admin.listTests(user.id, { limit: 100 }),
+        admin.listCatalogEntries(user.id),
+      ]);
+      return { sections, tests: tests.items, entries };
+    },
+    [user.id],
+  );
+
   function submitSearch(event: FormEvent) {
     event.preventDefault();
     setSearch(searchInput.trim());
+  }
+
+  async function createExamLibrary(event: FormEvent) {
+    event.preventDefault();
+    setCreatingLibrary(true);
+    try {
+      const section = await admin.createExamSection(user.id, {
+        title: newLibraryTitle,
+        id: newLibraryCode.trim() || null,
+      });
+      toast.success(`Exam library "${section.title}" created.`);
+      setNewLibraryTitle('');
+      setNewLibraryCode('');
+      catalog.reload();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setCreatingLibrary(false);
+    }
+  }
+
+  async function publishToCatalog(event: FormEvent) {
+    event.preventDefault();
+    if (!publishTestId || !publishSectionId) return;
+    setPublishing(true);
+    try {
+      await admin.publishCatalogEntry(user.id, {
+        testId: publishTestId,
+        examSectionId: publishSectionId,
+      });
+      toast.success('Test published to the Exam Library.');
+      catalog.reload();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  async function unpublishFromCatalog(entryId: string) {
+    setUnpublishingId(entryId);
+    try {
+      await admin.unpublishCatalogEntry(user.id, entryId);
+      toast.success('Removed from the Exam Library.');
+      catalog.reload();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setUnpublishingId(null);
+    }
   }
 
   async function confirmRoleChange() {
@@ -231,6 +300,183 @@ export function AdminPage() {
                 description="Adjust the search or role filter."
               />
             )
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Library className="size-4" />
+            Exam libraries
+          </CardTitle>
+          <CardDescription>
+            Create a new exam library section. It will appear in the Test library exam filter and
+            can hold published tests.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <form className="flex flex-wrap items-end gap-3" onSubmit={createExamLibrary}>
+            <div className="min-w-[220px] flex-1 space-y-1.5">
+              <Label htmlFor="new-library-title">Library name</Label>
+              <Input
+                id="new-library-title"
+                value={newLibraryTitle}
+                onChange={(event) => setNewLibraryTitle(event.target.value)}
+                placeholder="e.g. SSC CGL"
+                required
+              />
+            </div>
+            <div className="min-w-[180px] space-y-1.5">
+              <Label htmlFor="new-library-code">Code (optional)</Label>
+              <Input
+                id="new-library-code"
+                value={newLibraryCode}
+                onChange={(event) => setNewLibraryCode(event.target.value)}
+                placeholder="e.g. ssc_cgl"
+              />
+            </div>
+            <Button
+              type="submit"
+              disabled={creatingLibrary || newLibraryTitle.trim().length < 2}
+            >
+              {creatingLibrary ? <Spinner /> : <Plus />}
+              Create library
+            </Button>
+          </form>
+          {catalog.state.status === 'success' ? (
+            <div className="flex flex-wrap gap-2">
+              {catalog.state.data.sections.map((section) => (
+                <Badge key={section.id} variant="secondary">
+                  {section.title}
+                  <span className="ml-1 font-normal opacity-70">{section.id}</span>
+                </Badge>
+              ))}
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Upload className="size-4" />
+            Publish tests to Exam Library
+          </CardTitle>
+          <CardDescription>
+            Publish the latest version of any test under an exam library. Students can start it
+            without importing it into their personal library.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {catalog.state.status === 'loading' ? (
+            <PageLoading label="Loading exam library data..." />
+          ) : null}
+          {catalog.state.status === 'error' ? (
+            <ErrorPanel message={catalog.state.message} onRetry={catalog.reload} />
+          ) : null}
+          {catalog.state.status === 'success' ? (
+            <>
+              <form className="flex flex-wrap items-end gap-3" onSubmit={publishToCatalog}>
+                <div className="min-w-[280px] flex-1 space-y-1.5">
+                  <Label htmlFor="publish-test">Test</Label>
+                  <Select
+                    id="publish-test"
+                    value={publishTestId}
+                    onChange={(event) => setPublishTestId(event.target.value)}
+                  >
+                    <option value="">Choose a test</option>
+                    {catalog.state.data.tests.map((test) => (
+                      <option key={test.id} value={test.id}>
+                        {test.title} ({test.sourceId}) v{test.latestVersion}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="min-w-[200px] space-y-1.5">
+                  <Label htmlFor="publish-section">Exam library</Label>
+                  <Select
+                    id="publish-section"
+                    value={publishSectionId}
+                    onChange={(event) => setPublishSectionId(event.target.value)}
+                  >
+                    <option value="">Choose an exam library</option>
+                    {catalog.state.data.sections.map((section) => (
+                      <option key={section.id} value={section.id}>
+                        {section.title}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <Button
+                  type="submit"
+                  disabled={publishing || !publishTestId || !publishSectionId}
+                >
+                  {publishing ? <Spinner /> : <Upload />}
+                  Publish
+                </Button>
+              </form>
+
+              {catalog.state.data.entries.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Test</TableHead>
+                      <TableHead>Exam library</TableHead>
+                      <TableHead>Version</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Published</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {catalog.state.data.entries.map((entry) => (
+                      <TableRow key={entry.entryId}>
+                        <TableCell>
+                          <p className="font-medium">{entry.title}</p>
+                          <p className="text-xs text-muted-foreground">{entry.sourceId}</p>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="secondary">{entry.examSectionTitle}</Badge>
+                        </TableCell>
+                        <TableCell>v{entry.version}</TableCell>
+                        <TableCell>
+                          <Badge variant={entry.status === 'published' ? 'success' : 'outline'}>
+                            {entry.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {entry.publishedAt
+                            ? `${formatDate(entry.publishedAt)}${entry.publishedByName ? ` by ${entry.publishedByName}` : ''}`
+                            : '—'}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {entry.status === 'published' ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => void unpublishFromCatalog(entry.entryId)}
+                              disabled={unpublishingId === entry.entryId}
+                            >
+                              {unpublishingId === entry.entryId ? (
+                                <Spinner />
+                              ) : (
+                                <Archive />
+                              )}
+                              Unpublish
+                            </Button>
+                          ) : null}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No tests have been published to the Exam Library yet.
+                </p>
+              )}
+            </>
           ) : null}
         </CardContent>
       </Card>

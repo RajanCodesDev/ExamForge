@@ -331,13 +331,14 @@ export function TestsPage() {
   const navigate = useNavigate();
   const { state, reload } = useAsync(
     async () => {
-      const [tests, resumable, catalogResult] = await Promise.all([
+      const [tests, resumable, catalogResult, examSections] = await Promise.all([
         testLibrary.list(user.id, { includeArchived: true }),
         exam.resumable(user.id),
         testLibrary
           .listExamLibrary()
           .then((entries) => ({ entries, error: null as string | null }))
           .catch((caught: unknown) => ({ entries: [], error: errorMessage(caught) })),
+        testLibrary.examSections().catch(() => []),
       ]);
       const resumeByTest = new Map(resumable.map((item) => [item.test.id, item.attempt.id]));
       return {
@@ -345,6 +346,7 @@ export function TestsPage() {
         resumeByTest,
         catalog: catalogResult.entries,
         catalogError: catalogResult.error,
+        examSections,
       };
     },
     [user.id, user.role],
@@ -355,7 +357,7 @@ export function TestsPage() {
   const [subject, setSubject] = useState('all');
   const [difficulty, setDifficulty] = useState('all');
   const [selectedExam, setSelectedExam] = useState<'all' | ExamCategory>('all');
-  const [catalogExam, setCatalogExam] = useState<'all' | ExamCategory>('all');
+  const [catalogExam, setCatalogExam] = useState('all');
   const [showArchived, setShowArchived] = useState(false);
   const [startingId, setStartingId] = useState<string | null>(null);
   const [lookupUsername, setLookupUsername] = useState('');
@@ -409,7 +411,9 @@ export function TestsPage() {
 
   const filteredCatalog = useMemo(() => {
     const entries = data?.catalog ?? [];
-    return catalogExam === 'all' ? entries : entries.filter((entry) => entry.exam === catalogExam);
+    return catalogExam === 'all'
+      ? entries
+      : entries.filter((entry) => entry.examSectionId === catalogExam);
   }, [data, catalogExam]);
 
   const visibleIds = useMemo(() => filtered.map((test) => test.id), [filtered]);
@@ -775,15 +779,13 @@ export function TestsPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Select
                   value={catalogExam}
-                  onChange={(event) =>
-                    setCatalogExam(event.target.value as 'all' | ExamCategory)
-                  }
+                  onChange={(event) => setCatalogExam(event.target.value)}
                   aria-label="Filter exam library by exam"
                 >
                   <option value="all">All exams</option>
-                  {examCategories.map((examName) => (
-                    <option key={examName} value={examName}>
-                      {examName}
+                  {data.examSections.map((section) => (
+                    <option key={section.id} value={section.id}>
+                      {section.title}
                     </option>
                   ))}
                 </Select>
@@ -817,7 +819,7 @@ export function TestsPage() {
                         <div className="flex flex-wrap gap-1.5 pt-2">
                           <Badge>
                             <GraduationCap className="size-3" />
-                            {entry.exam}
+                            {entry.examSectionTitle}
                           </Badge>
                           <Badge variant="secondary">{entry.subject}</Badge>
                           <Badge variant="outline">{entry.category}</Badge>

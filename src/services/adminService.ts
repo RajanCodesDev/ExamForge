@@ -1,5 +1,13 @@
 import type { AdminRepository } from '@/data/repositories/interfaces';
-import type { AdminProfilePage, AdminProfileQuery, AdminProfileSummary, UserRole } from '@/domain/entities';
+import type {
+  AdminCatalogEntry,
+  AdminProfilePage,
+  AdminProfileQuery,
+  AdminProfileSummary,
+  AdminTestPage,
+  ExamSection,
+  UserRole,
+} from '@/domain/entities';
 
 export class AdminService {
   constructor(private readonly admin: AdminRepository) {}
@@ -18,5 +26,34 @@ export class AdminService {
 
   async demoteToStudent(actorId: string, profileId: string): Promise<AdminProfileSummary> {
     return this.setRole(actorId, profileId, 'student');
+  }
+
+  async createExamSection(
+    actorId: string,
+    input: { title: string; id?: string | null; sortOrder?: number | null },
+  ): Promise<ExamSection> {
+    return this.admin.createExamSection(actorId, input);
+  }
+
+  async listTests(
+    actorId: string,
+    query?: { search?: string; limit?: number; offset?: number },
+  ): Promise<AdminTestPage> {
+    return this.admin.listTests(actorId, query);
+  }
+
+  async listCatalogEntries(actorId: string, examSectionId?: string): Promise<AdminCatalogEntry[]> {
+    return this.admin.listCatalogEntries(actorId, examSectionId);
+  }
+
+  async publishCatalogEntry(
+    actorId: string,
+    input: { testId: string; examSectionId: string; testVersionId?: string | null },
+  ): Promise<void> {
+    return this.admin.publishCatalogEntry(actorId, input);
+  }
+
+  async unpublishCatalogEntry(actorId: string, entryId: string): Promise<void> {
+    return this.admin.unpublishCatalogEntry(actorId, entryId);
   }
 }

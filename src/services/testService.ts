@@ -96,7 +96,7 @@ export class TestService {
   }
 
   /** Curated global Exam Library entries, separate from a profile's imports. */
-  async listExamLibrary(exam?: ExamCategory): Promise<CatalogTestSummary[]> {
+  async listExamLibrary(exam?: string): Promise<CatalogTestSummary[]> {
     return this.tests.listExamLibrary(exam);
   }
 

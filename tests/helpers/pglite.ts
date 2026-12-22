@@ -4,6 +4,7 @@ import rpcSql from '../../supabase/migrations/20261224_supabase_rpc.sql?raw';
 import sharedSql from '../../supabase/migrations/20261225_shared_tests.sql?raw';
 import catalogSql from '../../supabase/migrations/20261226_exam_catalog.sql?raw';
 import adminSql from '../../supabase/migrations/20261227_admin_accounts.sql?raw';
+import adminCatalogSql from '../../supabase/migrations/20261228_admin_catalog.sql?raw';
 
 export async function createPgliteDatabase() {
   const db = new PgliteMemoryDriver();
@@ -13,6 +14,7 @@ export async function createPgliteDatabase() {
   await db.exec(sharedSql);
   await db.exec(catalogSql);
   await db.exec(adminSql);
+  await db.exec(adminCatalogSql);
   return db;
 }
 
