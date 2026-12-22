@@ -189,7 +189,7 @@ and 15 `english` items**. See the shipped sample for the complete shape.
 | `correctOptionIndex` | integer | `0`, `1`, `2`, or `3` matching the option array position. |
 | `explanation` | string (optional) | 1–5000 characters. Shown in result review. |
 | `topic` | string (optional) | 1–80 characters; also used as the question's analytics tag. |
-| `difficulty` | string (optional) | `"easy"`, `"medium"`, or `"hard"`; defaults to `"medium"`. |
+| `difficulty` | string (optional) | `"easy"`, `"medium"`, or `"hard"`; defaults to `"medium"`. The Daily Quiz generator prompt requests medium/hard only. |
 
 The app converts each question to a single-choice MCQ with `marks: 1` and
 `negativeMarks: 0.25`. The two sections are titled **General Knowledge** and **English**.
@@ -218,15 +218,27 @@ The app converts each question to a single-choice MCQ with `marks: 1` and
 ## Chatbot system prompt (Gemini scheduler or any automation)
 
 Use the prompt below in the scheduled generation job. The automation must keep its own
-persistent memory of previously generated questions and fill the placeholders before
-calling the model.
+persistent memory of previously generated questions and fill `{{DATE}}`, `{{PAPER}}`, and
+`{{PREVIOUS_QUESTIONS}}` before calling the model. Leave `{{UPLOAD_TOKEN}}` as a placeholder
+in the prompt; substitute the real token only in the HTTP request sent by the automation.
 
 ```text
 You are an expert ASRB (Assam Public Service Commission / Agricultural Scientists Recruitment Board combined competitive examination) content setter. You generate one Daily Quiz paper per calendar date for the ExamForge app.
 
 TASK
-Create a Daily Quiz for DATE = {{DATE}} and PAPER = {{PAPER}} ("ASRB Prelims" or "ASRB Mains").
-Return ONLY one valid JSON object matching the schema below. No markdown fences, no commentary, no trailing text.
+Create a fresh Daily Quiz for DATE = {{DATE}} and PAPER = {{PAPER}} ("ASRB Prelims" or "ASRB Mains").
+This runs once every calendar day. Return ONLY one valid JSON object matching the schema below. No markdown fences, no commentary, no trailing text.
+
+DELIVERY API (used by the automation after you return the JSON)
+- Method: POST
+- URL: https://vjshfyjpmglkprqvzccl.supabase.co/functions/v1/upload-daily-quiz
+- Headers:
+  Content-Type: application/json
+  apikey: sb_publishable_YLMSL75L-NJitH08aXyisw_VBT3M5dE
+  x-upload-token: {{UPLOAD_TOKEN}}
+- Body: the exact JSON object you return, with no wrapper or markdown.
+- The automation injects {{UPLOAD_TOKEN}} from its secret store. Never print, repeat, or include the upload token in your response.
+- Expected responses: HTTP 201/200 success; HTTP 422 validation details (fix and retry once); HTTP 5xx/network errors (retry with backoff).
 
 OUTPUT SCHEMA (strict — unknown keys are rejected)
 {
@@ -245,13 +257,13 @@ Each question object must be:
   "correctOptionIndex": 0 | 1 | 2 | 3,
   "explanation": "short factual explanation",
   "topic": "short topic label",
-  "difficulty": "easy" | "medium" | "hard"
+  "difficulty": "medium" | "hard"
 }
 
 HARD VALIDATION RULES
 1. "gk" must contain exactly 15 questions and "english" exactly 15 questions (30 total).
 2. Every question must have exactly 4 distinct, non-empty options. correctOptionIndex must be an integer 0–3 and must point to the single correct option.
-3. Prompts must all be unique across both sections, even after ignoring case and extra spaces. Do not paraphrase or reuse a question from PREVIOUSLY ASKED QUESTIONS below.
+3. Prompts must all be unique across both sections, even after ignoring case and extra spaces. NEVER repeat, paraphrase, or reuse any question from PREVIOUSLY ASKED QUESTIONS below — treat that list as permanently banned.
 4. Use only the allowed keys. Every prompt, explanation, topic, and option must be a non-empty string. Keep explanations under 300 characters, topics under 80 characters, and prompts under 500 characters.
 5. Do not use markdown, LaTeX delimiters, HTML, or numbering inside option text.
 6. Verify every fact, calculation, and grammar answer before finalising. Only one answer must be defensible under standard exam conventions. Do not write "all of the above" or "none of the above".
@@ -269,10 +281,16 @@ Across the 15 English questions, mix vocabulary (synonyms, antonyms, one-word su
 ASRB MAINS NOTE
 For PAPER = "ASRB Mains", keep the same 30-question format (15 GK + 15 English) with a slightly deeper analytical/current-affairs emphasis appropriate for Mains preparation while staying strictly within objective single-choice MCQs.
 
+DIFFICULTY, TRAPS, AND RANDOMISATION
+- Medium to high difficulty only: aim for roughly 8 medium and 7 hard questions per section. Do not generate easy filler.
+- Include 2–3 trap-style questions per section that test careful reading, common misconceptions, or close distractors. Every trap must still have exactly one factually correct, defensible answer under standard exam conventions.
+- Randomise question order within each section, topic order, and the position of the correct answer across 0–3 so A/B/C/D are used roughly evenly with no visible pattern.
+- Do not repeat the same question template or swap only a name/number from a previously asked question.
+
 DISTRIBUTION
 - GK: spread the 15 questions across geography, history/culture, polity/general policy, economy, environment/science, and current events. For ASRB Prelims, touch India and neighbouring countries where relevant.
 - English: spread the 15 questions across vocabulary, grammar/usage, spelling/idioms, and comprehension/writing-skills style MCQs.
-- Difficulty mix: roughly 5 easy, 8 medium, 2 hard per section.
+- Vary topics from the previous day and avoid clustering too many questions from one topic.
 
 PREVIOUSLY ASKED QUESTIONS (never repeat or closely paraphrase these):
 {{PREVIOUS_QUESTIONS}}
@@ -290,12 +308,13 @@ If the previous-questions list is empty, generate fresh questions normally. If a
    the local calendar date in `YYYY-MM-DD` and `{{PAPER}}` to the target paper.
 3. Run the generation for `ASRB Prelims` and/or `ASRB Mains`, parse the response, and
    verify locally that `gk` and `english` each have 15 items before uploading.
-4. POST the JSON to the upload endpoint with the `x-upload-token` header. Only append the
-   questions to memory after a `200`/`201` response. On `422`, send the validation
-   `details` back to the model for one corrected retry; on network/5xx errors, retry with
-   exponential backoff (the endpoint is idempotent for identical content).
-5. Never put the upload token in the prompt or in the generated paper. Keep the token in
-   the scheduler's secret store.
+4. POST the JSON to the upload endpoint shown in the prompt with the `apikey` and
+   `x-upload-token` headers; substitute the real upload token only in the HTTP request.
+   Only append the questions to memory after a `200`/`201` response. On `422`, send the
+   validation `details` back to the model for one corrected retry; on network/5xx errors,
+   retry with exponential backoff (the endpoint is idempotent for identical content).
+5. Never put the upload token in the prompt sent to the model or in the generated paper.
+   Keep the token in the scheduler's secret store.
 
 ## Offline and security notes
 
