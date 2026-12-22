@@ -44,6 +44,9 @@ const LeaderboardPage = lazy(async () => ({
 const TestDetailPage = lazy(async () => ({
   default: (await import('@/features/library/TestDetailPage')).TestDetailPage,
 }));
+const SharedTestPage = lazy(async () => ({
+  default: (await import('@/features/library/SharedTestPage')).SharedTestPage,
+}));
 const TestsPage = lazy(async () => ({
   default: (await import('@/features/library/TestsPage')).TestsPage,
 }));
@@ -136,6 +139,7 @@ export function App() {
               <Route index element={<DashboardPage />} />
               <Route path="/tests" element={<TestsPage />} />
               <Route path="/tests/:testId" element={<TestDetailPage />} />
+              <Route path="/users/:username/tests/:testId" element={<SharedTestPage />} />
               <Route path="/import" element={<ImportPage />} />
               <Route path="/generate" element={<GeneratePage />} />
               <Route path="/history" element={<HistoryPage />} />

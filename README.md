@@ -150,9 +150,10 @@ Notes:
 
 ### Cloud sync backend (embedded configuration)
 
-The web build can talk to a shared Supabase backend so tests shared to the global library can be
-found by other users. The project URL and publishable key are compiled into the bundle; users
-never paste credentials. Configure them in one of two ways:
+The web build can talk to a shared Supabase backend so a profile's tests can be found by
+searching its username and its database snapshot can be opened on another device. The project
+URL and publishable key are compiled into the bundle; users never paste credentials. Configure
+them in one of two ways:
 
 1. **Embedded (default):** set `EMBEDDED_SUPABASE_URL` and `EMBEDDED_SUPABASE_ANON_KEY` in
    [`src/config/cloud.ts`](src/config/cloud.ts) and rebuild.
@@ -164,11 +165,14 @@ never paste credentials. Configure them in one of two ways:
 The anon key is a public client key; row-level security policies, not key secrecy, protect the
 data. Never embed the service-role key. Leave both values empty to ship a local-only build.
 
-Besides the global test library, the embedded backend keeps a per-username database snapshot in
-`profile_backups` so a profile created in one browser can be opened from another device:
-signing in uploads changed snapshots automatically, and the login screen's **Open a profile
-from another device** box downloads the latest snapshot by username. Because the table is
-readable by anyone holding the public key, do not treat cloud-backed profiles as private.
+The embedded backend keeps a per-username database snapshot in `profile_backups` so a profile
+created in one browser can be opened from another device: signing in uploads changed snapshots
+automatically, and the login screen's **Open a profile from another device** box downloads the
+latest snapshot by username. The same snapshot powers user test discovery: searching a username
+on the Test library page lists the tests that profile imported, and opening one lets you import
+it into your own library. There is no separate "share" step because the snapshot uploads
+automatically whenever the profile changes. Because the table is readable by anyone holding the
+public key, do not treat cloud-backed profiles as private.
 
 ## Builds and release
 

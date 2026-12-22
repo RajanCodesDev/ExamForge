@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   BookOpenCheck,
   Clock,
-  Download,
   FileText,
   Globe,
   Library,
@@ -27,6 +26,7 @@ import { errorMessage } from '@/domain/errors';
 import type { TestSummary } from '@/domain/entities';
 import { difficultyLevels } from '@/domain/test/schema';
 import { formatDuration, formatPercent, titleCase } from '@/lib/format';
+import type { SharedTestSummary } from '@/services/cloudSyncService';
 import { useCurrentUser } from '@/stores/auth';
 
 function TestGrid({
@@ -157,9 +157,9 @@ export function TestsPage() {
   const [showArchived, setShowArchived] = useState(false);
   const [startingId, setStartingId] = useState<string | null>(null);
   const [globalUsername, setGlobalUsername] = useState('');
-  const [globalResults, setGlobalResults] = useState<any[]>([]);
+  const [globalOwner, setGlobalOwner] = useState<string | null>(null);
+  const [globalResults, setGlobalResults] = useState<SharedTestSummary[]>([]);
   const [globalBusy, setGlobalBusy] = useState(false);
-  const [importingGlobalId, setImportingGlobalId] = useState<string | null>(null);
 
   const data = state.status === 'success' ? state.data : null;
 
@@ -206,28 +206,26 @@ export function TestsPage() {
   }
 
   async function searchGlobalTests() {
+    const name = globalUsername.trim();
+    if (!name) return;
     setGlobalBusy(true);
     try {
-      const results = await cloudSync.searchTestsByUsername(globalUsername);
-      setGlobalResults(results);
-      if (results.length === 0) toast.info('No global tests found for that username.');
+      const result = await cloudSync.searchTestsByUsername(name);
+      if (!result) {
+        setGlobalOwner(null);
+        setGlobalResults([]);
+        toast.info(`No profile found for “${name}”.`);
+        return;
+      }
+      setGlobalOwner(result.ownerUsername);
+      setGlobalResults(result.tests);
+      if (result.tests.length === 0) {
+        toast.info(`${result.ownerUsername} has not added any tests yet.`);
+      }
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
       setGlobalBusy(false);
-    }
-  }
-
-  async function importGlobalTest(shared: any) {
-    setImportingGlobalId(shared.id);
-    try {
-      await testLibrary.import(JSON.stringify(shared.definition), user.id);
-      toast.success(`Imported "${shared.title}" into your library.`);
-      reload();
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setImportingGlobalId(null);
     }
   }
 
@@ -388,47 +386,85 @@ export function TestsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Globe className="size-4" />
-            Global tests
+            Find a user&apos;s tests
           </CardTitle>
           <CardDescription>
-            Search a unique username and import their shared tests into your library.
+            Search a username to browse the tests in that profile&apos;s library. Open a test to
+            import it into your own library.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-2">
+          <form
+            className="flex flex-wrap gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void searchGlobalTests();
+            }}
+          >
             <Input
               value={globalUsername}
               onChange={(event) => setGlobalUsername(event.target.value)}
               placeholder="Username"
               className="max-w-xs"
+              aria-label="Username to search"
             />
-            <Button variant="outline" onClick={() => void searchGlobalTests()} disabled={globalBusy || !globalUsername.trim()}>
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={globalBusy || !globalUsername.trim()}
+            >
               {globalBusy ? <Spinner /> : <Search />}
               Search
             </Button>
-          </div>
+          </form>
           {globalResults.length > 0 ? (
-            <div className="grid gap-3 md:grid-cols-2">
-              {globalResults.map((shared) => (
-                <Card key={shared.id} className="flex flex-col">
-                  <CardHeader className="flex-1">
-                    <CardTitle className="text-base leading-snug">{shared.title}</CardTitle>
-                    <CardDescription>
-                      by {shared.ownerUsername} · {shared.subject} · {shared.difficulty}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <Button
-                      size="sm"
-                      onClick={() => void importGlobalTest(shared)}
-                      disabled={importingGlobalId === shared.id}
-                    >
-                      {importingGlobalId === shared.id ? <Spinner /> : <Download />}
-                      Add to my library
-                    </Button>
-                  </CardContent>
-                </Card>
-              ))}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <UserRound className="size-4" />
+                Tests by <span className="font-medium text-foreground">{globalOwner}</span>
+                <Badge variant="secondary">{globalResults.length}</Badge>
+              </div>
+              <div className="grid gap-3 md:grid-cols-2">
+                {globalResults.map((shared) => (
+                  <Card key={`${shared.ownerUsername}:${shared.id}`} className="flex flex-col">
+                    <CardHeader className="flex-1">
+                      <CardTitle className="text-base leading-snug">{shared.title}</CardTitle>
+                      <CardDescription className="line-clamp-2">
+                        {shared.description || 'No description provided.'}
+                      </CardDescription>
+                      <div className="flex flex-wrap gap-1.5 pt-2">
+                        <Badge variant="secondary">{shared.subject}</Badge>
+                        <Badge variant="outline">{shared.category}</Badge>
+                        <Badge variant="outline">{titleCase(shared.difficulty)}</Badge>
+                        <Badge variant="outline">v{shared.version}</Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <dl className="grid grid-cols-3 gap-2 text-sm">
+                        <div>
+                          <dt className="text-xs text-muted-foreground">Questions</dt>
+                          <dd className="font-medium">{shared.questionCount}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-muted-foreground">Marks</dt>
+                          <dd className="font-medium">{shared.totalMarks}</dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-muted-foreground">Duration</dt>
+                          <dd className="font-medium">{formatDuration(shared.durationSeconds)}</dd>
+                        </div>
+                      </dl>
+                      <Button size="sm" asChild>
+                        <Link
+                          to={`/users/${encodeURIComponent(shared.ownerUsername)}/tests/${encodeURIComponent(shared.id)}`}
+                        >
+                          View test
+                        </Link>
+                      </Button>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
             </div>
           ) : null}
         </CardContent>

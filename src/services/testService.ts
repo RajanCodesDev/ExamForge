@@ -160,6 +160,22 @@ export class TestService {
     if (inspection.existingImport?.identical) {
       const existing = await this.tests.findSummaryBySourceId(userId, preview.definition.id);
       if (!existing) throw new AppError('Imported test could not be found', 'import_missing');
+      if (!existing.importedByCurrentUser) {
+        const version = await this.tests.findVersionByNumber(
+          existing.id,
+          preview.definition.version,
+        );
+        if (version) {
+          await this.tests.recordImport({
+            testId: existing.id,
+            testVersionId: version.id,
+            importedBy: userId,
+            contentHash: version.contentHash,
+            warnings: preview.warnings,
+            createdAt: nowIso(),
+          });
+        }
+      }
       return {
         status: 'noop',
         preview,

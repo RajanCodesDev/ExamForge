@@ -1,17 +1,36 @@
 import type { SqlDriver } from '@/data/driver';
+import { testDefinitionSchema, type TestDefinition } from '@/domain/test/schema';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { resolveCloudConfig, type CloudBackendConfig } from '@/config/cloud';
+import {
+  readProfileSnapshotTests,
+  type SnapshotTestRecord,
+} from '@/services/profileSnapshot';
 
-export interface SharedTest {
+export interface SharedTestSummary {
+  /** The test's source id from the definition (unique per author). */
   id: string;
   ownerUsername: string;
   title: string;
+  description: string;
   subject: string;
   category: string;
   difficulty: string;
   durationSeconds: number;
-  definition: unknown;
+  questionCount: number;
+  totalMarks: number;
+  version: number;
+  tags: string[];
   createdAt: string;
+}
+
+export interface SharedTest extends SharedTestSummary {
+  definition: TestDefinition;
+}
+
+export interface SharedTestSearchResult {
+  ownerUsername: string;
+  tests: SharedTestSummary[];
 }
 
 export type ProfilePullResult = 'restored' | 'up_to_date' | 'missing';
@@ -21,6 +40,11 @@ const PROFILE_SYNC_STATE_PREFIX = 'examforge.profileSync.';
 interface ProfileSyncState {
   updatedAt: string;
   hash: string;
+}
+
+interface ProfileSnapshotRow {
+  snapshot: string;
+  updatedAt: string;
 }
 
 function profileKey(username: string): string {
@@ -67,9 +91,28 @@ function hashBytes(bytes: Uint8Array): string {
   return hash.toString(16).padStart(8, '0');
 }
 
+function toSummary(ownerUsername: string, test: SnapshotTestRecord): SharedTestSummary {
+  return {
+    id: test.sourceId,
+    ownerUsername,
+    title: test.title,
+    description: test.description,
+    subject: test.subject,
+    category: test.category,
+    difficulty: test.difficulty,
+    durationSeconds: test.durationSeconds,
+    questionCount: test.questionCount,
+    totalMarks: test.totalMarks,
+    version: test.version,
+    tags: test.tags,
+    createdAt: test.createdAt,
+  };
+}
+
 /**
- * Public "global tests" backend: shares and searches test definitions by username
- * through the embedded Supabase project. No sign-in is required.
+ * Public cloud backend: keeps a per-username database snapshot for cross-device access
+ * and lets anyone browse the tests a profile imported by searching its username.
+ * No sign-in is required; the Supabase project holds public read/write tables.
  */
 export class CloudSyncService {
   private client: SupabaseClient | null = null;
@@ -87,59 +130,8 @@ export class CloudSyncService {
     return this.client !== null && this.config !== null;
   }
 
-  async publishTest(ownerUsername: string, definitionJson: string): Promise<void> {
-    if (!this.client) throw new Error('Global tests are not configured');
-    const username = ownerUsername.trim();
-    if (!username) throw new Error('A username is required to share a test');
-    let definition: any;
-    try {
-      definition = JSON.parse(definitionJson);
-    } catch {
-      throw new Error('Invalid test definition');
-    }
-    const { error } = await this.client.from('shared_tests').insert({
-      owner_username: username,
-      title: String(definition.title ?? 'Untitled test'),
-      subject: String(definition.subject ?? ''),
-      category: String(definition.category ?? ''),
-      difficulty: String(definition.difficulty ?? ''),
-      duration_seconds: Number(definition.durationSeconds ?? definition.duration ?? 0),
-      definition,
-    });
-    if (error) throw error;
-  }
-
-  async searchTestsByUsername(username: string): Promise<SharedTest[]> {
-    if (!this.client) throw new Error('Global tests are not configured');
-    const trimmed = username.trim();
-    if (!trimmed) return [];
-    const { data, error } = await this.client
-      .from('shared_tests')
-      .select('id, owner_username, title, subject, category, difficulty, duration_seconds, definition, created_at')
-      .ilike('owner_username', trimmed)
-      .order('created_at', { ascending: false })
-      .limit(50);
-    if (error) throw error;
-    return (data ?? []).map((row: any) => ({
-      id: row.id,
-      ownerUsername: row.owner_username,
-      title: row.title,
-      subject: row.subject ?? '',
-      category: row.category ?? '',
-      difficulty: row.difficulty ?? '',
-      durationSeconds: Number(row.duration_seconds ?? 0),
-      definition: row.definition,
-      createdAt: row.created_at,
-    }));
-  }
-
-  /**
-   * Downloads the latest cloud copy of a profile's database and restores it locally.
-   * Returns `up_to_date` when this device already holds the newest snapshot.
-   */
-  async pullProfileSnapshot(username: string, driver: SqlDriver): Promise<ProfilePullResult> {
-    if (!this.client) throw new Error('Cloud profile sync is not configured');
-    if (!driver.restoreDatabase) throw new Error('This platform cannot restore cloud profiles');
+  private async fetchProfileSnapshot(username: string): Promise<ProfileSnapshotRow | null> {
+    if (!this.client) throw new Error('Cloud sync is not configured');
     const key = profileKey(username);
     if (!key) throw new Error('Enter a username');
     const { data, error } = await this.client
@@ -148,16 +140,86 @@ export class CloudSyncService {
       .eq('username', key)
       .maybeSingle();
     if (error) throw error;
-    const snapshot = data && typeof (data as { snapshot?: unknown }).snapshot === 'string'
-      ? (data as { snapshot: string }).snapshot
-      : null;
-    if (!snapshot) return 'missing';
-    const updatedAt = String((data as { updated_at: unknown }).updated_at);
+    if (!data || typeof (data as { snapshot?: unknown }).snapshot !== 'string') return null;
+    return {
+      snapshot: (data as { snapshot: string }).snapshot,
+      updatedAt: String((data as { updated_at: unknown }).updated_at),
+    };
+  }
+
+  private async parseSnapshotTests(username: string, snapshot: string) {
+    let bytes: Uint8Array;
+    try {
+      bytes = base64ToBytes(snapshot);
+    } catch {
+      throw new Error('The cloud copy of this profile could not be read');
+    }
+    try {
+      return await readProfileSnapshotTests(bytes, username);
+    } catch {
+      throw new Error('The cloud copy of this profile could not be read');
+    }
+  }
+
+  /**
+   * Lists the tests a profile imported into its library, read from that profile's public
+   * cloud snapshot. Returns null when no cloud copy exists for the username.
+   */
+  async searchTestsByUsername(username: string): Promise<SharedTestSearchResult | null> {
+    const row = await this.fetchProfileSnapshot(username);
+    if (!row) return null;
+    const parsed = await this.parseSnapshotTests(username, row.snapshot);
+    if (!parsed) return null;
+    return {
+      ownerUsername: parsed.ownerUsername,
+      tests: parsed.tests.map((test) => toSummary(parsed.ownerUsername, test)),
+    };
+  }
+
+  /** Loads one test from a profile's public cloud snapshot for preview and import. */
+  async getUserTest(username: string, testId: string): Promise<SharedTest | null> {
+    const row = await this.fetchProfileSnapshot(username);
+    if (!row) return null;
+    const parsed = await this.parseSnapshotTests(username, row.snapshot);
+    if (!parsed) return null;
+    const test = parsed.tests.find((item) => item.sourceId === testId);
+    if (!test) return null;
+    let raw: unknown;
+    try {
+      raw = JSON.parse(test.definitionJson);
+    } catch {
+      throw new Error('This shared test could not be read');
+    }
+    const validated = testDefinitionSchema.safeParse(raw);
+    if (!validated.success) {
+      throw new Error('This shared test definition is invalid');
+    }
+    return {
+      ...toSummary(parsed.ownerUsername, test),
+      definition: validated.data,
+    };
+  }
+
+  /**
+   * Downloads the latest cloud copy of a profile's database and restores it locally.
+   * Returns `up_to_date` when this device already holds the newest snapshot.
+   */
+  async pullProfileSnapshot(username: string, driver: SqlDriver): Promise<ProfilePullResult> {
+    if (!driver.restoreDatabase) throw new Error('This platform cannot restore cloud profiles');
+    const key = profileKey(username);
+    if (!key) throw new Error('Enter a username');
+    const row = await this.fetchProfileSnapshot(username);
+    if (!row) return 'missing';
     const local = readProfileSyncState(key);
-    if (local && Date.parse(updatedAt) <= Date.parse(local.updatedAt)) return 'up_to_date';
-    const bytes = base64ToBytes(snapshot);
+    if (local && Date.parse(row.updatedAt) <= Date.parse(local.updatedAt)) return 'up_to_date';
+    let bytes: Uint8Array;
+    try {
+      bytes = base64ToBytes(row.snapshot);
+    } catch {
+      throw new Error('The cloud copy of this profile could not be read');
+    }
     await driver.restoreDatabase(bytes);
-    writeProfileSyncState(key, { updatedAt, hash: hashBytes(bytes) });
+    writeProfileSyncState(key, { updatedAt: row.updatedAt, hash: hashBytes(bytes) });
     return 'restored';
   }
 

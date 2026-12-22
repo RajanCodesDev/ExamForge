@@ -81,6 +81,14 @@ export interface TestRepository {
   findSummaryBySourceId(userId: string, sourceId: string): Promise<TestSummary | null>;
   findVersionByNumber(testId: string, version: number): Promise<TestVersion | null>;
   findVersionByHash(testId: string, contentHash: string): Promise<TestVersion | null>;
+  recordImport(input: {
+    testId: string;
+    testVersionId: string;
+    importedBy: string;
+    contentHash: string;
+    warnings: string[];
+    createdAt: string;
+  }): Promise<void>;
   importDefinition(input: ImportDefinitionInput): Promise<ImportOutcome>;
   listQuestionIds(versionId: string): Promise<{ id: string; sourceId: string }[]>;
   setArchived(testId: string, archivedAt: string | null): Promise<void>;

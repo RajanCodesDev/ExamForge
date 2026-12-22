@@ -227,6 +227,37 @@ export class SqliteTestRepository implements TestRepository {
     return rows[0] ? mapVersion(rows[0]) : null;
   }
 
+  async recordImport(input: {
+    testId: string;
+    testVersionId: string;
+    importedBy: string;
+    contentHash: string;
+    warnings: string[];
+    createdAt: string;
+  }): Promise<void> {
+    await this.db.execute(
+      `INSERT INTO test_imports
+         (id, test_id, test_version_id, imported_by, content_hash, warnings_json, created_at)
+       SELECT ?, ?, ?, ?, ?, ?, ?
+       WHERE NOT EXISTS (
+         SELECT 1 FROM test_imports
+         WHERE test_id = ? AND test_version_id = ? AND imported_by = ?
+       )`,
+      [
+        uuid(),
+        input.testId,
+        input.testVersionId,
+        input.importedBy,
+        input.contentHash,
+        JSON.stringify(input.warnings),
+        input.createdAt,
+        input.testId,
+        input.testVersionId,
+        input.importedBy,
+      ],
+    );
+  }
+
   async importDefinition(input: ImportDefinitionInput): Promise<ImportOutcome> {
     const { definition, contentHash, importedBy, warnings, createdAt } = input;
     const existingRows = await this.db.select<{ id: string }>(
