@@ -13,7 +13,7 @@
  * Leave both embedded values empty to ship a build that stays local-only.
  */
 
-const EMBEDDED_SUPABASE_URL = 'https://vjhsfyjpmglkprqvzcl.supabase.co';
+const EMBEDDED_SUPABASE_URL = 'https://vjshfyjpmglkprqvzccl.supabase.co';
 const EMBEDDED_SUPABASE_ANON_KEY = 'sb_publishable_YLMSL75L-NJitH08aXyisw_VBT3M5dE';
 
 export interface CloudBackendConfig {
