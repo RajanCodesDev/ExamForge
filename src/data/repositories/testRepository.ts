@@ -144,9 +144,25 @@ const VERSION_SELECT = `
 export class SqliteTestRepository implements TestRepository {
   constructor(private readonly db: SqlDriver) {}
 
-  private async summaries(userId: string, extraWhere: string[], extraParams: SqlValue[]) {
-    const params: Params = [userId, userId, userId, ...extraParams];
-    const where = extraWhere.length > 0 ? `WHERE ${extraWhere.join(' AND ')}` : '';
+  private async summaries(
+    userId: string,
+    extraWhere: string[],
+    extraParams: SqlValue[],
+    options: { includeUnlinked?: boolean; includeDeleted?: boolean } = {},
+  ) {
+    const clauses = [...extraWhere];
+    const appendedParams: SqlValue[] = [];
+    if (!options.includeUnlinked) {
+      clauses.push('EXISTS (SELECT 1 FROM test_imports link WHERE link.test_id = t.id)');
+    }
+    if (!options.includeDeleted) {
+      clauses.push(
+        'NOT EXISTS (SELECT 1 FROM test_deletions d WHERE d.test_id = t.id AND d.user_id = ?)',
+      );
+      appendedParams.push(userId);
+    }
+    const params: Params = [userId, userId, userId, ...extraParams, ...appendedParams];
+    const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const rows = await this.db.select<SummaryRow>(
       `${SUMMARY_SELECT} ${where} ORDER BY t.updated_at DESC, t.title ASC`,
       params,
@@ -207,7 +223,10 @@ export class SqliteTestRepository implements TestRepository {
   }
 
   async findSummaryBySourceId(userId: string, sourceId: string): Promise<TestSummary | null> {
-    const summaries = await this.summaries(userId, ['t.source_id = ?'], [sourceId]);
+    const summaries = await this.summaries(userId, ['t.source_id = ?'], [sourceId], {
+      includeUnlinked: true,
+      includeDeleted: true,
+    });
     return summaries[0] ?? null;
   }
 
@@ -227,6 +246,22 @@ export class SqliteTestRepository implements TestRepository {
     return rows[0] ? mapVersion(rows[0]) : null;
   }
 
+  async removeImports(userId: string, testId: string, deletedAt: string): Promise<number> {
+    const results = await this.db.transaction([
+      {
+        sql: 'DELETE FROM test_imports WHERE imported_by = ? AND test_id = ?',
+        params: [userId, testId],
+      },
+      {
+        sql: `INSERT INTO test_deletions (user_id, test_id, deleted_at)
+              VALUES (?, ?, ?)
+              ON CONFLICT (user_id, test_id) DO UPDATE SET deleted_at = excluded.deleted_at`,
+        params: [userId, testId, deletedAt],
+      },
+    ]);
+    return results[0]?.changes ?? 0;
+  }
+
   async recordImport(input: {
     testId: string;
     testVersionId: string;
@@ -235,27 +270,33 @@ export class SqliteTestRepository implements TestRepository {
     warnings: string[];
     createdAt: string;
   }): Promise<void> {
-    await this.db.execute(
-      `INSERT INTO test_imports
-         (id, test_id, test_version_id, imported_by, content_hash, warnings_json, created_at)
-       SELECT ?, ?, ?, ?, ?, ?, ?
-       WHERE NOT EXISTS (
-         SELECT 1 FROM test_imports
-         WHERE test_id = ? AND test_version_id = ? AND imported_by = ?
-       )`,
-      [
-        uuid(),
-        input.testId,
-        input.testVersionId,
-        input.importedBy,
-        input.contentHash,
-        JSON.stringify(input.warnings),
-        input.createdAt,
-        input.testId,
-        input.testVersionId,
-        input.importedBy,
-      ],
-    );
+    await this.db.transaction([
+      {
+        sql: 'DELETE FROM test_deletions WHERE user_id = ? AND test_id = ?',
+        params: [input.importedBy, input.testId],
+      },
+      {
+        sql: `INSERT INTO test_imports
+                (id, test_id, test_version_id, imported_by, content_hash, warnings_json, created_at)
+              SELECT ?, ?, ?, ?, ?, ?, ?
+              WHERE NOT EXISTS (
+                SELECT 1 FROM test_imports
+                WHERE test_id = ? AND test_version_id = ? AND imported_by = ?
+              )`,
+        params: [
+          uuid(),
+          input.testId,
+          input.testVersionId,
+          input.importedBy,
+          input.contentHash,
+          JSON.stringify(input.warnings),
+          input.createdAt,
+          input.testId,
+          input.testVersionId,
+          input.importedBy,
+        ],
+      },
+    ]);
   }
 
   async importDefinition(input: ImportDefinitionInput): Promise<ImportOutcome> {
@@ -392,6 +433,11 @@ export class SqliteTestRepository implements TestRepository {
       ],
     });
 
+    statements.push({
+      sql: 'DELETE FROM test_deletions WHERE user_id = ? AND test_id = ?',
+      params: [importedBy, testId],
+    });
+
     await this.db.transaction(statements);
     return { testId, testVersionId, version: definition.version };
   }
@@ -441,7 +487,11 @@ export class SqliteTestRepository implements TestRepository {
 
   async listSubjects(): Promise<string[]> {
     const rows = await this.db.select<{ subject: string }>(
-      'SELECT DISTINCT subject FROM tests WHERE archived_at IS NULL ORDER BY subject ASC',
+      `SELECT DISTINCT t.subject AS subject
+       FROM tests t
+       WHERE t.archived_at IS NULL
+         AND EXISTS (SELECT 1 FROM test_imports i WHERE i.test_id = t.id)
+       ORDER BY t.subject ASC`,
     );
     return rows.map((row) => row.subject);
   }

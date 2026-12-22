@@ -34,6 +34,8 @@ export const KNOWN_MIGRATION_NAMES = [
   'initial_schema',
   'local_profiles_and_attempt_integrity',
   'attempt_pause_support',
+  'profile_soft_delete',
+  'test_deletion_tombstones',
 ] as const;
 
 export const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;

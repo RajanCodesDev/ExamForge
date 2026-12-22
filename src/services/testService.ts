@@ -208,6 +208,25 @@ export class TestService {
   }
 
   /**
+   * Removes a test from one profile's library by dropping that profile's import links.
+   * The immutable test/version rows and every other profile's copy stay intact, so people
+   * who already imported the test keep it and past attempts remain readable. When no
+   * profile still holds an import, the test disappears from library listings; importing
+   * the same test again re-links it.
+   */
+  async deleteTest(userId: string, testId: string): Promise<void> {
+    await this.requireUser(userId);
+    const detail = await this.tests.getDetail(userId, testId);
+    if (!detail || !detail.importedByCurrentUser) {
+      throw new NotFoundError('That test is not in your library');
+    }
+    const removed = await this.tests.removeImports(userId, testId, nowIso());
+    if (removed === 0) {
+      throw new NotFoundError('That test is not in your library');
+    }
+  }
+
+  /**
    * Exports the immutable stored definition rather than the current `tests` row, so the
    * file can reproduce exactly the version that was imported and attempted.
    */

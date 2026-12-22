@@ -31,6 +31,7 @@ describe('database backup export', () => {
         [2, 'local_profiles_and_attempt_integrity'],
         [3, 'attempt_pause_support'],
         [4, 'profile_soft_delete'],
+        [5, 'test_deletion_tombstones'],
       ]);
     } finally {
       restored.close();

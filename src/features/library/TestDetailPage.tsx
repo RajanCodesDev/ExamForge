@@ -11,6 +11,7 @@ import {
   PlayCircle,
   type LucideIcon,
   Timer,
+  Trash2,
   Trophy,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -40,9 +41,10 @@ import { useCurrentUser } from '@/stores/auth';
 export function TestDetailPage() {
   const { testId } = useParams<{ testId: string }>();
   const user = useCurrentUser();
-  const { testLibrary, exam } = useServices();
+  const { testLibrary, exam, cloudSync, driver } = useServices();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const { state, reload } = useAsync(async () => {
     if (!testId) throw new Error('A test id is required');
@@ -78,6 +80,20 @@ export function TestDetailPage() {
       reload();
     } catch (error) {
       toast.error(errorMessage(error));
+    }
+  }
+
+  async function handleDeleteTest() {
+    if (!testId) return;
+    setDeleting(true);
+    try {
+      await testLibrary.deleteTest(user.id, testId);
+      void cloudSync.pushProfileSnapshot(user.username, driver).catch(() => undefined);
+      toast.success('Test deleted from your library.');
+      navigate('/tests');
+    } catch (error) {
+      toast.error(errorMessage(error));
+      setDeleting(false);
     }
   }
 
@@ -172,6 +188,32 @@ export function TestDetailPage() {
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
+              {detail.importedByCurrentUser ? (
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="outline" className="text-destructive hover:text-destructive" disabled={deleting}>
+                      {deleting ? <Spinner /> : <Trash2 />}
+                      Delete test
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Delete this test?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This removes “{detail.title}” from your library and from your shared profile.
+                        Profiles that already imported it keep their copy, and your past attempts and
+                        results stay available.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={() => void handleDeleteTest()}>
+                        Delete test
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              ) : null}
               {resumedAttempt ? (
                 <Button asChild>
                   <Link to={`/exam/${resumedAttempt.id}`}>

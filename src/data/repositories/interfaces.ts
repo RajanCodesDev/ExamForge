@@ -90,6 +90,7 @@ export interface TestRepository {
     createdAt: string;
   }): Promise<void>;
   importDefinition(input: ImportDefinitionInput): Promise<ImportOutcome>;
+  removeImports(userId: string, testId: string, deletedAt: string): Promise<number>;
   listQuestionIds(versionId: string): Promise<{ id: string; sourceId: string }[]>;
   setArchived(testId: string, archivedAt: string | null): Promise<void>;
   listImports(limit?: number): Promise<TestImportRecord[]>;

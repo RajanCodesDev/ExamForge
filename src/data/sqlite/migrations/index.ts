@@ -271,6 +271,21 @@ const profileSoftDelete: string[] = [
   `ALTER TABLE users ADD COLUMN is_deleted INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1))`,
 ];
 
+/**
+ * Per-profile tombstones for tests removed from a library. The test/version rows stay
+ * (attempts and other profiles' copies reference them), but the deleting profile no
+ * longer sees the test in any library listing until it imports the test again.
+ */
+const testDeletionTombstones: string[] = [
+  `CREATE TABLE IF NOT EXISTS test_deletions (
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
+    test_id TEXT NOT NULL REFERENCES tests (id) ON DELETE RESTRICT,
+    deleted_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, test_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_test_deletions_user ON test_deletions (user_id)`,
+];
+
 export const migrations: Migration[] = [
   {
     version: 1,
@@ -291,6 +306,11 @@ export const migrations: Migration[] = [
     version: 4,
     name: 'profile_soft_delete',
     statements: profileSoftDelete,
+  },
+  {
+    version: 5,
+    name: 'test_deletion_tombstones',
+    statements: testDeletionTombstones,
   },
 ];
 

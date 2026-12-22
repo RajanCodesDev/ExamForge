@@ -22,8 +22,9 @@ leaderboard, platform packaging, and QA/release.
 - Deadline-derived timer that survives reload/restart, mid-exam pause/resume with a frozen
   deadline, one-shot expiry submission, autosaved answers/current question/marks, and
   leave/resume from the dashboard or history.
-- Immutable test versions, attempt snapshots, results, and review; archive/restore never
-  deletes history.
+- Immutable test versions, attempt snapshots, results, and review; archive/restore hides a
+  test temporarily, while deleting a test removes it only from your own library (profiles
+  that already imported it keep their copy) and never deletes history.
 - Scoring with negative marks, all-or-nothing and partial-credit modes, section/topic
   breakdowns, analytics, attempt history, and local leaderboard filters/ties.
 - Local password accounts plus passwordless profiles with optional PINs, PBKDF2 hashing,
@@ -31,8 +32,9 @@ leaderboard, platform packaging, and QA/release.
 - Installable PWA with Workbox offline precache and an update notice; Electron with
   `better-sqlite3` and an OS save dialog for SQLite backups; Android with native SQLite,
   force-stop recovery, and a logical JSON backup share sheet.
-- SQLite schema v3 with forward-only migrations, local profile fields, pause state, foreign
-  keys, indexes, and immutability triggers.
+- SQLite schema v5 with forward-only migrations, local profile fields, pause state, profile
+  soft delete, per-profile test deletion tombstones, foreign keys, indexes, and immutability
+  triggers.
 
 ## TODO / FUTURE DEVELOPMENT
 
@@ -171,8 +173,10 @@ automatically, and the login screen's **Open a profile from another device** box
 latest snapshot by username. The same snapshot powers user test discovery: searching a username
 on the Test library page lists the tests that profile imported, and opening one lets you import
 it into your own library. There is no separate "share" step because the snapshot uploads
-automatically whenever the profile changes. Because the table is readable by anyone holding the
-public key, do not treat cloud-backed profiles as private.
+automatically whenever the profile changes. Deleting a test removes it from your library and
+your uploaded snapshot, but profiles that already imported it keep their own copy. Because the
+table is readable by anyone holding the public key, do not treat cloud-backed profiles as
+private.
 
 ## Builds and release
 
@@ -193,7 +197,7 @@ instructions live in [`docs/BUILD.md`](docs/BUILD.md).
 
 ## Testing and security
 
-- 20 Vitest files / 146 unit and integration tests, 14 Playwright E2E tests (including the
+- 23 Vitest files / 153 unit and integration tests, 14 Playwright E2E tests (including the
   named 18-step journey, pause/resume across reload, and a mocked-provider AI generation
   journey), and platform smoke scripts for PWA, Electron, and Android.
 - Large-paper harness measured import/start/open/save/submit at 100, 500, and 1,000 questions.
