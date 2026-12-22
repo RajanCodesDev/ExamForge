@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- AI generation is the only network feature; it runs only when the learner
-         explicitly generates a test and contacts the provider they configured. -->
+    <!-- Profile snapshots sync to the embedded cloud database for cross-device access
+         and username test discovery. AI generation is opt-in and contacts only the
+         provider the learner configures. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
@@ -40,6 +41,7 @@
         </provider>
     </application>
 
-    <!-- The app loads only bundled assets and talks to native plugins through the
-         Capacitor bridge. Internet access is used solely for the opt-in AI generator. -->
+    <!-- The app loads bundled assets and talks to native plugins through the Capacitor
+         bridge. Network access is used for cloud profile snapshots, username test
+         discovery, and the opt-in AI generator. -->
 </manifest>

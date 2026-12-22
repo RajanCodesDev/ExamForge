@@ -11,11 +11,8 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
   },
   plugins: {
-    CapacitorSQLite: {
-      androidIsEncryption: false,
-    },
-    // Native HTTP bypasses browser CORS for the opt-in AI generator. The app still
-    // only contacts the OpenAI-compatible base URL the learner saves in Settings.
+    // Native HTTP bypasses browser CORS for the opt-in AI generator and lets the
+    // WebView reach the embedded cloud database over the device network stack.
     CapacitorHttp: {
       enabled: true,
     },

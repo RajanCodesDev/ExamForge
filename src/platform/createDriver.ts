@@ -1,6 +1,5 @@
 import { Capacitor } from '@capacitor/core';
 import type { SqlDriver } from '@/data/driver';
-import { CapacitorSqliteDriver } from '@/data/sqlite/capacitorDriver';
 import { ElectronSqlDriver } from '@/data/sqlite/electronDriver';
 import { IndexedDbSqlitePersistence } from '@/data/sqlite/persistence';
 import { WebSqliteDriver } from '@/data/sqlite/webDriver';
@@ -21,9 +20,9 @@ export async function createPlatformDriver(): Promise<SqlDriver> {
     if (!api) throw new Error('Electron bridge is unavailable');
     return new ElectronSqlDriver(api);
   }
-  if (runtime === 'capacitor') {
-    return CapacitorSqliteDriver.create();
-  }
+  // Android and the web/PWA share the same sql.js + IndexedDB database engine, so both
+  // use the same cloud profile snapshots (the global database) and backup code paths.
+  // Android no longer bundles a separate native SQLite database.
   return createWebDriver();
 }
 

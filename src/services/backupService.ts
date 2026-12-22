@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import type { SqlDriver } from '@/data/driver';
 import { createPortableBackup, preparePortableBackup, readBackupPackage } from '@/data/backup';
 import { migrations } from '@/data/sqlite/migrations';
@@ -40,6 +41,11 @@ function applicationVersion(): string {
   } catch {
     return '0.0.0';
   }
+}
+
+/** Android keeps its snapshots in app-private files; the SQL engine itself is shared with web. */
+function isAndroidNative(): boolean {
+  return Capacitor.isNativePlatform();
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -293,7 +299,7 @@ export class BackupService {
       metadata: { snapshotType: type },
     });
 
-    if (this.driver.kind === 'capacitor') {
+    if (isAndroidNative()) {
       const latest = existing.find((snapshot) => snapshot.type === type && snapshot.valid);
       if (latest?.databaseSha256 === portable.databaseSha256) {
         return { ...latest, method: 'capacitor' };
@@ -353,7 +359,7 @@ export class BackupService {
       // Portable backups are the primary cross-platform mechanism.
       return [];
     }
-    if (this.driver.kind === 'capacitor') return listAndroidSnapshots();
+    if (isAndroidNative()) return listAndroidSnapshots();
     try {
       return await listWebSnapshots();
     } catch {
@@ -367,10 +373,9 @@ export class BackupService {
       // Electron restore requires the native dialog; fallback to portable restore.
       throw new AppError('Electron snapshot restore requires the Restore backup control.', 'restore_unavailable');
     }
-    const bytes =
-      this.driver.kind === 'capacitor'
-        ? await readAndroidSnapshot(fileName)
-        : await readWebSnapshot(fileName);
+    const bytes = isAndroidNative()
+      ? await readAndroidSnapshot(fileName)
+      : await readWebSnapshot(fileName);
     return this.restoreBytes(bytes);
   }
 
@@ -413,7 +418,7 @@ export class BackupService {
       applicationVersion: applicationVersion(),
     });
 
-    if (this.driver.kind === 'capacitor') {
+    if (isAndroidNative()) {
       // The WebView file input is backed by Android's Storage Access Framework for
       // imports; the share sheet is the user-directed SAF export path.
       const { Directory, Filesystem } = await import('@capacitor/filesystem');

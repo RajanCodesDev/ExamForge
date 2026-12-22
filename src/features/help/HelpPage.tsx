@@ -119,7 +119,7 @@ export function HelpPage() {
     <div className="space-y-6">
       <PageHeader
         title="Help and formats"
-        description="How local profiles, import, scoring, result export, and backups work on this device."
+        description="How profiles, import, scoring, result export, and backups work."
       />
 
       <div className="grid min-w-0 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
@@ -178,8 +178,9 @@ export function HelpPage() {
                   <Users className="size-4" /> Local profiles and switching
                 </CardTitle>
                 <CardDescription>
-                  Profiles are separate identities in one on-device database. They are not cloud
-                  accounts and there is no email verification.
+                  Profiles are separate identities in one on-device database. Profile snapshots
+                  sync to the embedded cloud database so the same profile can open on another
+                  device; there is no email verification.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 text-sm text-muted-foreground">
@@ -492,11 +493,11 @@ export function HelpPage() {
                 <div className="rounded-lg border border-warning/40 bg-warning/10 p-3">
                   <p className="font-medium text-foreground">Reinstall and device-loss limits</p>
                   <p className="mt-1">
-                    Data is local, not cloud-synced. Uninstalling the Android app clears its private
-                    storage. Clearing browser site data removes the PWA database. Keep a portable
-                    backup outside the app if you need to survive a reinstall, device reset, or loss.
-                    Backups contain salted password and PIN hashes, so store them as carefully as the
-                    database itself.
+                    Profile snapshots sync to the cloud while a profile is signed in, but
+                    uninstalling the Android app or clearing browser site data removes local
+                    storage. Keep a portable backup outside the app if you need to survive a
+                    reinstall, device reset, or loss. Backups contain salted password and PIN
+                    hashes, so store them as carefully as the database itself.
                   </p>
                 </div>
               </CardContent>
@@ -523,8 +524,9 @@ export function HelpPage() {
                   <div className="rounded-lg border p-3">
                     <dt className="font-medium text-foreground">Android</dt>
                     <dd className="mt-1 text-xs">
-                      App-private SQLite database and snapshot files. The system share sheet is used
-                      for explicit exports; the app does not request broad storage access.
+                      Database and snapshots in app-private IndexedDB, the same engine as the PWA.
+                      The system share sheet is used for explicit exports; the app does not request
+                      broad storage access.
                     </dd>
                   </div>
                   <div className="rounded-lg border p-3">
@@ -537,8 +539,9 @@ export function HelpPage() {
                   <div className="rounded-lg border p-3">
                     <dt className="font-medium text-foreground">Network</dt>
                     <dd className="mt-1 text-xs">
-                      No telemetry, account server, or cloud sync. Leaderboards are local to this
-                      device.
+                      No telemetry or account server. Profile snapshots sync to the embedded cloud
+                      database for cross-device access and username test discovery. Leaderboards
+                      rank results stored in this device&apos;s database.
                     </dd>
                   </div>
                 </dl>

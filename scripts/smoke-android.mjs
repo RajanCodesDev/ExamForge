@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { closeSync, existsSync, openSync, readFileSync, unlinkSync } from 'node:fs';
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 
@@ -9,6 +9,39 @@ const appId = 'com.examforge.app';
 const sample = JSON.parse(
   readFileSync(path.join(process.cwd(), 'public', 'samples', 'sample-general-knowledge.json'), 'utf8'),
 );
+
+const cloudConfig = (() => {
+  const source = readFileSync(path.join(process.cwd(), 'src', 'config', 'cloud.ts'), 'utf8');
+  const url = /EMBEDDED_SUPABASE_URL = '([^']+)'/.exec(source)?.[1];
+  const key = /EMBEDDED_SUPABASE_ANON_KEY = '([^']+)'/.exec(source)?.[1];
+  return url && key ? { url, key } : null;
+})();
+
+async function fetchCloudSnapshot(username) {
+  if (!cloudConfig) return null;
+  const response = await fetch(
+    `${cloudConfig.url}/rest/v1/profile_backups?username=eq.${encodeURIComponent(username)}&select=username,snapshot,updated_at`,
+    { headers: { apikey: cloudConfig.key, Authorization: `Bearer ${cloudConfig.key}` } },
+  );
+  if (!response.ok) throw new Error(`Cloud snapshot lookup failed (${response.status})`);
+  return (await response.json())[0] ?? null;
+}
+
+async function deleteCloudSnapshot(username) {
+  if (!cloudConfig) return;
+  const response = await fetch(
+    `${cloudConfig.url}/rest/v1/profile_backups?username=eq.${encodeURIComponent(username)}`,
+    {
+      method: 'DELETE',
+      headers: {
+        apikey: cloudConfig.key,
+        Authorization: `Bearer ${cloudConfig.key}`,
+        Prefer: 'return=minimal',
+      },
+    },
+  );
+  if (!response.ok) throw new Error(`Cloud snapshot cleanup failed (${response.status})`);
+}
 
 function shell(args) {
   return execFileSync(adb, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -148,7 +181,11 @@ async function main() {
     console.log(`PASS ${name}${detail ? ` - ${detail}` : ''}`);
   };
 
-  shell(['shell', 'pm', 'clear', appId]);
+  try {
+    shell(['shell', 'pm', 'clear', appId]);
+  } catch {
+    // The package may not be installed yet.
+  }
   const apk =
     process.env.EXAMFORGE_APK ??
     path.join(
@@ -177,6 +214,7 @@ async function main() {
     await sleep(1000);
   }
   shell(['shell', 'pm', 'clear', appId]);
+  await deleteCloudSnapshot('android-tester');
   let cdp = await launch();
 
   await waitFor(
@@ -208,6 +246,22 @@ async function main() {
   await waitFor(cdp, `document.body.innerText.includes('Welcome back, android-tester')`, 'dashboard after registration');
   pass('local account registered and signed in');
 
+  if (cloudConfig) {
+    let cloudRow = null;
+    const cloudDeadline = Date.now() + 20_000;
+    while (Date.now() < cloudDeadline) {
+      cloudRow = await fetchCloudSnapshot('android-tester');
+      if (cloudRow) break;
+      await sleep(500);
+    }
+    if (!cloudRow) throw new Error('Profile snapshot was not uploaded to the cloud database');
+    const snapshotHeader = Buffer.from(cloudRow.snapshot, 'base64').subarray(0, 16).toString('latin1');
+    if (snapshotHeader !== 'SQLite format 3\u0000') {
+      throw new Error('Cloud snapshot is not a SQLite database image');
+    }
+    pass('profile snapshot uploaded to the embedded cloud database', `updated ${cloudRow.updated_at}`);
+  }
+
   await cdp.evaluate(`location.hash = '#/import'`);
   await waitFor(cdp, `document.body.innerText.includes('Import a test')`, 'import screen');
   await waitFor(cdp, `Boolean(document.querySelector('#test-json'))`, 'import textarea');
@@ -231,7 +285,7 @@ async function main() {
   await sleep(2500);
   const topActivity = shell(['shell', 'dumpsys', 'activity', 'activities']);
   if (!/ChooserActivity|ResolverActivity|AndroidShareSheet/i.test(topActivity)) {
-    throw new Error('Android system share sheet did not open for the logical backup');
+    throw new Error('Android system share sheet did not open for the portable backup');
   }
   let cachedBackup;
   try {
@@ -245,7 +299,7 @@ async function main() {
   await sleep(1000);
   await waitFor(cdp, `document.body.innerText.includes('Local database and backup')`, 'settings after share sheet');
   pass(
-    'logical JSON backup written to app cache and handed to the system share sheet',
+    'portable backup written to app cache and handed to the system share sheet',
     cachedBackup ?? 'cache file not inspectable on release build',
   );
 
@@ -294,42 +348,58 @@ async function main() {
   await waitFor(cdp, `document.body.innerText.includes('General Knowledge Sampler')`, 'history row after restart');
   pass('submitted result remains visible after restart');
 
+  let debuggable = true;
+  try {
+    shell(['shell', 'run-as', appId, 'true']);
+  } catch {
+    debuggable = false;
+  }
+  if (!debuggable) {
+    cdp.close();
+    shell(['shell', 'am', 'force-stop', appId]);
+    await sleep(1000);
+    await deleteCloudSnapshot('android-tester');
+    console.log(
+      'SKIP IndexedDB inspection (release APKs are not debuggable; run against the debug APK for this check)',
+    );
+    console.log(`\n${checks.length} Android smoke checks passed.`);
+    return;
+  }
+
+  const indexedDb = await cdp.evaluate(`(async () => {
+    const request = indexedDB.open('examforge', 1);
+    const database = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const bytes = await new Promise((resolve, reject) => {
+      const transaction = database.transaction('sqlite', 'readonly');
+      const get = transaction.objectStore('sqlite').get('primary');
+      get.onsuccess = () => resolve(get.result);
+      get.onerror = () => reject(get.error);
+    });
+    database.close();
+    if (!bytes) return null;
+    const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    let binary = '';
+    for (let index = 0; index < data.length; index += 1) binary += String.fromCharCode(data[index]);
+    return { length: data.length, header: String.fromCharCode(...data.slice(0, 16)), base64: btoa(binary) };
+  })()`);
+  if (!indexedDb || indexedDb.header !== 'SQLite format 3\u0000') {
+    throw new Error('The Android WebView IndexedDB did not contain a SQLite database image');
+  }
+
   cdp.close();
   shell(['shell', 'am', 'force-stop', appId]);
   await sleep(1000);
+  await deleteCloudSnapshot('android-tester');
 
   const databasePath = path.join(process.env.TEMP ?? '.', 'examforge-android-smoke.db');
   const journalPath = `${databasePath}-journal`;
   for (const local of [databasePath, journalPath]) {
     if (existsSync(local)) unlinkSync(local);
   }
-  for (const [remote, local] of [
-    ['examforgeSQLite.db', databasePath],
-    ['examforgeSQLite.db-journal', journalPath],
-  ]) {
-    const handle = openSync(local, 'w');
-    try {
-      execFileSync(adb, ['exec-out', 'run-as', appId, 'cat', `databases/${remote}`], {
-        stdio: ['ignore', handle, 'pipe'],
-      });
-    } catch {
-      closeSync(handle);
-      if (existsSync(local)) unlinkSync(local);
-      continue;
-    }
-    closeSync(handle);
-  }
-
-  const copiedHeader = existsSync(databasePath)
-    ? readFileSync(databasePath).subarray(0, 16).toString('latin1')
-    : '';
-  if (copiedHeader !== 'SQLite format 3\u0000') {
-    console.log(
-      'SKIP native SQLite inspection (release APKs are not debuggable; run against the debug APK for this check)',
-    );
-    console.log(`\n${checks.length} Android smoke checks passed.`);
-    return;
-  }
+  writeFileSync(databasePath, Buffer.from(indexedDb.base64, 'base64'));
 
   const database = new Database(databasePath);
   try {
@@ -350,30 +420,34 @@ async function main() {
          WHERE q.order_index = 0`,
       )
       .get();
-    const versions = database.prepare('SELECT COUNT(*) AS count FROM test_versions').get();
+    const versions = database.prepare('SELECT count(*) AS count FROM test_versions').get();
     if (user?.username !== 'android-tester' || user.role !== 'student') {
-      throw new Error(`Unexpected native user row: ${JSON.stringify(user)}`);
+      throw new Error(`Unexpected IndexedDB user row: ${JSON.stringify(user)}`);
     }
     if (!String(user.passwordHash).startsWith('pbkdf2')) {
-      throw new Error('Native password hash is not PBKDF2');
+      throw new Error('Stored password hash is not PBKDF2');
     }
     if (attempt?.status !== 'submitted' || attempt.submittedVia !== 'manual') {
-      throw new Error(`Unexpected native attempt row: ${JSON.stringify(attempt)}`);
+      throw new Error(`Unexpected IndexedDB attempt row: ${JSON.stringify(attempt)}`);
     }
-    if (!answer?.answerJson) throw new Error('Native answer row is empty');
-    if (versions?.count !== 1) throw new Error('Native test version count is not 1');
+    if (!answer?.answerJson) throw new Error('IndexedDB answer row is empty');
+    if (versions?.count !== 1) throw new Error('IndexedDB test version count is not 1');
     pass(
-      'native SQLite holds local hash, immutable version, answer, and submitted result',
-      `correct=${result.correct} incorrect=${result.incorrect} unanswered=${result.unanswered} index=${attempt.currentIndex}`,
+      'IndexedDB-backed SQLite holds PBKDF2 hash, immutable version, answer, and submitted result',
+      `bytes=${indexedDb.length} correct=${result.correct} incorrect=${result.incorrect} unanswered=${result.unanswered} index=${attempt.currentIndex}`,
     );
   } finally {
     database.close();
+    for (const local of [databasePath, journalPath]) {
+      if (existsSync(local)) unlinkSync(local);
+    }
   }
 
   console.log(`\n${checks.length} Android smoke checks passed.`);
 }
 
-main().catch((error) => {
+main().catch(async (error) => {
   console.error(error);
+  await deleteCloudSnapshot('android-tester').catch(() => undefined);
   process.exit(1);
 });

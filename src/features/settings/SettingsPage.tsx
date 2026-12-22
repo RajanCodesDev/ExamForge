@@ -180,9 +180,8 @@ export function SettingsPage() {
             <div>
               <p className="text-sm font-medium">Export a database backup</p>
               <p className="text-xs text-muted-foreground">
-                Desktop and web export a complete SQLite copy. Android exports a portable JSON
-                snapshot through the system share sheet because the native plugin cannot produce a
-                consistent binary copy.
+                Exports the full database as a portable backup archive. Desktop saves a file; web
+                downloads it; Android shares it through the system sheet.
               </p>
               {lastBackup ? (
                 <p className="mt-1 break-all text-xs text-muted-foreground">Last export: {lastBackup}</p>
@@ -236,8 +235,9 @@ export function SettingsPage() {
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <p>
-            ExamForge runs fully offline. Accounts, tests, answers, and results stay on this device
-            in this release. The leaderboard is explicitly local.
+            ExamForge is local-first. Accounts, tests, answers, and results are stored on this
+            device, and profile snapshots sync through the embedded cloud database for cross-device
+            access and username test discovery.
           </p>
           <div className="flex flex-wrap gap-2">
             <Badge variant="outline">React + TypeScript</Badge>
