@@ -88,7 +88,7 @@ test('imports all new tests from a searched profile, skips existing ones, and ke
   await expect(page.getByText('All 2 shared tests are already in your library.')).toBeVisible();
   await expect(libraryCards(page)).toHaveCount(2);
 
-  await page.getByRole('button', { name: /^NET English/ }).click();
+  await page.getByLabel('Filter by exam').selectOption('NET English');
   await expect(libraryCards(page)).toHaveCount(1);
   await expect(libraryCards(page).first()).toContainText(sharedTechnical.title);
 });
@@ -139,10 +139,10 @@ test('assigns exams, filters, deletes from a card menu, and bulk deletes via lon
   ).toContainText('ASRB Prelims');
 
   await dismissToasts(page);
-  await page.getByRole('button', { name: /^ASRB Prelims/ }).click();
+  await page.getByLabel('Filter by exam').selectOption('ASRB Prelims');
   await expect(libraryCards(page)).toHaveCount(1);
   await expect(libraryCards(page).first()).toContainText(first.title);
-  await page.getByRole('button', { name: /^All exams/ }).click();
+  await page.getByLabel('Filter by exam').selectOption('all');
   await expect(libraryCards(page)).toHaveCount(3);
 
   // Delete a single test directly from its card menu.

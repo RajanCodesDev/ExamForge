@@ -573,7 +573,7 @@ export function TestsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Test library"
-        description="Your imported tests, organized by exam section, with attempts and best scores."
+        description="Your imported tests, with exam filters, attempts, and best scores."
         actions={
           <Button asChild>
             <Link to="/import">
@@ -590,44 +590,7 @@ export function TestsPage() {
       {data ? (
         <>
           <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <GraduationCap className="size-4" />
-                Exam sections
-              </CardTitle>
-              <CardDescription>
-                Filter your library by exam. Assign a test from its action menu.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant={selectedExam === 'all' ? 'default' : 'outline'}
-                aria-pressed={selectedExam === 'all'}
-                onClick={() => setSelectedExam('all')}
-              >
-                All exams
-                <Badge variant="secondary">{ownTests.length}</Badge>
-              </Button>
-              {examCategories.map((examName) => (
-                <Button
-                  key={examName}
-                  size="sm"
-                  variant={selectedExam === examName ? 'default' : 'outline'}
-                  aria-pressed={selectedExam === examName}
-                  onClick={() => setSelectedExam(examName)}
-                >
-                  {examName}
-                  <Badge variant="secondary">
-                    {ownTests.filter((test) => test.exam === examName).length}
-                  </Badge>
-                </Button>
-              ))}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-[1fr_150px_180px_170px_auto]">
+            <CardContent className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-[1fr_150px_150px_170px_150px_auto]">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -638,6 +601,20 @@ export function TestsPage() {
                   aria-label="Search tests"
                 />
               </div>
+              <Select
+                value={selectedExam}
+                onChange={(event) =>
+                  setSelectedExam(event.target.value as 'all' | ExamCategory)
+                }
+                aria-label="Filter by exam"
+              >
+                <option value="all">All exams</option>
+                {examCategories.map((examName) => (
+                  <option key={examName} value={examName}>
+                    {examName}
+                  </option>
+                ))}
+              </Select>
               <Select
                 value={category}
                 onChange={(event) => setCategory(event.target.value)}
