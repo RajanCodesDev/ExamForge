@@ -150,8 +150,8 @@ Notes:
 
 ### Cloud sync backend (embedded configuration)
 
-The web build can talk to a shared Supabase backend so tests and results follow the account
-instead of a single browser. The project URL and anon key are compiled into the bundle; users
+The web build can talk to a shared Supabase backend so tests shared to the global library can be
+found by other users. The project URL and publishable key are compiled into the bundle; users
 never paste credentials. Configure them in one of two ways:
 
 1. **Embedded (default):** set `EMBEDDED_SUPABASE_URL` and `EMBEDDED_SUPABASE_ANON_KEY` in

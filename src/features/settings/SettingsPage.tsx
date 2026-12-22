@@ -1,11 +1,10 @@
-﻿import { useEffect, useState, type ChangeEvent } from 'react';
-import { Cloud, Database, Download, Info, LogIn, LogOut, Monitor, Moon, RefreshCw, Sun } from 'lucide-react';
+﻿import { useState, type ChangeEvent } from 'react';
+import { Database, Download, Info, Monitor, Moon, RefreshCw, Sun } from 'lucide-react';
 import { toast } from 'sonner';
 import { useServices } from '@/app/ServicesProvider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/feedback';
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
@@ -22,21 +21,12 @@ const themeOptions: { value: ThemeMode; label: string; description: string; icon
 ];
 
 export function SettingsPage() {
-  const { backup, cloudSync, driver, schemaVersion } = useServices();
+  const { backup, schemaVersion } = useServices();
   const mode = useThemeStore((state) => state.mode);
   const setMode = useThemeStore((state) => state.setMode);
   const [exporting, setExporting] = useState(false);
   const [lastBackup, setLastBackup] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
-  const [cloudEmail, setCloudEmail] = useState('');
-  const [cloudPassword, setCloudPassword] = useState('');
-  const [cloudUser, setCloudUser] = useState<string | null>(null);
-  const [cloudBusy, setCloudBusy] = useState(false);
-  const [cloudStatus, setCloudStatus] = useState<string | null>(null);
-
-  useEffect(() => {
-    void cloudSync.getSession().then((user) => setCloudUser(user?.email ?? null)).catch(() => setCloudUser(null));
-  }, [cloudSync]);
 
   async function exportBackup() {
     setExporting(true);
@@ -94,63 +84,6 @@ export function SettingsPage() {
       toast.error(errorMessage(error));
     } finally {
       setRestoring(false);
-    }
-  }
-
-  async function cloudSignIn() {
-    setCloudBusy(true);
-    try {
-      const user = await cloudSync.signIn(cloudEmail, cloudPassword);
-      setCloudUser(user.email ?? cloudEmail);
-      toast.success('Signed in to cloud sync.');
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setCloudBusy(false);
-    }
-  }
-
-  async function cloudSignUp() {
-    setCloudBusy(true);
-    try {
-      const user = await cloudSync.signUp(cloudEmail, cloudPassword);
-      setCloudUser(user.email ?? cloudEmail);
-      toast.success('Account created. Check your email if confirmation is required.');
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setCloudBusy(false);
-    }
-  }
-
-  async function cloudSignOut() {
-    setCloudBusy(true);
-    try {
-      await cloudSync.signOut();
-      setCloudUser(null);
-      toast.success('Signed out of cloud sync.');
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setCloudBusy(false);
-    }
-  }
-
-  async function cloudSyncNow() {
-    const user = await cloudSync.getSession();
-    if (!user) {
-      toast.error('Sign in to cloud sync first.');
-      return;
-    }
-    setCloudBusy(true);
-    try {
-      const result = await cloudSync.syncNow(driver, user.id);
-      setCloudStatus(`Last sync: ${result.direction}`);
-      toast.success(`Cloud sync complete (${result.direction}).`);
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setCloudBusy(false);
     }
   }
 
@@ -291,86 +224,6 @@ export function SettingsPage() {
              user-controlled copy before uninstalling Android or clearing browser data. Windows
              restore creates a recovery snapshot and restarts the app.
           </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Cloud className="size-4" />
-            Cloud sync (Supabase)
-          </CardTitle>
-          <CardDescription>
-            Cloud sync is built into this app. Sign in with an email and password to keep your
-            library and results available across browsers and devices.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {!cloudSync.isConfigured() ? (
-            <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-muted-foreground">
-              This build has no cloud backend embedded, so it stays local-only. Set
-              <code className="mx-1">VITE_SUPABASE_URL</code> and
-              <code className="mx-1">VITE_SUPABASE_ANON_KEY</code> (or the embedded values in
-              <code className="mx-1">src/config/cloud.ts</code>) and rebuild to enable cloud sync.
-            </div>
-          ) : null}
-
-          {cloudSync.isConfigured() ? (
-            <>
-              <Separator />
-              <div className="space-y-3">
-                <p className="text-sm font-medium">Account</p>
-                {cloudUser ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="secondary">{cloudUser}</Badge>
-                    <Button variant="outline" size="sm" onClick={() => void cloudSignOut()} disabled={cloudBusy}>
-                      {cloudBusy ? <Spinner /> : <LogOut />}
-                      Sign out
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Input
-                      type="email"
-                      placeholder="Email"
-                      value={cloudEmail}
-                      onChange={(event) => setCloudEmail(event.target.value)}
-                    />
-                    <Input
-                      type="password"
-                      placeholder="Password"
-                      value={cloudPassword}
-                      onChange={(event) => setCloudPassword(event.target.value)}
-                    />
-                  </div>
-                )}
-                {!cloudUser ? (
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" onClick={() => void cloudSignIn()} disabled={cloudBusy}>
-                      {cloudBusy ? <Spinner /> : <LogIn />}
-                      Sign in
-                    </Button>
-                    <Button variant="outline" onClick={() => void cloudSignUp()} disabled={cloudBusy}>
-                      Create account
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-
-              <Separator />
-              <div className="flex flex-wrap items-center gap-2">
-                <Button onClick={() => void cloudSyncNow()} disabled={cloudBusy || !cloudUser}>
-                  {cloudBusy ? <Spinner /> : <Cloud />}
-                  Sync now
-                </Button>
-                {cloudStatus ? <span className="text-xs text-muted-foreground">{cloudStatus}</span> : null}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Requires a Supabase project with a table <code>examforge_snapshots</code> (user_id uuid primary key,
-                snapshot text, updated_at timestamptz) and row-level security for the signed-in user.
-              </p>
-            </>
-          ) : null}
         </CardContent>
       </Card>
 
