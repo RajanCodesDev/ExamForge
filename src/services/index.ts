@@ -11,6 +11,7 @@ import { AiService } from './aiService';
 import { AnalyticsService } from './analyticsService';
 import { AuthService } from './authService';
 import { BackupService } from './backupService';
+import { CloudSyncService } from './cloudSyncService';
 import { ExamService } from './examService';
 import { LeaderboardService } from './leaderboardService';
 import { TestService } from './testService';
@@ -28,6 +29,7 @@ export interface AppServices {
   analytics: AnalyticsService;
   leaderboard: LeaderboardService;
   backup: BackupService;
+  cloudSync: CloudSyncService;
   ai: AiService;
   schemaVersion: number;
 }
@@ -53,6 +55,7 @@ export async function createAppServices(
     analytics,
     leaderboard: new LeaderboardService(leaderboardRepository),
     backup: new BackupService(driver),
+    cloudSync: new CloudSyncService(),
     ai: new AiService(
       settings,
       users,
