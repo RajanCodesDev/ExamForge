@@ -354,7 +354,7 @@ GeneratePage → AiService → AiTransport ── Electron: IPC → main (safeSt
 |---|---|
 | Two SQLite engines behave differently | One async driver contract + shared integration tests against sql.js; Electron gets its own conformance checks |
 | better-sqlite3 ABI mismatch in Electron | Rebuild for Electron during packaging; smoke-test the packaged app before release |
-| PWA crash between commit and IndexedDB flush | Flush inside the transaction before resolving; export/backup; single-writer lock later if multi-tab |
+| PWA crash between commit and IndexedDB flush | Flush inside the transaction before resolving; export/backup; avoid concurrent tabs (no cross-tab writer lock) |
 | Double auto-submit (timer + manual + second tab) | Conditional UPDATE + unique result + immutable triggers; single-flight in UI |
 | Import partially applied | Validation before write; all inserts in one transaction; version/hash constraints |
 | Historical data changed by test edits | Insert-only versions + per-attempt question snapshots |

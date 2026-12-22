@@ -1,6 +1,6 @@
 # Testing and verification
 
-This guide records the 1.1 test strategy, commands, coverage, measured performance, and
+This guide records the 1.2 test strategy, commands, coverage, measured performance, and
 platform smoke evidence. Run all commands from the repository root.
 
 ## Test layers
@@ -14,7 +14,7 @@ platform smoke evidence. Run all commands from the repository root.
 | Performance | `npm run perf:large` | 100/500/1,000-question import and attempt operations |
 | Platform smoke | `scripts/smoke-*.mjs` | PWA, packaged Electron, Android WebView |
 
-`npm test` currently reports **20 files / 146 tests**; `npm run test:e2e` reports **14 tests**.
+`npm test` currently reports **24 files / 156 tests**; `npm run test:e2e` reports **14 tests**.
 The standard gate is:
 
 ```bash
@@ -114,11 +114,11 @@ navigation, not a full-page render.
 
 | Target | Script / artifact | Result |
 |---|---|---|
-| PWA | `scripts/smoke-pwa.mjs` on `127.0.0.1:4179` | 13 checks: installability, manifest/icons, service worker, single-writer lock, import, answer/index persistence, leave/resume, offline reload, update toast, post-update data, offline submit, result, reload persistence |
-| Windows | `release/ExamForge-1.0.0-Setup.exe` and `release/win-unpacked/` | Packaged app: 12 checks in the final rerun, including live window resize. Installer: 11 checks in Phase 7; reinstall retained data; uninstall preserved the isolated database |
-| Android debug | `android/app/build/outputs/apk/debug/app-debug.apk` | 12-check WebView/CDP smoke: auth, import, cloud snapshot upload, portable backup share sheet, exam save, force-stop resume, submit, restart history, IndexedDB SQLite inspection |
-| Android release | `release/ExamForge-1.2.1-release.apk` | 11 UI/cloud/backup checks; IndexedDB inspection is skipped for the non-debuggable build |
-| Linux | AppImage and `.deb` packaged under WSL2 Kali | `.deb` metadata and packaged main process/migration/10-table schema verified; interactive window test pending |
+| PWA | `scripts/smoke-pwa.mjs` on `127.0.0.1:4179` | 12 checks: installability, manifest/icons, service worker, second-tab shared session, import, answer/index persistence, leave/resume, offline reload, auto-update reload preserving data, offline submit, result, reload persistence |
+| Windows | `release/ExamForge-1.2.2-Setup.exe` and `release/win-unpacked/` | Packaged app: 12 checks in the 1.2.2 rerun, including live window resize. Installer built; 1.0.0 NSIS install/reinstall/uninstall flow verified reinstall retained data and uninstall preserved the isolated database |
+| Android debug | `android/app/build/outputs/apk/debug/app-debug.apk` | 12-check WebView/CDP smoke on the shared-engine build: auth, import, cloud snapshot upload, portable backup share sheet, exam save, force-stop resume, submit, restart history, IndexedDB SQLite inspection |
+| Android release | `release/ExamForge-1.2.2-release.apk` | 11 UI/cloud/backup checks; IndexedDB inspection is skipped for the non-debuggable build |
+| Linux | AppImage and `.deb` packaged under WSL2 Kali (1.2.0) | `.deb` metadata and packaged main process/migration/10-table schema verified; interactive window test pending; 1.2.2 Linux packages not rebuilt |
 
 Commands and target prerequisites are in [`BUILD.md`](BUILD.md). PWA smoke is documented
 there; Electron/Android smoke scripts are invoked with the built artifact available.

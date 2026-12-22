@@ -1,7 +1,8 @@
 # Building and packaging ExamForge
 
-This guide records the commands and toolchains that produced the verified 1.2.0 local artifacts.
-All commands run from the repository root. Install dependencies once with `npm ci`.
+This guide records the commands and toolchains that produced the verified 1.2.2 local
+artifacts and the last verified 1.2.0 Linux packages. All commands run from the repository
+root. Install dependencies once with `npm ci`.
 
 ## Prerequisites
 
@@ -49,14 +50,14 @@ node scripts/smoke-pwa.mjs
 ```
 
 The script uses a disposable browser context and checks installability, manifest icons,
-service-worker control, the single-writer tab lock, import, answer persistence, offline
-reload, the update notice, submission, and result persistence. Point it at another origin
-with `EXAMFORGE_PWA_URL=https://...`.
+service-worker control, second-tab shared session handling, import, answer persistence,
+offline reload, auto-update reload, submission, and result persistence. Point it at another
+origin with `EXAMFORGE_PWA_URL=https://...`.
 
 ## End-to-end and performance
 
 ```bash
-npm run test:e2e    # builds the PWA, starts 127.0.0.1:4173, runs 12 Chromium tests
+npm run test:e2e    # builds the PWA, starts 127.0.0.1:4173, runs 14 Chromium tests
 npm run perf:large  # 100/500/1,000-question service-layer harness
 ```
 
@@ -71,7 +72,7 @@ timings are in [`TESTING.md`](TESTING.md).
 npm run package:win
 ```
 
-Artifact: `release/ExamForge-1.2.0-Setup.exe` (NSIS, per-user, selectable install directory)
+Artifact: `release/ExamForge-1.2.2-Setup.exe` (NSIS, per-user, selectable install directory)
 plus `release/win-unpacked/`.
 
 Packaged smoke test:
@@ -101,7 +102,10 @@ node node_modules/electron/install.js     # if npm blocked the Electron postinst
 npm run package:linux
 ```
 
-Artifacts: `release/ExamForge-1.2.0.AppImage` and `release/ExamForge-1.2.0.deb`.
+Running with the current package version produces `release/ExamForge-1.2.2.AppImage` and
+`release/ExamForge-1.2.2.deb`. The verified Linux artifacts are from 1.2.0
+(`release/ExamForge-1.2.0.AppImage` and `release/ExamForge-1.2.0.deb`); 1.2.2 Linux packages
+were not rebuilt for this release.
 
 Checks used for 1.2.0:
 

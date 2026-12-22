@@ -504,6 +504,26 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
   so a test that appears in both "Your Tests" and "Global Library" no longer triggers a strict
   mode violation.
 
+### 1.2.2 release — 2026-12-22
+
+- Version bumped to `1.2.2` in `package.json`/`package-lock.json`, the Android `versionCode`
+  5 / `versionName` 1.2.2, and the help result example.
+- Release scope: the cross-device cloud-synced model, hosted GitHub Pages PWA, username test
+  discovery, per-profile test deletion (schema v5), leaderboard copy fix, Android shared
+  sql.js + IndexedDB engine with cloud snapshots, and refreshed PWA smoke coverage for
+  current auth headings and auto-update reload.
+- Artifacts built and hashed: Windows NSIS installer, signed Android release APK/AAB, PWA
+  archive, and `release/SHA256SUMS-1.2.2.txt`; exact digests, install notes, and known
+  limitations are in [`RELEASE.md`](RELEASE.md). Linux AppImage/`.deb` remain at the last
+  verified `1.2.0` build.
+- Verification: typecheck, lint, 24 Vitest files / 156 tests, 14 Playwright E2E tests, dependency
+  audit (0 vulnerabilities), web/Pages/desktop builds, Windows packaged smoke (12 checks),
+  Android `assembleRelease bundleRelease` with APK v2 and AAB JAR signature verification plus
+  release APK smoke (11 checks), and PWA smoke (12 checks including offline and auto-update
+  reloads).
+- Commit `chore(release): prepare 1.2.2 release`; annotated tag `v1.2.2` pushed to origin and
+  GitHub release published with the Windows, Android, and PWA artifacts.
+
 ## Context and token discipline
 
 1. Load only the skill routed by the task (`AGENTS.md` table). Read `SKILL.md`; open only
@@ -543,6 +563,8 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
 | `fix(cloud-sync): prevent profile deletion snapshots from being revived` | 1.2.x snapshot delete/upload race | verified — `6c93e24`, 156 Vitest tests + live GitHub Pages two-profile delete/keep check |
 | `fix(leaderboard): remove local-only warning` | 1.2.x leaderboard copy | verified — `f12bbf0`, typecheck + lint + 156 Vitest tests + Pages build |
 | `feat(android): use web database engine and global cloud sync` | Android shared IndexedDB engine + cloud snapshots | verified — `8afce02`, typecheck + lint + 156 Vitest tests + 12 debug / 11 release Android smoke checks + signed release APK/AAB |
+| `docs: reposition app as cloud-synced cross-device platform` | 1.2.x copy and hosted model docs | verified — `c7df25b`, typecheck + lint + 156 Vitest + 14 E2E + Pages build |
+| `chore(release): prepare 1.2.2 release` | 1.2.2 packaging, smoke script fixes, and release docs | verified — tag `v1.2.2`, 156 Vitest + 14 E2E + Windows/Android/PWA builds and smoke checks |
 
 ## Open decisions / follow-ups
 
@@ -559,10 +581,9 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
 - Windows NSIS was built, installed, reinstalled over itself, smoke-tested, and uninstalled.
 - `frame-ancestors` cannot be enforced from a meta CSP; deployment must send it (or
   `X-Frame-Options`) as an HTTP header.
-- The PWA uses the Web Locks API to reject a second tab while the first holds the database
-  writer lock. Browsers without Web Locks fall back to an unsynchronized writer; treat a
-  modern browser with Web Locks as the supported baseline and avoid multiple tabs on older
-  engines.
+- Multiple browser tabs share one IndexedDB database and there is no cross-tab writer lock;
+  concurrent tabs can overwrite newer state (last writer wins). Use one tab per profile when
+  state consistency matters.
 - Playwright E2E configuration and 14 tests now live in `playwright.config.ts` and
   `tests/e2e/`; the smoke scripts remain the platform-level evidence for packaged Electron
   and Android builds.

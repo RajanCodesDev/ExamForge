@@ -49,6 +49,9 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
       append-only schema, and archive/retention UI verified; archived attempts remained
       readable and resumable)
 - [x] Versioning; updates never alter historical attempts
+- [x] Per-profile test deletion (schema v5): removes the test from the deleting profile's
+      library and cloud snapshot; other profiles' imported copies, immutable versions, attempts,
+      and history remain; re-importing clears the tombstone
 
 ## JSON system
 
@@ -128,9 +131,9 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 
 ## Accounts
 
-- [~] Create, username, optional initials/PIN, password login, logout, profile, settings
-      (passwordless profile switching and two-user isolation are implemented; per-profile settings
-      and remove-profile UI remain pending)
+- [x] Create, username, optional PIN, password login, logout, profile, settings, profile
+      deletion (passwordless profile switching, two-user isolation, cloud snapshot restore, and
+      profile deletion are implemented)
 - [x] No plaintext passwords; secure hashing; input validation; isolation (PBKDF2-HMAC-
       SHA256 with per-password salt, generic login/duplicate errors, service-boundary
       authorization, ownership-scoped queries)
@@ -213,6 +216,7 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Docker only where appropriate (not desktop SQLite runtime)
 - [x] Phase reports (implemented/decisions/files/tests/results/issues/remaining; see
       `docs/PLAN.md` and `CHANGELOG.md`)
-- [x] Published GitHub releases `v1.0.0`, `v1.1.0`, and `v1.2.0` with Windows, Linux, Android,
-      and PWA artifacts plus SHA-256 checksums
+- [x] Published GitHub releases `v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.2.1`, and `v1.2.2` with
+      platform artifacts plus SHA-256 checksums (`v1.2.2` ships Windows, signed Android
+      APK/AAB, and PWA archives; Linux packages were last built for `v1.2.0`)
       (`https://github.com/RajanCodesDev/ExamForge/releases`)

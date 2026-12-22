@@ -4,18 +4,19 @@ This repository is for a React + TypeScript exam/assessment application delivere
 Electron desktop app, a Capacitor Android app, and a PWA, backed by SQLite via
 `better-sqlite3`.
 
-> Status: **Phases 0-8 are verified (2026-12-03); 1.1 milestones are in progress (2026-12-05):
-> foundation, versioned import/library, the
-> exam engine (six renderers, keyboard flow, persisted deadline, pause/resume, one-shot expiry submission),
-> scoring/submission/results/review, accounts/analytics/history, bring-your-own-key AI generation
-> (four modes, hardened prompt, validated import), platform packaging, and the
-> QA/release suite. See [`docs/PLAN.md`](docs/PLAN.md) for evidence and the known limitations
-> (interactive Linux UI, Android cross-install restore, and
-> full accessibility audit). The verified 1.0.0
-> binaries and checksums are published at
-> [`v1.0.0`](https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.0.0); install notes
-> and hashes are in [`docs/RELEASE.md`](docs/RELEASE.md). Version 1.2.0 (AI generation +
-> pause/resume) is tagged `v1.2.0`; release artifacts and digests are recorded there too.**
+> Status: **Phases 0-8 are verified (2026-12-03); 1.2.2 is released (2026-12-22).**
+> Shipped capabilities: foundation, versioned import/library, the exam engine (six renderers,
+> keyboard flow, persisted deadline, pause/resume, one-shot expiry submission),
+> scoring/submission/results/review, accounts/analytics/history, bring-your-own-key AI
+> generation (four modes, hardened prompt, validated import), hosted PWA, cloud-synced
+> profiles with username test discovery, per-profile test deletion, shared sql.js + IndexedDB
+> database engine on web and Android, and platform packaging. See
+> [`docs/PLAN.md`](docs/PLAN.md) for evidence and known limitations (interactive Linux UI,
+> Android cross-install restore, full accessibility audit, and PWA multi-tab last-writer-wins).
+> Published releases: `v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.2.1`, and `v1.2.2` at
+> [`github.com/RajanCodesDev/ExamForge/releases`](https://github.com/RajanCodesDev/ExamForge/releases);
+> 1.2.2 artifact digests, install notes, and limitations are in
+> [`docs/RELEASE.md`](docs/RELEASE.md).**
 
 ## Installed skills (Antigravity)
 

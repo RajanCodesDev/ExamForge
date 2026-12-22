@@ -13,9 +13,8 @@ services.
 
 The eight delivery phases in [`docs/PLAN.md`](docs/PLAN.md) are verified: foundation,
 versioned JSON import, exam engine, scoring/results, analytics/history, accounts and the
-leaderboard, platform packaging, and QA/release. Current 1.2.x builds add hosted deployment,
-cross-device cloud profiles, username-based test discovery, per-profile test deletion, and a
-shared web database engine on Android.
+leaderboard, platform packaging, and QA/release. Version 1.2.2 adds hosted deployment, cross-device cloud profiles, username-based test
+discovery, per-profile test deletion, and a shared web database engine on Android.
 
 ## What works
 
@@ -40,10 +39,11 @@ shared web database engine on Android.
   to the embedded cloud backend; the login screen can load a profile from another device by
   username, and the Test library can search a username to browse and import that profile's
   tests. There is no separate sharing action.
-- Installable PWA hosted on GitHub Pages with Workbox offline precache and an auto-update
-  notice; Electron with `better-sqlite3` and an OS save dialog for SQLite backups; Android with
-  the same sql.js + IndexedDB engine as the PWA, cloud profile snapshots, force-stop recovery,
-  and a portable backup share sheet.
+- Installable PWA hosted on GitHub Pages with Workbox offline precache and automatic update
+  reload outside an exam (with a reload notice during an attempt); Electron with
+  `better-sqlite3` and an OS save dialog for SQLite backups; Android with the same sql.js +
+  IndexedDB engine as the PWA, cloud profile snapshots, force-stop recovery, and a portable
+  backup share sheet.
 - SQLite schema v5 with forward-only migrations, profile fields, pause state, profile soft
   delete, per-profile test deletion tombstones, foreign keys, indexes, and immutability triggers.
 
@@ -206,10 +206,10 @@ Platform artifacts are kept under `release/` (ignored by Git):
 | Target | Artifact |
 |---|---|
 | Hosted PWA | `https://rajancodesdev.github.io/ExamForge/` (or `dist/` over HTTPS/localhost) |
-| Android | `release/ExamForge-1.2.1-release.apk`, `release/ExamForge-1.2.1-release.aab` |
-| Windows | `release/ExamForge-1.2.0-Setup.exe` (NSIS) |
-| Linux | `release/ExamForge-1.2.0.AppImage`, `release/ExamForge-1.2.0.deb` |
-| PWA archive | `release/ExamForge-1.2.0-PWA.zip` |
+| Android | `release/ExamForge-1.2.2-release.apk`, `release/ExamForge-1.2.2-release.aab` |
+| Windows | `release/ExamForge-1.2.2-Setup.exe` (NSIS) |
+| Linux | `release/ExamForge-1.2.0.AppImage`, `release/ExamForge-1.2.0.deb` (last built for 1.2.0; rebuild on Linux for 1.2.2) |
+| PWA archive | `release/ExamForge-1.2.2-PWA.zip` |
 
 Exact checksums, installation notes, and per-target verification evidence are in
 [`docs/RELEASE.md`](docs/RELEASE.md). Toolchain instructions live in
@@ -232,14 +232,14 @@ Exact checksums, installation notes, and per-target verification evidence are in
   first, or open the profile from its cloud snapshot.
 - Cloud profile snapshots are public to anyone holding the embedded publishable key. Do not
   store sensitive content or rely on cloud backups for confidentiality.
-- Linux AppImage/`.deb` were built and the packaged main process/migrations verified under
-  WSL2. Interactive window testing on a real Linux desktop is still pending.
+- Linux AppImage/`.deb` (last built for 1.2.0) were built and the packaged main process/migrations
+  verified under WSL2. Interactive window testing on a real Linux desktop is still pending.
 - GitHub Pages deployment is automated; code signing and release publishing are manual.
   Android release signing uses environment variables and a keystore stored outside the repository.
 - The `.deb` maintainer/homepage use reserved `examforge.invalid` placeholders; replace them
   before public distribution.
-- PWA multi-tab protection uses the Web Locks API. Browsers without Web Locks fall back to an
-  unsynchronized writer; use one tab on those engines.
+- Multiple browser tabs share one IndexedDB database and there is no cross-tab writer lock;
+  concurrent tabs can overwrite newer state (last writer wins). Use one tab per profile.
 - `frame-ancestors` cannot be enforced from a meta CSP; deployment must send it (or
   `X-Frame-Options`) as an HTTP header.
 - The full WCAG 2.2 AA audit and real-device Markdown/image/zoom matrix remain follow-ups.

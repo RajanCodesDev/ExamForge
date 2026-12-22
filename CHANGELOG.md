@@ -2,27 +2,57 @@
 
 All notable changes to ExamForge are recorded here. This project follows semantic versioning.
 
-## Unreleased
+## 1.2.2 — 2026-12-22
+
+### Added
+
+- Hosted GitHub Pages PWA deployment, served at
+  <https://rajancodesdev.github.io/ExamForge/> and updated automatically from `main`.
+- Cross-device cloud profiles through the embedded Supabase backend: signed-in profiles upload
+  SQLite snapshot images, the login screen can open a profile by username on another device,
+  and profile deletion removes the cloud snapshot.
+- Username test discovery: searching a username in the Test library lists tests from that
+  profile's uploaded snapshot and lets another profile import them, with no separate share step.
+- Per-profile test deletion (schema v5): deleting a test removes it from the deleting profile's
+  library and snapshot while profiles that already imported it keep their copies; immutable
+  versions, attempts, and history stay readable, and re-importing clears the tombstone.
+- Auto-activating PWA service worker updates: outside an attempt the app reloads to apply an
+  update automatically, while an exam shows a reload notice instead.
 
 ### Changed
 
+- Android now uses the same sql.js + IndexedDB database engine as the web/PWA build instead of
+  a separate native SQLite database, so profiles, tests, and backups follow the same cloud
+  snapshot path on every platform. The Capacitor SQLite plugin was removed. Android reports
+  `versionCode` 5 / `versionName` 1.2.2.
 - Repositioned the app around its current cross-device, cloud-synced model: removed
   local-first/offline-first claims and local-profile wording from the UI, package metadata,
   PWA manifest, README, repository description, and supporting docs.
 - The leaderboard no longer labels itself as a local-only ranking and drops the local-device
   warning copy.
-- Android now uses the same sql.js + IndexedDB database engine as the web/PWA build instead of
-  a separate native SQLite database, so profiles, tests, and backups follow the same cloud
-  snapshot path on every platform. The Capacitor SQLite plugin was removed.
+- Profile creation no longer asks for initials.
+- Help, README, build, testing, security, architecture, and release docs were refreshed for the
+  hosted/cloud-synced app and updated platform smoke scripts.
+
+### Fixed
+
+- Corrected the embedded Supabase project URL.
+- Cloud request errors now surface object-shaped error messages instead of `[object Object]`.
+- Prevented a profile-deletion snapshot from being revived by a later upload.
+- Removed the single-tab writer lock so the PWA can open a second tab; concurrent tabs share
+  one IndexedDB database without a cross-tab writer lock.
+- Refreshed the browser/Android smoke scripts for current auth headings, strict-mode library
+  links, and auto-updating service worker behavior.
 
 ### Verification
 
-- `npm run typecheck`, `npm run lint`, `npm test` (24 files / 156 tests), and
-  `npm run build:pages` pass.
-- Android `assembleDebug assembleRelease bundleRelease` passes with the existing release
-  keystore; APK Signature Scheme v2 verifies. Debug APK passed all 12 WebView smoke checks
-  (including cloud snapshot upload and IndexedDB SQLite inspection); the signed release APK
-  passed all 11 UI/cloud/backup checks.
+- `npm run typecheck`, `npm run lint`, `npm audit --omit=dev` (0 vulnerabilities), `npm test`
+  (24 files / 156 tests), and `npm run test:e2e` (14 Chromium tests) pass.
+- `npm run build:web`, `npm run build:pages`, `npm run build:desktop`, and `npm run package:win`
+  pass; Windows packaged smoke passes 12 checks.
+- Android `assembleRelease bundleRelease` passes with the existing release keystore; APK
+  Signature Scheme v2 and AAB JAR signatures verify; release APK smoke passes 11 checks.
+- PWA smoke passes 12 checks including offline reload and auto-update reload.
 
 ## 1.2.0 — 2026-12-05
 

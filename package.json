@@ -1,7 +1,7 @@
 {
   "name": "examforge",
   "private": true,
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Cross-device examination platform with cloud-synced profiles and SQLite",
   "author": {
     "name": "ExamForge",

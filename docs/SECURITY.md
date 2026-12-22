@@ -61,8 +61,9 @@ Trust boundaries:
   review, so a later test version cannot rewrite history.
 - Answers/current index are persisted before the UI reports “All changes stored”; the timer
   derives from a stored deadline. Submission is guarded and idempotent, including expiry.
-- Electron enables WAL, foreign keys, and a busy timeout. The web driver serializes writes and
-  uses the Web Locks API to prevent a second tab from overwriting the IndexedDB snapshot.
+- Electron enables WAL, foreign keys, and a busy timeout. The web driver serializes writes
+  within a tab and flushes inside the transaction; multiple tabs share one IndexedDB database
+  without a cross-tab writer lock.
 - SQLite backups in Electron use `better-sqlite3`'s online backup API and SHA-256 sidecar
   metadata. Web and Android store automatic snapshots in a dedicated IndexedDB store or
   app-private files and use the system share sheet for user-controlled copies.
@@ -157,8 +158,9 @@ invalidate the verified artifact toolchain.
    extend an attempt; server-authoritative time is a future concern.
 3. **No at-rest encryption.** Accounts, tests, and results are stored in plain SQLite on the
    device. OS full-disk encryption is the current mitigation.
-4. **PWA multi-tab fallback.** Web Locks is the supported single-writer mechanism. Older
-   browsers without it can race two tabs; use one tab.
+4. **PWA multiple tabs.** Multiple tabs share one IndexedDB database and there is no
+   cross-tab writer lock; concurrent tabs can overwrite newer state (last writer wins). Use
+   one tab per profile when state consistency matters.
 5. **Content rendering.** Markdown/KaTeX paths are sanitized/limited, but the full WCAG and
    malicious-content matrix (very large images, zoom, complex math) is not exhaustively
    fuzzed.
