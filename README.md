@@ -120,6 +120,9 @@ Cloud sync → Supabase `profile_backups` (per-username SQLite snapshots)
 Daily Quiz → Supabase `daily_quizzes` (published payloads) → validated local cache
 ```
 
+The cloud backend can later move to self-hosted Docker Postgres using the runbook in
+[`docs/CLOUD-MIGRATION.md`](docs/CLOUD-MIGRATION.md).
+
 The renderer never executes SQL directly. Imported definitions are validated with Zod,
 hashed, and stored as immutable versions. Attempts snapshot question content and scoring
 inputs so later imports cannot rewrite historical results. See
@@ -281,6 +284,7 @@ Exact checksums, installation notes, and per-target verification evidence are in
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — runtime shape, layering, schema, decisions
 - [`docs/IMPORT-FORMAT.md`](docs/IMPORT-FORMAT.md) — JSON test format and validation rules
 - [`docs/DAILY-QUIZ.md`](docs/DAILY-QUIZ.md) — Daily Quiz upload API, payload format, and generator prompt
+- [`docs/CLOUD-MIGRATION.md`](docs/CLOUD-MIGRATION.md) — future migration from Supabase to self-hosted Docker Postgres
 - [`docs/BUILD.md`](docs/BUILD.md) — Windows/Linux/Android/PWA build and smoke instructions
 - [`docs/TESTING.md`](docs/TESTING.md) — test matrix, E2E, performance, platform smoke evidence
 - [`docs/SECURITY.md`](docs/SECURITY.md) — threat model, controls, audit, residual risk

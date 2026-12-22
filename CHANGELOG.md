@@ -21,6 +21,9 @@ All notable changes to ExamForge are recorded here. This project follows semanti
 - Test library exam sections (`ASRB Prelims`, `ASRB Mains`, `NET English`) stored as
   library metadata on `tests.exam` (schema v6), with exam filters, per-card assignment from
   the action menu, and propagation through shared profile snapshots.
+- Future cloud migration runbook in `docs/CLOUD-MIGRATION.md`, indexed from `README.md`,
+  covering Supabase export, Docker Postgres restore, roles/RLS, upload-service replacement,
+  cutover, rollback, and backups.
 - Import all tests from a searched username in one snapshot fetch. The bulk import skips
   tests the current profile already imported, counts invalid shared definitions, and gives
   incoming tests with a conflicting source ID a unique local test ID.
