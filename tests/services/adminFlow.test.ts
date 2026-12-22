@@ -111,6 +111,37 @@ describe('admin accounts', () => {
     await driver.close();
   });
 
+  it('deletes non-primary users and bulk publishes tests into one exam library', async () => {
+    const { driver, services, alice, bob } = await setup();
+    const general = await services.testLibrary.import(readSampleText('general'), alice.id);
+    const technical = await services.testLibrary.import(readSampleText('technical'), alice.id);
+    const section = await services.admin.createExamSection(alice.id, { title: 'SSC CGL' });
+
+    await services.admin.publishCatalogEntries(alice.id, {
+      testIds: [general.testId, technical.testId],
+      examSectionId: section.id,
+    });
+    const published = await services.testLibrary.listExamLibrary(section.id);
+    expect(published).toHaveLength(2);
+
+    await expect(services.admin.deleteProfile(bob.id, bob.id)).rejects.toThrow(
+      /admin access required/i,
+    );
+    await expect(services.admin.deleteProfile(alice.id, alice.id)).rejects.toThrow(
+      /cannot delete your own account/i,
+    );
+    await expect(services.admin.deleteProfile(alice.id, bob.id)).resolves.toBeUndefined();
+    expect(await services.auth.getUser(bob.id)).toBeNull();
+    expect((await services.admin.listProfiles(alice.id)).total).toBe(2);
+
+    const audit = await driver.query<{ count: number }>(
+      `select count(*)::int as count from public.admin_audit_log where action = 'delete_profile'`,
+    );
+    expect(audit.rows[0]?.count).toBe(1);
+
+    await driver.close();
+  });
+
   it('makes the first promoted admin primary when none exists', async () => {
     const driver = await createMemoryDriver();
     const services = await createAppServices(driver);

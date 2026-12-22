@@ -1,5 +1,15 @@
 import { useState, type FormEvent } from 'react';
-import { Archive, Library, Plus, Search, ShieldCheck, Upload, UserRound, Users } from 'lucide-react';
+import {
+  Archive,
+  Library,
+  Plus,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Upload,
+  UserRound,
+  Users,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { useServices } from '@/app/ServicesProvider';
 import {
@@ -16,7 +26,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState, ErrorPanel, PageHeader } from '@/components/ui/feedback';
-import { Input, Label, Select } from '@/components/ui/input';
+import { Checkbox, Input, Label, Select } from '@/components/ui/input';
 import { PageLoading, Spinner } from '@/components/ui/spinner';
 import {
   Table,
@@ -45,10 +55,13 @@ export function AdminPage() {
   const [roleFilter, setRoleFilter] = useState<UserRole | 'all'>('all');
   const [target, setTarget] = useState<RoleChangeTarget | null>(null);
   const [changing, setChanging] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<AdminProfileSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [newLibraryTitle, setNewLibraryTitle] = useState('');
   const [newLibraryCode, setNewLibraryCode] = useState('');
   const [creatingLibrary, setCreatingLibrary] = useState(false);
-  const [publishTestId, setPublishTestId] = useState('');
+  const [publishSearch, setPublishSearch] = useState('');
+  const [selectedPublishIds, setSelectedPublishIds] = useState<Set<string>>(new Set());
   const [publishSectionId, setPublishSectionId] = useState('');
   const [publishing, setPublishing] = useState(false);
   const [unpublishingId, setUnpublishingId] = useState<string | null>(null);
@@ -69,6 +82,21 @@ export function AdminPage() {
     },
     [user.id],
   );
+
+  const publishTests =
+    catalog.state.status === 'success'
+      ? catalog.state.data.tests.filter((test) => {
+          const term = publishSearch.trim().toLowerCase();
+          if (!term) return true;
+          return (
+            test.title.toLowerCase().includes(term) ||
+            test.sourceId.toLowerCase().includes(term) ||
+            test.subject.toLowerCase().includes(term)
+          );
+        })
+      : [];
+  const allPublishSelected =
+    publishTests.length > 0 && publishTests.every((test) => selectedPublishIds.has(test.id));
 
   function submitSearch(event: FormEvent) {
     event.preventDefault();
@@ -94,21 +122,60 @@ export function AdminPage() {
     }
   }
 
-  async function publishToCatalog(event: FormEvent) {
-    event.preventDefault();
-    if (!publishTestId || !publishSectionId) return;
+  async function publishSelectedTests() {
+    if (selectedPublishIds.size === 0 || !publishSectionId) return;
+    const testIds = [...selectedPublishIds];
     setPublishing(true);
     try {
-      await admin.publishCatalogEntry(user.id, {
-        testId: publishTestId,
+      await admin.publishCatalogEntries(user.id, {
+        testIds,
         examSectionId: publishSectionId,
       });
-      toast.success('Test published to the Exam Library.');
+      toast.success(
+        `Published ${testIds.length} test${testIds.length === 1 ? '' : 's'} to the Exam Library.`,
+      );
+      setSelectedPublishIds(new Set());
       catalog.reload();
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
       setPublishing(false);
+    }
+  }
+
+  function togglePublishTest(testId: string) {
+    setSelectedPublishIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(testId)) next.delete(testId);
+      else next.add(testId);
+      return next;
+    });
+  }
+
+  function toggleAllPublishTests(testIds: string[]) {
+    setSelectedPublishIds((previous) => {
+      const next = new Set(previous);
+      const allSelected = testIds.length > 0 && testIds.every((id) => next.has(id));
+      for (const id of testIds) {
+        if (allSelected) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  }
+
+  async function confirmDeleteProfile() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await admin.deleteProfile(user.id, deleteTarget.id);
+      toast.success(`Deleted ${deleteTarget.username}.`);
+      setDeleteTarget(null);
+      reload();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -262,30 +329,42 @@ export function AdminPage() {
                             {formatDate(profile.createdAt)}
                           </TableCell>
                           <TableCell className="text-right">
-                            {canPromote ? (
-                              <Button
-                                size="sm"
-                                onClick={() => setTarget({ profile, nextRole: 'admin' })}
-                              >
-                                Promote to admin
-                              </Button>
-                            ) : canDemote ? (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => setTarget({ profile, nextRole: 'student' })}
-                              >
-                                Demote to student
-                              </Button>
-                            ) : (
-                              <Button size="sm" variant="outline" disabled>
-                                {profile.isPrimaryAdmin
-                                  ? 'Protected'
-                                  : isSelf
-                                    ? 'Current account'
-                                    : 'No action'}
-                              </Button>
-                            )}
+                            <div className="flex flex-wrap justify-end gap-2">
+                              {canPromote ? (
+                                <Button
+                                  size="sm"
+                                  onClick={() => setTarget({ profile, nextRole: 'admin' })}
+                                >
+                                  Promote to admin
+                                </Button>
+                              ) : canDemote ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setTarget({ profile, nextRole: 'student' })}
+                                >
+                                  Demote to student
+                                </Button>
+                              ) : (
+                                <Button size="sm" variant="outline" disabled>
+                                  {profile.isPrimaryAdmin
+                                    ? 'Protected'
+                                    : isSelf
+                                      ? 'Current account'
+                                      : 'No action'}
+                                </Button>
+                              )}
+                              {!isSelf && !profile.isPrimaryAdmin ? (
+                                <Button
+                                  size="sm"
+                                  variant="destructive"
+                                  onClick={() => setDeleteTarget(profile)}
+                                >
+                                  <Trash2 />
+                                  Delete
+                                </Button>
+                              ) : null}
+                            </div>
                           </TableCell>
                         </TableRow>
                       );
@@ -377,21 +456,15 @@ export function AdminPage() {
           ) : null}
           {catalog.state.status === 'success' ? (
             <>
-              <form className="flex flex-wrap items-end gap-3" onSubmit={publishToCatalog}>
-                <div className="min-w-[280px] flex-1 space-y-1.5">
-                  <Label htmlFor="publish-test">Test</Label>
-                  <Select
-                    id="publish-test"
-                    value={publishTestId}
-                    onChange={(event) => setPublishTestId(event.target.value)}
-                  >
-                    <option value="">Choose a test</option>
-                    {catalog.state.data.tests.map((test) => (
-                      <option key={test.id} value={test.id}>
-                        {test.title} ({test.sourceId}) v{test.latestVersion}
-                      </option>
-                    ))}
-                  </Select>
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="min-w-[240px] flex-1 space-y-1.5">
+                  <Label htmlFor="publish-test-search">Filter tests</Label>
+                  <Input
+                    id="publish-test-search"
+                    value={publishSearch}
+                    onChange={(event) => setPublishSearch(event.target.value)}
+                    placeholder="Search title, source id, or subject"
+                  />
                 </div>
                 <div className="min-w-[200px] space-y-1.5">
                   <Label htmlFor="publish-section">Exam library</Label>
@@ -409,13 +482,60 @@ export function AdminPage() {
                   </Select>
                 </div>
                 <Button
-                  type="submit"
-                  disabled={publishing || !publishTestId || !publishSectionId}
+                  type="button"
+                  onClick={() => void publishSelectedTests()}
+                  disabled={publishing || selectedPublishIds.size === 0 || !publishSectionId}
                 >
                   {publishing ? <Spinner /> : <Upload />}
-                  Publish
+                  Publish selected ({selectedPublishIds.size})
                 </Button>
-              </form>
+              </div>
+
+              {publishTests.length > 0 ? (
+                <div className="max-h-80 overflow-y-auto rounded-lg border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-10">
+                          <Checkbox
+                            checked={allPublishSelected}
+                            onChange={() =>
+                              toggleAllPublishTests(publishTests.map((test) => test.id))
+                            }
+                            aria-label="Select all tests"
+                          />
+                        </TableHead>
+                        <TableHead>Test</TableHead>
+                        <TableHead>Subject</TableHead>
+                        <TableHead>Version</TableHead>
+                        <TableHead>Questions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {publishTests.map((test) => (
+                        <TableRow key={test.id}>
+                          <TableCell>
+                            <Checkbox
+                              checked={selectedPublishIds.has(test.id)}
+                              onChange={() => togglePublishTest(test.id)}
+                              aria-label={`Select ${test.title}`}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <p className="font-medium">{test.title}</p>
+                            <p className="text-xs text-muted-foreground">{test.sourceId}</p>
+                          </TableCell>
+                          <TableCell>{test.subject}</TableCell>
+                          <TableCell>v{test.latestVersion}</TableCell>
+                          <TableCell>{test.totalQuestions}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">No tests match this filter.</p>
+              )}
 
               {catalog.state.data.entries.length > 0 ? (
                 <Table>
@@ -509,6 +629,37 @@ export function AdminPage() {
             >
               {changing ? <Spinner /> : null}
               {target?.nextRole === 'admin' ? 'Promote' : 'Demote'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this user?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget?.username ?? 'This profile'} will be removed from the application. Its
+              username and email are freed, credentials are cleared, and historical attempts remain
+              in the database.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmDeleteProfile();
+              }}
+              disabled={deleting}
+            >
+              {deleting ? <Spinner /> : null}
+              Delete user
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

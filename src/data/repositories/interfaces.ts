@@ -241,6 +241,7 @@ export interface LeaderboardRepository {
 export interface AdminRepository {
   listProfiles(actorId: string, query?: AdminProfileQuery): Promise<AdminProfilePage>;
   setRole(actorId: string, profileId: string, role: UserRole): Promise<AdminProfileSummary>;
+  deleteProfile(actorId: string, profileId: string): Promise<void>;
   createExamSection(
     actorId: string,
     input: { title: string; id?: string | null; sortOrder?: number | null },
@@ -253,6 +254,10 @@ export interface AdminRepository {
   publishCatalogEntry(
     actorId: string,
     input: { testId: string; examSectionId: string; testVersionId?: string | null },
+  ): Promise<void>;
+  publishCatalogEntries(
+    actorId: string,
+    input: { testIds: string[]; examSectionId: string },
   ): Promise<void>;
   unpublishCatalogEntry(actorId: string, entryId: string): Promise<void>;
 }

@@ -111,6 +111,13 @@ export class SupabaseAdminRepository implements AdminRepository {
     return mapAdminProfile(row);
   }
 
+  async deleteProfile(actorId: string, profileId: string): Promise<void> {
+    await this.rpc.rpc('app_admin_delete_profile', {
+      p_actor_id: actorId,
+      p_profile_id: profileId,
+    });
+  }
+
   async createExamSection(
     actorId: string,
     input: { title: string; id?: string | null; sortOrder?: number | null },
@@ -162,6 +169,17 @@ export class SupabaseAdminRepository implements AdminRepository {
       p_test_id: input.testId,
       p_exam_section_id: input.examSectionId,
       p_test_version_id: input.testVersionId ?? null,
+    });
+  }
+
+  async publishCatalogEntries(
+    actorId: string,
+    input: { testIds: string[]; examSectionId: string },
+  ): Promise<void> {
+    await this.rpc.rpc('app_admin_publish_catalog_entries', {
+      p_actor_id: actorId,
+      p_test_ids: input.testIds,
+      p_exam_section_id: input.examSectionId,
     });
   }
 

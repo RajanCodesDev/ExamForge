@@ -20,6 +20,10 @@ export class AdminService {
     return this.admin.setRole(actorId, profileId, role);
   }
 
+  async deleteProfile(actorId: string, profileId: string): Promise<void> {
+    return this.admin.deleteProfile(actorId, profileId);
+  }
+
   async promoteToAdmin(actorId: string, profileId: string): Promise<AdminProfileSummary> {
     return this.setRole(actorId, profileId, 'admin');
   }
@@ -51,6 +55,13 @@ export class AdminService {
     input: { testId: string; examSectionId: string; testVersionId?: string | null },
   ): Promise<void> {
     return this.admin.publishCatalogEntry(actorId, input);
+  }
+
+  async publishCatalogEntries(
+    actorId: string,
+    input: { testIds: string[]; examSectionId: string },
+  ): Promise<void> {
+    return this.admin.publishCatalogEntries(actorId, input);
   }
 
   async unpublishCatalogEntry(actorId: string, entryId: string): Promise<void> {
