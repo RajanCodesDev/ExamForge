@@ -44,7 +44,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      let list: User[] = [];
+      let list: User[];
       try {
         list = await auth.listProfiles();
       } catch {
