@@ -6,6 +6,17 @@ export interface CloudSyncConfig {
   anonKey: string;
 }
 
+export interface SharedTest {
+  id: string;
+  ownerUsername: string;
+  title: string;
+  subject: string;
+  category: string;
+  difficulty: string;
+  durationSeconds: number;
+  definition: unknown;
+  createdAt: string;
+}
 export interface CloudSyncStatus {
   configured: boolean;
   signedIn: boolean;
@@ -88,6 +99,54 @@ export class CloudSyncService {
   async signOut(): Promise<void> {
     if (!this.client) return;
     await this.client.auth.signOut();
+  }
+
+  async publishTest(ownerUsername: string, definitionJson: string): Promise<void> {
+    if (!this.client) throw new Error('Cloud sync is not configured');
+    const { data: sessionData } = await this.client.auth.getSession();
+    const user = sessionData.session?.user;
+    if (!user) throw new Error('Sign in to cloud sync first');
+    let definition: any;
+    try {
+      definition = JSON.parse(definitionJson);
+    } catch {
+      throw new Error('Invalid test definition');
+    }
+    const { error } = await this.client.from('shared_tests').insert({
+      owner_id: user.id,
+      owner_username: ownerUsername,
+      title: String(definition.title ?? 'Untitled test'),
+      subject: String(definition.subject ?? ''),
+      category: String(definition.category ?? ''),
+      difficulty: String(definition.difficulty ?? ''),
+      duration_seconds: Number(definition.durationSeconds ?? definition.duration ?? 0),
+      definition,
+    });
+    if (error) throw error;
+  }
+
+  async searchTestsByUsername(username: string): Promise<SharedTest[]> {
+    if (!this.client) throw new Error('Cloud sync is not configured');
+    const trimmed = username.trim();
+    if (!trimmed) return [];
+    const { data, error } = await this.client
+      .from('shared_tests')
+      .select('id, owner_username, title, subject, category, difficulty, duration_seconds, definition, created_at')
+      .ilike('owner_username', trimmed)
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (error) throw error;
+    return (data ?? []).map((row: any) => ({
+      id: row.id,
+      ownerUsername: row.owner_username,
+      title: row.title,
+      subject: row.subject ?? '',
+      category: row.category ?? '',
+      difficulty: row.difficulty ?? '',
+      durationSeconds: Number(row.duration_seconds ?? 0),
+      definition: row.definition,
+      createdAt: row.created_at,
+    }));
   }
 
   private lastSyncKey(userId: string): string {

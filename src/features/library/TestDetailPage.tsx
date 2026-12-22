@@ -7,6 +7,7 @@ import {
   Clock,
   Download,
   FileText,
+  Globe,
   History,
   PlayCircle,
   type LucideIcon,
@@ -40,7 +41,7 @@ import { useCurrentUser } from '@/stores/auth';
 export function TestDetailPage() {
   const { testId } = useParams<{ testId: string }>();
   const user = useCurrentUser();
-  const { testLibrary, exam } = useServices();
+  const { testLibrary, exam, cloudSync } = useServices();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
 
@@ -100,6 +101,16 @@ export function TestDetailPage() {
     }
   }
 
+  async function handleShareGlobally() {
+    if (!testId) return;
+    try {
+      const exported = await testLibrary.exportDefinition(user.id, testId);
+      await cloudSync.publishTest(user.username, exported.json);
+      toast.success('Test shared to global library.');
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
   if (state.status === 'loading') {
     return <PageLoading label="Loading test details…" />;
   }
@@ -142,6 +153,10 @@ export function TestDetailPage() {
           description={detail.description || 'No description was provided for this test.'}
           actions={
             <>
+              <Button variant="outline" onClick={() => void handleShareGlobally()}>
+                <Globe />
+                Share globally
+              </Button>
               <Button variant="outline" onClick={() => void handleExport()}>
                 <Download />
                 Export JSON

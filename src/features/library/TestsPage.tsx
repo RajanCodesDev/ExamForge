@@ -3,7 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   BookOpenCheck,
   Clock,
+  Download,
   FileText,
+  Globe,
   Library,
   PlayCircle,
   Search,
@@ -133,7 +135,7 @@ function TestGrid({
 
 export function TestsPage() {
   const user = useCurrentUser();
-  const { testLibrary, exam } = useServices();
+  const { testLibrary, exam, cloudSync } = useServices();
   const navigate = useNavigate();
   const { state, reload } = useAsync(
     async () => {
@@ -154,6 +156,10 @@ export function TestsPage() {
   const [difficulty, setDifficulty] = useState('all');
   const [showArchived, setShowArchived] = useState(false);
   const [startingId, setStartingId] = useState<string | null>(null);
+  const [globalUsername, setGlobalUsername] = useState('');
+  const [globalResults, setGlobalResults] = useState<any[]>([]);
+  const [globalBusy, setGlobalBusy] = useState(false);
+  const [importingGlobalId, setImportingGlobalId] = useState<string | null>(null);
 
   const data = state.status === 'success' ? state.data : null;
 
@@ -196,6 +202,32 @@ export function TestsPage() {
     } catch (error) {
       toast.error(errorMessage(error));
       setStartingId(null);
+    }
+  }
+
+  async function searchGlobalTests() {
+    setGlobalBusy(true);
+    try {
+      const results = await cloudSync.searchTestsByUsername(globalUsername);
+      setGlobalResults(results);
+      if (results.length === 0) toast.info('No global tests found for that username.');
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setGlobalBusy(false);
+    }
+  }
+
+  async function importGlobalTest(shared: any) {
+    setImportingGlobalId(shared.id);
+    try {
+      await testLibrary.import(JSON.stringify(shared.definition), user.id);
+      toast.success(`Imported "${shared.title}" into your library.`);
+      reload();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setImportingGlobalId(null);
     }
   }
 
@@ -352,6 +384,55 @@ export function TestsPage() {
           )}
         </>
       ) : null}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Globe className="size-4" />
+            Global tests
+          </CardTitle>
+          <CardDescription>
+            Search a unique username and import their shared tests into your library.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            <Input
+              value={globalUsername}
+              onChange={(event) => setGlobalUsername(event.target.value)}
+              placeholder="Username"
+              className="max-w-xs"
+            />
+            <Button variant="outline" onClick={() => void searchGlobalTests()} disabled={globalBusy || !globalUsername.trim()}>
+              {globalBusy ? <Spinner /> : <Search />}
+              Search
+            </Button>
+          </div>
+          {globalResults.length > 0 ? (
+            <div className="grid gap-3 md:grid-cols-2">
+              {globalResults.map((shared) => (
+                <Card key={shared.id} className="flex flex-col">
+                  <CardHeader className="flex-1">
+                    <CardTitle className="text-base leading-snug">{shared.title}</CardTitle>
+                    <CardDescription>
+                      by {shared.ownerUsername} · {shared.subject} · {shared.difficulty}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Button
+                      size="sm"
+                      onClick={() => void importGlobalTest(shared)}
+                      disabled={importingGlobalId === shared.id}
+                    >
+                      {importingGlobalId === shared.id ? <Spinner /> : <Download />}
+                      Add to my library
+                    </Button>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
     </div>
   );
 }
