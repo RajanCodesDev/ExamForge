@@ -33,15 +33,8 @@ export interface AppServices {
   dailyQuiz: DailyQuizService;
   analytics: AnalyticsService;
   leaderboard: LeaderboardService;
-  backup: {
-    exportDatabase(): Promise<{ location?: string; fileName: string; method: string }>;
-    createSnapshot(_label?: string): Promise<{ location?: string; fileName: string }>;
-    restoreDatabase(): Promise<{ restored: boolean }>;
-    restoreBytes(_bytes: Uint8Array): Promise<{ requiresReload: boolean }>;
-  };
   cloudSync: CloudSyncService;
   ai: AiService;
-  schemaVersion: number;
 }
 
 function toRpcClient(client: unknown): RpcClient {
@@ -85,20 +78,6 @@ export async function createAppServices(
       ? createCloudDailyQuizRemote()
       : options.dailyQuizRemote;
 
-  const backup = {
-    async exportDatabase() {
-      return { fileName: 'examforge-backup.json', method: 'download' };
-    },
-    async createSnapshot(_label?: string) {
-      return { fileName: 'examforge-snapshot.json' };
-    },
-    async restoreDatabase() {
-      return { restored: false };
-    },
-    async restoreBytes(_bytes: Uint8Array) {
-      return { requiresReload: false };
-    },
-  };
   return {
     rpc,
     driver: rpc,
@@ -108,8 +87,7 @@ export async function createAppServices(
     dailyQuiz: new DailyQuizService(dailyQuizzes, tests, users, dailyQuizRemote),
     analytics,
     leaderboard: new LeaderboardService(leaderboardRepository),
-    backup,
-    cloudSync: new CloudSyncService(),
+    cloudSync: new CloudSyncService(rpc),
     ai: new AiService(
       settings,
       users,
@@ -118,6 +96,5 @@ export async function createAppServices(
       analytics,
       options.aiTransport ?? createAiTransport(),
     ),
-    schemaVersion: 1,
   };
 }

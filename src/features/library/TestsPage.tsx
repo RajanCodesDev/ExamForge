@@ -327,7 +327,7 @@ function TestGrid({
 
 export function TestsPage() {
   const user = useCurrentUser();
-  const { testLibrary, exam, cloudSync, driver } = useServices();
+  const { testLibrary, exam, cloudSync } = useServices();
   const navigate = useNavigate();
   const { state, reload } = useAsync(
     async () => {
@@ -436,7 +436,6 @@ export function TestsPage() {
   async function assignExam(test: TestSummary, examName: ExamCategory | null) {
     try {
       await testLibrary.setExam(user.id, test.id, examName);
-      void cloudSync.pushProfileSnapshot(user.username, driver).catch(() => undefined);
       toast.success(
         examName
           ? `Moved "${test.title}" to ${examName}.`
@@ -454,7 +453,6 @@ export function TestsPage() {
     const { id, title } = deleteTarget;
     try {
       await testLibrary.deleteTest(user.id, id);
-      void cloudSync.pushProfileSnapshot(user.username, driver).catch(() => undefined);
       setSelectedIds((previous) => {
         const next = new Set(previous);
         next.delete(id);
@@ -476,7 +474,6 @@ export function TestsPage() {
     setDeleting(true);
     try {
       const deleted = await testLibrary.deleteTests(user.id, ids);
-      void cloudSync.pushProfileSnapshot(user.username, driver).catch(() => undefined);
       setSelectedIds(new Set());
       setBulkDeleteOpen(false);
       toast.success(`Deleted ${deleted} test${deleted === 1 ? '' : 's'} from your library.`);
@@ -529,9 +526,6 @@ export function TestsPage() {
         shared.tests.map((test) => ({ definition: test.definition, exam: test.exam })),
         user.id,
       );
-      if (result.imported > 0) {
-        void cloudSync.pushProfileSnapshot(user.username, driver).catch(() => undefined);
-      }
       if (result.failed > 0) {
         toast.error(
           `${result.failed} test${result.failed === 1 ? '' : 's'} could not be imported: ${

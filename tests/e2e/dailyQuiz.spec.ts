@@ -57,22 +57,6 @@ function quizRow(payload: DailyQuizSample, revision = 1): MockQuizRow {
 }
 
 async function mockCloud(page: Page, rows: MockQuizRow[]): Promise<void> {
-  await page.route(/\/rest\/v1\/profile_backups/, async (route) => {
-    if (route.request().method() === 'POST') {
-      await route.fulfill({ status: 201, contentType: 'application/json', body: '' });
-      return;
-    }
-    if (route.request().method() === 'GET') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: '[]',
-      });
-      return;
-    }
-    await route.fulfill({ status: 204, body: '' });
-  });
-
   await page.route(/\/rest\/v1\/daily_quizzes/, async (route) => {
     const request = route.request();
     if (request.method() !== 'GET') {

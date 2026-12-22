@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import {
   AlertTriangle,
   KeyRound,
@@ -28,7 +28,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { errorMessage } from '@/domain/errors';
 import type { AiKeyStatus, AiProviderConfig } from '@/domain/ai/types';
 import { useAsync } from '@/hooks/useAsync';
-import { detectRuntime } from '@/platform/createDriver';
+import { detectRuntime } from '@/platform/runtime';
 import { useCurrentUser } from '@/stores/auth';
 
 interface AiProviderCardProps {
@@ -60,7 +60,7 @@ export function AiProviderCard({ onChanged }: AiProviderCardProps) {
       <CardContent>
         {state.state.status === 'loading' ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Spinner /> Loading provider settings…
+            <Spinner /> Loading provider settingsâ€¦
           </div>
         ) : state.state.status === 'error' ? (
           <ErrorPanel message={state.state.message} onRetry={state.reload} />
@@ -258,7 +258,7 @@ function AiProviderForm({
             type="password"
             value={apiKey}
             onChange={(event) => setApiKey(event.target.value)}
-            placeholder={status.stored ? 'Paste a new key to replace the saved one' : 'sk-…'}
+            placeholder={status.stored ? 'Paste a new key to replace the saved one' : 'sk-â€¦'}
             autoComplete="off"
             spellCheck={false}
           />
@@ -297,7 +297,7 @@ function AiProviderForm({
         <p className="text-xs text-muted-foreground">
           {status.secure
             ? 'Desktop builds encrypt the key with the operating system credential store. The key is never shown again after saving.'
-            : 'Browser and Android builds keep the key in this browser profile’s local storage. Use a scoped, revocable key and remove it on shared devices.'}
+            : 'Browser and Android builds keep the key in this browser profileâ€™s local storage. Use a scoped, revocable key and remove it on shared devices.'}
         </p>
       </div>
     </div>

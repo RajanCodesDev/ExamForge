@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-import { buildProfileSnapshot } from './cloudSnapshot';
 import {
   account,
   dismissToasts,
@@ -33,31 +32,67 @@ test('imports all new tests from a searched profile, skips existing ones, and ke
     subject: 'Physics',
     category: 'Technical',
   });
-  const snapshot = await buildProfileSnapshot(sourceUser, [
-    { definition: sharedGeneral, exam: 'ASRB Prelims' },
-    { definition: sharedTechnical, exam: 'NET English' },
-  ]);
-  const snapshotRow = { snapshot, updated_at: new Date().toISOString() };
+  const sharedTests = [
+    {
+      id: sharedGeneral.id,
+      ownerUsername: sourceUser,
+      title: sharedGeneral.title,
+      description: sharedGeneral.description,
+      subject: sharedGeneral.subject,
+      category: sharedGeneral.category,
+      difficulty: sharedGeneral.difficulty,
+      exam: 'ASRB Prelims',
+      durationSeconds: sharedGeneral.durationSeconds,
+      questionCount: sharedGeneral.sections.reduce((sum, section) => sum + section.questions.length, 0),
+      totalMarks: sharedGeneral.totalMarks,
+      version: sharedGeneral.version,
+      tags: sharedGeneral.tags ?? [],
+      createdAt: new Date().toISOString(),
+      definition: sharedGeneral,
+    },
+    {
+      id: sharedTechnical.id,
+      ownerUsername: sourceUser,
+      title: sharedTechnical.title,
+      description: sharedTechnical.description,
+      subject: sharedTechnical.subject,
+      category: sharedTechnical.category,
+      difficulty: sharedTechnical.difficulty,
+      exam: 'NET English',
+      durationSeconds: sharedTechnical.durationSeconds,
+      questionCount: sharedTechnical.sections.reduce((sum, section) => sum + section.questions.length, 0),
+      totalMarks: sharedTechnical.totalMarks,
+      version: sharedTechnical.version,
+      tags: sharedTechnical.tags ?? [],
+      createdAt: new Date().toISOString(),
+      definition: sharedTechnical,
+    },
+  ];
 
-  await page.route(/\/rest\/v1\/profile_backups/, async (route) => {
-    const request = route.request();
-    const url = new URL(request.url());
-    if (request.method() === 'GET') {
-      const filter = url.searchParams.get('username') ?? '';
-      const username = filter.replace(/^eq\./i, '').toLowerCase();
-      const rows = username === sourceUser ? [snapshotRow] : [];
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(rows),
-      });
-      return;
-    }
-    if (request.method() === 'POST') {
-      await route.fulfill({ status: 201, contentType: 'application/json', body: '' });
-      return;
-    }
-    await route.fulfill({ status: 204, body: '' });
+  await page.route(/\/rest\/v1\/rpc\/app_shared_test_search/, async (route) => {
+    const body = route.request().postDataJSON() as { p_username?: string };
+    const found = (body.p_username ?? '').trim().toLowerCase() === sourceUser;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(
+        found
+          ? {
+              ownerUsername: sourceUser,
+              tests: sharedTests.map(({ definition: _definition, ...summary }) => summary),
+            }
+          : null,
+      ),
+    });
+  });
+  await page.route(/\/rest\/v1\/rpc\/app_shared_tests_collection/, async (route) => {
+    const body = route.request().postDataJSON() as { p_username?: string };
+    const found = (body.p_username ?? '').trim().toLowerCase() === sourceUser;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(found ? { ownerUsername: sourceUser, tests: sharedTests } : null),
+    });
   });
 
   const importer = account('e2e.library.importall');
@@ -108,14 +143,6 @@ test('assigns exams, filters, deletes from a card menu, and bulk deletes via lon
   const third = makeDefinition({
     id: 'e2e-library-third',
     title: 'Library Exam Paper Three',
-  });
-
-  await page.route(/\/rest\/v1\/profile_backups/, async (route) => {
-    if (route.request().method() === 'POST') {
-      await route.fulfill({ status: 201, contentType: 'application/json', body: '' });
-      return;
-    }
-    await route.fulfill({ status: 204, body: '' });
   });
 
   await register(page, account('e2e.library.features'));

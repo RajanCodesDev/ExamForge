@@ -4,7 +4,6 @@ import { Toaster } from 'sonner';
 import { Compass } from 'lucide-react';
 import { AuthBootstrap } from '@/app/AuthBootstrap';
 import { NativeLifecycle } from '@/app/NativeLifecycle';
-// ProfileCloudSync removed
 import { ServiceWorkerUpdateNotice } from '@/app/ServiceWorkerUpdateNotice';
 import { ServicesProvider } from '@/app/ServicesProvider';
 import { ThemeManager } from '@/app/ThemeManager';

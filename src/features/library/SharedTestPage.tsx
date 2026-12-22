@@ -25,7 +25,7 @@ import { useCurrentUser } from '@/stores/auth';
 export function SharedTestPage() {
   const { username = '', testId = '' } = useParams<{ username: string; testId: string }>();
   const user = useCurrentUser();
-  const { testLibrary, cloudSync, driver } = useServices();
+  const { testLibrary, cloudSync } = useServices();
   const navigate = useNavigate();
   const [importing, setImporting] = useState(false);
 
@@ -51,7 +51,6 @@ export function SharedTestPage() {
           'import_validation',
         );
       }
-      void cloudSync.pushProfileSnapshot(user.username, driver).catch(() => undefined);
       toast.success(
         result.skipped > 0
           ? `"${shared.title}" is ready in your library.`

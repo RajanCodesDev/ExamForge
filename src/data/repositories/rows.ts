@@ -1,5 +1,3 @@
-import type { SqlValue } from '@/data/driver';
-
 export function parseJson<T>(raw: unknown, fallback: T): T {
   if (raw === null || raw === undefined) return fallback;
   if (typeof raw === 'string') {
@@ -49,5 +47,3 @@ export function nullableString(value: unknown): string | null {
 export function likeTerm(term: string): string {
   return `%${term.replace(/[%_]/g, (match) => `\\${match}`)}%`;
 }
-
-export type Params = SqlValue[];

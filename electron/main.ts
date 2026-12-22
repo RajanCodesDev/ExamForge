@@ -1,7 +1,6 @@
 import path from 'node:path';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { access, copyFile, mkdir, open, readFile, readdir, rename, rm, unlink, writeFile } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import {
   app,
   BrowserWindow,
@@ -10,12 +9,7 @@ import {
   net,
   safeStorage,
   shell,
-  type OpenDialogOptions,
-  type SaveDialogOptions,
 } from 'electron';
-import Database from 'better-sqlite3';
-import { migrate } from '../src/data/sqlite/migrate';
-import type { ExecResult, SqlStatement, SqlValue } from '../src/data/driver';
 import { aiApiKeySchema, aiCompletionRequestSchema, firstZodMessage } from '../src/domain/ai/settings';
 import {
   assertProviderResponseSize,
@@ -25,7 +19,6 @@ import {
   parseProviderPayload,
   providerErrorMessage,
 } from '../src/domain/ai/provider';
-import { BetterSqliteDriver } from './betterSqliteDriver';
 import { IPC_CHANNELS } from './channels';
 
 const isDev = Boolean(process.env.VITE_DEV_SERVER_URL);
@@ -33,76 +26,10 @@ const devUrl = process.env.VITE_DEV_SERVER_URL;
 // esbuild outputs CommonJS, so __dirname is available at runtime.
 const __dirnameCjs = __dirname;
 
-// Packaged smoke tests and portable diagnostics can isolate their database without
-// touching the normal per-user application data directory.
 const userDataOverride = process.env.EXAMFORGE_USER_DATA;
 if (userDataOverride) app.setPath('userData', path.resolve(userDataOverride));
 
 let mainWindow: BrowserWindow | null = null;
-let database: Database.Database | null = null;
-let driver: BetterSqliteDriver | null = null;
-
-function databasePath(): string {
-  return path.join(app.getPath('userData'), 'examforge.sqlite');
-}
-
-function backupDirectory(): string {
-  return path.join(app.getPath('documents'), 'ExamForge', 'Backups');
-}
-
-function backupStamp(): string {
-  return new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-}
-
-async function createSnapshot(type: 'periodic' | 'daily' | 'recovery' | 'post-operation') {
-  if (!database) throw new Error('Database is not ready');
-  const directory = backupDirectory();
-  await mkdir(directory, { recursive: true });
-  const prefix = `ExamForge_Backup_${backupStamp()}_${type}`;
-  let destination = path.join(directory, `${prefix}.db`);
-  let suffix = 1;
-  while (true) {
-    try {
-      await access(destination);
-      destination = path.join(directory, `${prefix}_${suffix++}.db`);
-    } catch {
-      break;
-    }
-  }
-  await database.backup(destination);
-  const backupBytes = await readFile(destination);
-  const checksum = createHash('sha256').update(backupBytes).digest('hex');
-  const migration = database
-    .prepare('SELECT MAX(version) AS version FROM schema_migrations')
-    .get() as { version?: number } | undefined;
-  await writeFile(
-    `${destination}.json`,
-    `${JSON.stringify({
-      format: 'examforge-backup',
-      formatVersion: '1.0',
-      backupType: type,
-      createdAt: new Date().toISOString(),
-      application: { name: 'ExamForge', version: app.getVersion() },
-      schemaVersion: migration?.version ?? 0,
-      checksum: { algorithm: 'sha256', value: checksum },
-      databaseFile: path.basename(destination),
-    }, null, 2)}\n`,
-    'utf8',
-  );
-
-  if (type === 'periodic' || type === 'daily') {
-    const files = (await readdir(directory))
-      .filter((file) => file.endsWith(`_${type}.db`) || file.includes(`_${type}_`))
-      .sort()
-      .reverse();
-    const keep = type === 'periodic' ? 10 : 5;
-    for (const file of files.slice(keep)) {
-      await unlink(path.join(directory, file)).catch(() => undefined);
-      await unlink(path.join(directory, `${file}.json`)).catch(() => undefined);
-    }
-  }
-  return { path: destination, backupType: type };
-}
 
 function aiKeyFilePath(): string {
   return path.join(app.getPath('userData'), 'ai-credentials.bin');
@@ -182,155 +109,7 @@ function assertTrustedSender(event: Electron.IpcMainInvokeEvent): void {
   }
 }
 
-function assertParams(params: unknown): asserts params is SqlValue[] | undefined {
-  if (params === undefined) return;
-  if (!Array.isArray(params)) throw new Error('SQL params must be an array');
-  for (const value of params) {
-    const valid =
-      value === null ||
-      typeof value === 'string' ||
-      typeof value === 'number' ||
-      value instanceof Uint8Array;
-    if (!valid) throw new Error('Unsupported SQL parameter type');
-  }
-}
-
-const ALLOWED_SQL =
-  /^\s*(?:SELECT|WITH|INSERT\s+INTO|UPDATE|DELETE\s+FROM|CREATE\s+(?:UNIQUE\s+)?(?:TABLE|INDEX|VIEW|TRIGGER))\b/i;
-const FORBIDDEN_SQL = /\b(?:ATTACH|DETACH|PRAGMA|VACUUM|DROP|ALTER|LOAD_EXTENSION)\b/i;
-
-/**
- * The renderer owns repositories and therefore sends SQL over IPC. Prepared statements
- * already prevent stacked statements; this allowlist additionally blocks schema/file
- * escape hatches that the application never needs. The local device owner can still open
- * the database directly, so this is defense in depth, not a tamper-proof boundary.
- */
-function assertSqlAllowed(sql: string): void {
-  if (!ALLOWED_SQL.test(sql) || FORBIDDEN_SQL.test(sql)) {
-    throw new Error('Rejected SQL statement outside the application allowlist');
-  }
-}
-
 function registerIpc(): void {
-  const activeDriver = driver;
-  if (!activeDriver) throw new Error('Database driver is not ready');
-
-  ipcMain.handle(IPC_CHANNELS.execute, async (event, sql: string, params?: SqlValue[]) => {
-    assertTrustedSender(event);
-    assertParams(params);
-    if (typeof sql !== 'string') throw new Error('SQL must be a string');
-    assertSqlAllowed(sql);
-    return activeDriver.execute(sql, params);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.select, async (event, sql: string, params?: SqlValue[]) => {
-    assertTrustedSender(event);
-    assertParams(params);
-    if (typeof sql !== 'string') throw new Error('SQL must be a string');
-    assertSqlAllowed(sql);
-    return activeDriver.select(sql, params);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.transaction, async (event, statements: SqlStatement[]) => {
-    assertTrustedSender(event);
-    if (!Array.isArray(statements)) throw new Error('Statements must be an array');
-    for (const statement of statements) {
-      if (typeof statement?.sql !== 'string') throw new Error('Statement SQL must be a string');
-      assertParams(statement.params);
-      assertSqlAllowed(statement.sql);
-    }
-    return activeDriver.transaction(statements) as Promise<ExecResult[]>;
-  });
-
-  ipcMain.handle(IPC_CHANNELS.export, async (event) => {
-    assertTrustedSender(event);
-    const bytes = await activeDriver.exportDatabase();
-    return Array.from(bytes);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.info, async (event) => {
-    assertTrustedSender(event);
-    return { path: databasePath(), kind: 'better-sqlite3' as const };
-  });
-
-  ipcMain.handle(
-    IPC_CHANNELS.saveBackup,
-    async (event, suggestedName: string): Promise<{ saved: boolean; path?: string }> => {
-      assertTrustedSender(event);
-      if (!database) throw new Error('Database is not ready');
-      if (typeof suggestedName !== 'string') throw new Error('Backup name must be a string');
-      const options: SaveDialogOptions = {
-        title: 'Save ExamForge database backup',
-        defaultPath: path.basename(suggestedName),
-        filters: [{ name: 'SQLite database', extensions: ['sqlite', 'db'] }],
-      };
-      const result = mainWindow
-        ? await dialog.showSaveDialog(mainWindow, options)
-        : await dialog.showSaveDialog(options);
-      if (result.canceled || !result.filePath) return { saved: false };
-      await database.backup(result.filePath);
-      return { saved: true, path: result.filePath };
-    },
-  );
-
-  ipcMain.handle(
-    IPC_CHANNELS.snapshot,
-    async (
-      event,
-      type: 'periodic' | 'daily' | 'recovery' | 'post-operation',
-    ): Promise<{ path: string; backupType: string }> => {
-      assertTrustedSender(event);
-      if (!['periodic', 'daily', 'recovery', 'post-operation'].includes(type)) {
-        throw new Error('Invalid snapshot type');
-      }
-      return createSnapshot(type);
-    },
-  );
-
-  ipcMain.handle(
-    IPC_CHANNELS.restoreBackup,
-    async (event): Promise<{ restored: boolean; path?: string }> => {
-      assertTrustedSender(event);
-      if (!database) throw new Error('Database is not ready');
-      const options: OpenDialogOptions = {
-        title: 'Restore ExamForge backup',
-        properties: ['openFile'],
-        filters: [{ name: 'SQLite backup', extensions: ['db', 'sqlite'] }],
-      };
-      const selected = mainWindow
-        ? await dialog.showOpenDialog(mainWindow, options)
-        : await dialog.showOpenDialog(options);
-      const source = selected.canceled ? undefined : selected.filePaths[0];
-      if (!source) return { restored: false };
-      const handle = await open(source, 'r');
-      const header = Buffer.alloc(16);
-      await handle.read(header, 0, header.length, 0);
-      await handle.close();
-      if (header.toString('ascii').startsWith('SQLite format 3') === false) {
-        throw new Error('The selected file is not a valid SQLite backup');
-      }
-      const check = new Database(source, { readonly: true });
-      try {
-        const integrity = check.pragma('integrity_check', { simple: true }) as string;
-        if (integrity !== 'ok') throw new Error('SQLite integrity check failed');
-      } finally {
-        check.close();
-      }
-      const recovery = await createSnapshot('recovery');
-      const target = databasePath();
-      const staged = `${target}.restore-${Date.now()}`;
-      await database.close();
-      database = null;
-      driver = null;
-      await copyFile(source, staged);
-      await rm(target, { force: true });
-      await rename(staged, target);
-      app.relaunch();
-      app.exit(0);
-      return { restored: true, path: recovery.path };
-    },
-  );
-
   ipcMain.handle(IPC_CHANNELS.aiKeyStatus, async (event) => {
     assertTrustedSender(event);
     return {
@@ -414,8 +193,7 @@ function createWindow(): void {
 
   mainWindow.once('ready-to-show', () => mainWindow?.show());
 
-  // The app needs no device permissions (camera, microphone, notifications, filesystem
-  // pickers beyond the explicit backup dialog) and embeds no webviews.
+  // The app needs no device permissions and embeds no webviews.
   mainWindow.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => {
     callback(false);
   });
@@ -440,19 +218,7 @@ function createWindow(): void {
   }
 }
 
-async function bootstrap(): Promise<void> {
-  const dbFile = databasePath();
-  database = new Database(dbFile);
-  database.pragma('journal_mode = WAL');
-  database.pragma('foreign_keys = ON');
-  database.pragma('busy_timeout = 5000');
-  driver = new BetterSqliteDriver(database);
-
-  const result = await migrate(driver);
-  if (result.appliedVersions.length > 0) {
-    console.info(`[examforge] applied migrations: ${result.appliedVersions.join(', ')}`);
-  }
-
+function bootstrap(): void {
   registerIpc();
   createWindow();
 }
@@ -468,14 +234,14 @@ if (!gotLock) {
     }
   });
 
-  app.whenReady().then(async () => {
+  app.whenReady().then(() => {
     try {
-      await bootstrap();
+      bootstrap();
     } catch (error) {
       console.error('[examforge] failed to start', error);
       dialog.showErrorBox(
         'ExamForge could not start',
-        error instanceof Error ? error.message : 'Unknown database error',
+        error instanceof Error ? error.message : 'Unknown startup error',
       );
       app.quit();
     }
@@ -487,9 +253,5 @@ if (!gotLock) {
 
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
-  });
-
-  app.on('before-quit', () => {
-    database?.close();
   });
 }

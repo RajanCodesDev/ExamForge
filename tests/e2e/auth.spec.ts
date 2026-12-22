@@ -10,21 +10,6 @@ import {
 } from './support';
 
 test.describe('profile accounts and authorization', () => {
-  // Keep cloud profile snapshots deterministic; these tests cover local account flows.
-  test.beforeEach(async ({ page }) => {
-    await page.route(/\/rest\/v1\/profile_backups/, async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
-        return;
-      }
-      if (route.request().method() === 'POST') {
-        await route.fulfill({ status: 201, contentType: 'application/json', body: '' });
-        return;
-      }
-      await route.fulfill({ status: 204, body: '' });
-    });
-  });
-
   test('creates isolated accounts without administrator provisioning', async ({ page }) => {
     const first = account('e2e.first');
     const second = account('e2e.second');

@@ -38,7 +38,7 @@ import { useCurrentUser, useAuthStore } from '@/stores/auth';
 
 export function ProfilePage() {
   const user = useCurrentUser();
-  const { analytics, auth, cloudSync } = useServices();
+  const { analytics, auth } = useServices();
   const navigate = useNavigate();
   const signOut = useAuthStore((state) => state.signOut);
   const { state, reload } = useAsync(async () => {
@@ -57,12 +57,7 @@ export function ProfilePage() {
   async function handleDeleteProfile() {
     setDeleting(true);
     try {
-      const removed = await auth.deleteProfile(user.id);
-      try {
-        await cloudSync.deleteProfileSnapshot(removed.username);
-      } catch {
-        // The cloud copy may already be gone or this device may be offline.
-      }
+      await auth.deleteProfile(user.id);
       toast.success('Profile deleted.');
       signOut();
       navigate('/login', { replace: true });

@@ -41,7 +41,7 @@ import { useCurrentUser } from '@/stores/auth';
 export function TestDetailPage() {
   const { testId } = useParams<{ testId: string }>();
   const user = useCurrentUser();
-  const { testLibrary, exam, cloudSync, driver } = useServices();
+  const { testLibrary, exam } = useServices();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -88,7 +88,6 @@ export function TestDetailPage() {
     setDeleting(true);
     try {
       await testLibrary.deleteTest(user.id, testId);
-      void cloudSync.pushProfileSnapshot(user.username, driver).catch(() => undefined);
       toast.success('Test deleted from your library.');
       navigate('/tests');
     } catch (error) {

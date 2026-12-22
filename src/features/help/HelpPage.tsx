@@ -103,7 +103,7 @@ const anchorLinks = [
   ['question-types', 'Question types'],
   ['marks-timing', 'Duration and marks'],
   ['result-export', 'Result export'],
-  ['backup-restore', 'Backup and restore'],
+  ['backup-restore', 'Cloud data'],
   ['data-locations', 'Data locations'],
 ] as const;
 
@@ -508,57 +508,29 @@ export function HelpPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <FolderLock className="size-4" /> Backup and restore
+                  <FolderLock className="size-4" /> Cloud data
                 </CardTitle>
                 <CardDescription>
-                  Automatic snapshots plus a portable file you can move between devices.
+                  All app data lives in Supabase Postgres; no local database snapshots are created.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 text-sm text-muted-foreground">
                 <p>
-                  ExamForge writes a checksummed JSON snapshot every 15 minutes while it is open,
-                  before a schema migration, before a restore, and after each submission or import.
-                  Names are timestamped and unique. The app keeps the latest 10 periodic snapshots
-                  and the latest 5 daily snapshots. Manual exports and recovery snapshots are never
-                  deleted automatically.
+                  Profiles, imported tests, immutable versions, attempts, answers, results, settings,
+                  and Daily Quiz pointers are stored directly in the cloud database. Changes are
+                  saved as you work, so there is no periodic snapshot job and no per-profile
+                  snapshot copy filling storage.
                 </p>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="rounded-lg border p-3">
-                    <p className="font-medium text-foreground">Windows</p>
-                    <p className="mt-1 text-xs">
-                      <code>Documents\ExamForge\Backups</code> by default; choose a custom folder in
-                      Settings.
-                    </p>
-                  </div>
-                  <div className="rounded-lg border p-3">
-                    <p className="font-medium text-foreground">Android</p>
-                    <p className="mt-1 text-xs">
-                      Automatic snapshots stay in app storage. Use Export backup to save through
-                      Android&apos;s document provider (SAF), and Import backup to restore a file.
-                    </p>
-                  </div>
-                  <div className="rounded-lg border p-3">
-                    <p className="font-medium text-foreground">PWA</p>
-                    <p className="mt-1 text-xs">
-                      Snapshots live in this origin&apos;s IndexedDB. Download a portable backup before
-                      clearing site data or changing origin.
-                    </p>
-                  </div>
-                </div>
                 <p>
-                  Restore validates the file format, schema version, checksum, and SQLite structure
-                  before staging anything. It first writes a recovery snapshot of the current data,
-                  then applies the restore in one transaction. A failed restore rolls back and leaves
-                  the current database untouched.
+                  Username test discovery reads the normalized tests and import links for that
+                  profile. It only lists active tests the profile imported; it does not write any
+                  snapshot rows.
                 </p>
                 <div className="rounded-lg border border-warning/40 bg-warning/10 p-3">
-                  <p className="font-medium text-foreground">Reinstall and device-loss limits</p>
+                  <p className="font-medium text-foreground">Personal result exports</p>
                   <p className="mt-1">
-                    Profile snapshots sync to the cloud while a profile is signed in, but
-                    uninstalling the Android app or clearing browser site data removes local
-                    storage. Keep a portable backup outside the app if you need to survive a
-                    reinstall, device reset, or loss. Backups contain salted password and PIN
-                    hashes, so store them as carefully as the database itself.
+                    Completed attempts can still be exported as JSON from the result page or history.
+                    Those exports are user-controlled files and never contain passwords or PINs.
                   </p>
                 </div>
               </CardContent>
@@ -575,42 +547,39 @@ export function HelpPage() {
               <CardContent className="space-y-4 text-sm text-muted-foreground">
                 <dl className="grid gap-3 sm:grid-cols-2">
                   <div className="rounded-lg border p-3">
-                    <dt className="font-medium text-foreground">Windows desktop</dt>
-                    <dd className="mt-1 break-all text-xs">
-                      Database: <code>%APPDATA%\examforge\examforge.sqlite</code>
-                      <br />
-                      Backups: <code>Documents\ExamForge\Backups</code> (custom folder supported)
+                    <dt className="font-medium text-foreground">Cloud database</dt>
+                    <dd className="mt-1 text-xs">
+                      Supabase Postgres is the single source of truth for profiles, tests, attempts,
+                      results, settings, and Daily Quiz data.
                     </dd>
                   </div>
                   <div className="rounded-lg border p-3">
-                    <dt className="font-medium text-foreground">Android</dt>
+                    <dt className="font-medium text-foreground">Device storage</dt>
                     <dd className="mt-1 text-xs">
-                      Database and snapshots in app-private IndexedDB, the same engine as the PWA.
-                      The system share sheet is used for explicit exports; the app does not request
-                      broad storage access.
-                    </dd>
-                  </div>
-                  <div className="rounded-lg border p-3">
-                    <dt className="font-medium text-foreground">PWA / browser</dt>
-                    <dd className="mt-1 text-xs">
-                      SQLite image and snapshots in this origin&apos;s IndexedDB. A different origin
-                      (localhost, 127.0.0.1, or a LAN IP) has a separate database.
+                      Only small device-local preferences (theme, AI provider key on web, and the
+                      current session reference) are kept in browser storage.
                     </dd>
                   </div>
                   <div className="rounded-lg border p-3">
                     <dt className="font-medium text-foreground">Network</dt>
                     <dd className="mt-1 text-xs">
-                      No telemetry. Profile snapshots sync to the embedded cloud database for
-                      cross-device access and username test discovery. Leaderboards rank results
-                      stored in the current database.
+                      No telemetry. Requests go to the embedded Supabase project for app data,
+                      Daily Quiz, and username test discovery, plus optional AI provider calls.
+                    </dd>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <dt className="font-medium text-foreground">Exports</dt>
+                    <dd className="mt-1 text-xs">
+                      Test definitions and completed results can be exported as JSON files chosen by
+                      you. No automatic backup files are written.
                     </dd>
                   </div>
                 </dl>
                 <Separator />
                 <p className="flex items-start gap-2">
                   <ShieldCheck className="mt-0.5 size-4 shrink-0" />
-                  Data is protected by the operating system account and app sandbox. Use device lock
-                  and disk encryption, and keep exported backups in a trusted location.
+                  Credentials are verified on the server; password and PIN hashes are never sent to
+                  the browser. Use device lock and disk encryption to protect your session.
                 </p>
               </CardContent>
             </Card>

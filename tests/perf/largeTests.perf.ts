@@ -1,9 +1,9 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+﻿import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { testDefinitionSchema, type TestDefinition } from '@/domain/test/schema';
 import { createAppServices, type AppServices } from '@/services';
-import { createMemoryDriver } from '../helpers/sqlite';
+import { createMemoryDriver } from '../helpers/pglite';
 import { readSample } from '../helpers/samples';
 
 interface Measurement {

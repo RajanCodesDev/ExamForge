@@ -18,7 +18,7 @@ import { PaperChoiceGroup } from './PaperChoice';
  */
 export function OnboardingPage() {
   const user = useCurrentUser();
-  const { auth, cloudSync, driver } = useServices();
+  const { auth } = useServices();
   const updateUser = useAuthStore((state) => state.updateUser);
   const navigate = useNavigate();
   const location = useLocation();
@@ -49,7 +49,6 @@ export function OnboardingPage() {
     try {
       const updated = await auth.setTargetPaper(user.id, paper);
       updateUser(updated);
-      void cloudSync.pushProfileSnapshot(updated.username, driver).catch(() => undefined);
       toast.success(`Target paper set to ${updated.targetPaper}.`);
       navigate(destination, { replace: true });
     } catch (caught) {
