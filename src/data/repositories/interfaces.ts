@@ -1,6 +1,9 @@
 import type { TargetPaper } from '@/domain/auth';
 import type { Difficulty, ExamCategory } from '@/domain/test/schema';
 import type {
+  AdminProfilePage,
+  AdminProfileQuery,
+  AdminProfileSummary,
   Attempt,
   AttemptHistoryItem,
   AttemptResultDetails,
@@ -231,4 +234,9 @@ export interface LeaderboardRow {
 
 export interface LeaderboardRepository {
   list(filter?: LeaderboardFilter): Promise<LeaderboardRow[]>;
+}
+
+export interface AdminRepository {
+  listProfiles(actorId: string, query?: AdminProfileQuery): Promise<AdminProfilePage>;
+  setRole(actorId: string, profileId: string, role: UserRole): Promise<AdminProfileSummary>;
 }

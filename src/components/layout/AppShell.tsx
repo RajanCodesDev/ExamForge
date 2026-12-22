@@ -12,6 +12,7 @@ import {
   Moon,
   Palette,
   Settings,
+  ShieldCheck,
   Sparkles,
   Sun,
   Trophy,
@@ -45,6 +46,8 @@ const primaryNav: NavItem[] = [
   { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
   { to: '/import', label: 'Import tests', icon: Upload },
 ];
+
+const adminNavItem: NavItem = { to: '/admin', label: 'Admin', icon: ShieldCheck };
 
 const secondaryNav: NavItem[] = [
   { to: '/profile', label: 'Profile', icon: UserRound },
@@ -128,7 +131,10 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
       <Brand />
       <Separator />
       <div className="flex-1 space-y-6 overflow-y-auto">
-        <NavList items={primaryNav} onNavigate={onNavigate} />
+        <NavList
+          items={user?.role === 'admin' ? [...primaryNav, adminNavItem] : primaryNav}
+          onNavigate={onNavigate}
+        />
         <div className="space-y-1">
           <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Account

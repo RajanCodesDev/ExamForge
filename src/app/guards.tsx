@@ -20,6 +20,17 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+export function RequireAdmin({ children }: { children: ReactNode }) {
+  const user = useAuthStore((state) => state.user);
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  if (user.role !== 'admin') {
+    return <Navigate to="/" replace />;
+  }
+  return <>{children}</>;
+}
+
 export function RedirectIfAuthed({ children }: { children: ReactNode }) {
   const user = useAuthStore((state) => state.user);
   if (user) {

@@ -1,6 +1,7 @@
 import type { RpcClient } from '@/data/rpcClient';
 import { PgliteRpcClient } from '@/data/pglite/rpcClient';
 import { SupabaseRpcClient } from '@/data/supabase/rpcClient';
+import { SupabaseAdminRepository } from '@/data/repositories/adminRepository';
 import { SupabaseAttemptRepository } from '@/data/repositories/attemptRepository';
 import { SupabaseDailyQuizRepository } from '@/data/repositories/dailyQuizRepository';
 import { SupabaseLeaderboardRepository } from '@/data/repositories/leaderboardRepository';
@@ -9,6 +10,7 @@ import { SupabaseTestRepository } from '@/data/repositories/testRepository';
 import { SupabaseUserRepository } from '@/data/repositories/userRepository';
 import type { AiTransport } from '@/domain/ai/types';
 import { createAiTransport } from '@/platform/aiTransport';
+import { AdminService } from './adminService';
 import { AiService } from './aiService';
 import { AnalyticsService } from './analyticsService';
 import { AuthService } from './authService';
@@ -34,6 +36,7 @@ export interface AppServices {
   analytics: AnalyticsService;
   leaderboard: LeaderboardService;
   cloudSync: CloudSyncService;
+  admin: AdminService;
   ai: AiService;
 }
 
@@ -71,6 +74,7 @@ export async function createAppServices(
   const leaderboardRepository = new SupabaseLeaderboardRepository(rpc);
   const settings = new SupabaseSettingsRepository(rpc);
   const dailyQuizzes = new SupabaseDailyQuizRepository(rpc);
+  const adminRepository = new SupabaseAdminRepository(rpc);
   const testLibrary = new TestService(tests, users);
   const analytics = new AnalyticsService(tests, attempts);
   const dailyQuizRemote =
@@ -88,6 +92,7 @@ export async function createAppServices(
     analytics,
     leaderboard: new LeaderboardService(leaderboardRepository),
     cloudSync: new CloudSyncService(rpc),
+    admin: new AdminService(adminRepository),
     ai: new AiService(
       settings,
       users,

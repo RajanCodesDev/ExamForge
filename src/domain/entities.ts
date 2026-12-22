@@ -33,6 +33,33 @@ export interface StoredUser extends User {
   pinHash: string | null;
 }
 
+export interface AdminProfileSummary {
+  id: string;
+  username: string;
+  email: string;
+  role: UserRole;
+  isPrimaryAdmin: boolean;
+  isPasswordless: boolean;
+  hasPin: boolean;
+  targetPaper: TargetPaper | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminProfilePage {
+  items: AdminProfileSummary[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface AdminProfileQuery {
+  search?: string;
+  role?: UserRole | 'all';
+  limit?: number;
+  offset?: number;
+}
+
 export type AttemptStatus = 'in_progress' | 'submitted' | 'abandoned';
 export type SubmissionReason = 'manual' | 'timer';
 

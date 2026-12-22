@@ -7,12 +7,15 @@ import { NativeLifecycle } from '@/app/NativeLifecycle';
 import { ServiceWorkerUpdateNotice } from '@/app/ServiceWorkerUpdateNotice';
 import { ServicesProvider } from '@/app/ServicesProvider';
 import { ThemeManager } from '@/app/ThemeManager';
-import { RedirectIfAuthed, RequireAuth } from '@/app/guards';
+import { RedirectIfAuthed, RequireAdmin, RequireAuth } from '@/app/guards';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/feedback';
 import { PageLoading } from '@/components/ui/spinner';
 
+const AdminPage = lazy(async () => ({
+  default: (await import('@/features/admin/AdminPage')).AdminPage,
+}));
 const AnalyticsPage = lazy(async () => ({
   default: (await import('@/features/analytics/AnalyticsPage')).AnalyticsPage,
 }));
@@ -158,6 +161,14 @@ export function App() {
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/analytics" element={<AnalyticsPage />} />
               <Route path="/leaderboard" element={<LeaderboardPage />} />
+              <Route
+                path="/admin"
+                element={
+                  <RequireAdmin>
+                    <AdminPage />
+                  </RequireAdmin>
+                }
+              />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/help" element={<HelpPage />} />
               <Route path="/settings" element={<SettingsPage />} />
