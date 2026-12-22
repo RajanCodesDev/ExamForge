@@ -8,12 +8,12 @@ describe('database migrations', () => {
     const driver = await createMemoryDriver();
 
     const first = await migrate(driver);
-    expect(first.appliedVersions).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(first.currentVersion).toBe(6);
+    expect(first.appliedVersions).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(first.currentVersion).toBe(8);
 
     const second = await migrate(driver);
     expect(second.appliedVersions).toEqual([]);
-    expect(second.currentVersion).toBe(6);
+    expect(second.currentVersion).toBe(8);
 
     const applied = await driver.select<{ version: number; name: string }>(
       'SELECT version, name FROM schema_migrations ORDER BY version',
@@ -25,6 +25,8 @@ describe('database migrations', () => {
       { version: 4, name: 'profile_soft_delete' },
       { version: 5, name: 'test_deletion_tombstones' },
       { version: 6, name: 'test_exam_assignment' },
+      { version: 7, name: 'target_paper_preference' },
+      { version: 8, name: 'daily_quiz_cache' },
     ]);
 
     const attemptColumns = await driver.select<{ name: string }>(
@@ -36,6 +38,21 @@ describe('database migrations', () => {
 
     const testColumns = await driver.select<{ name: string }>('PRAGMA table_info(tests)');
     expect(testColumns.map((column) => column.name)).toContain('exam');
+
+    const userColumns = await driver.select<{ name: string }>('PRAGMA table_info(users)');
+    expect(userColumns.map((column) => column.name)).toContain('target_paper');
+
+    const cacheColumns = await driver.select<{ name: string }>(
+      'PRAGMA table_info(daily_quiz_cache)',
+    );
+    expect(cacheColumns.map((column) => column.name)).toEqual([
+      'quiz_date',
+      'paper',
+      'test_id',
+      'test_version_id',
+      'revision',
+      'fetched_at',
+    ]);
 
     const tables = await driver.select<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -52,6 +69,7 @@ describe('database migrations', () => {
       'attempt_results',
       'test_imports',
       'test_deletions',
+      'daily_quiz_cache',
       'schema_migrations',
     ]) {
       expect(names).toContain(required);
@@ -83,7 +101,7 @@ describe('database migrations', () => {
     await migrate(driver);
     const users = await driver.select<{ count: number }>('SELECT COUNT(*) AS count FROM users');
     expect(users[0]?.count).toBe(1);
-    expect(migrations).toHaveLength(6);
+    expect(migrations).toHaveLength(8);
 
     await driver.close();
   });
@@ -105,7 +123,7 @@ describe('database migrations', () => {
     );
 
     const result = await migrate(driver);
-    expect(result.appliedVersions).toEqual([6]);
+    expect(result.appliedVersions).toEqual([6, 7, 8]);
 
     const rows = await driver.select<{
       id: string;
@@ -138,17 +156,17 @@ describe('database migrations', () => {
                '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
     );
 
-    // The release ships schema v6. This synthetic v7 exercises the production
+    // The release ships schema v8. This synthetic v9 exercises the production
     // migration runner's forward path, ordering, transaction, and data preservation.
-    const versionSeven: Migration = {
-      version: 7,
+    const versionNine: Migration = {
+      version: 9,
       name: 'synthetic_forward_migration',
       statements: ['ALTER TABLE users ADD COLUMN nickname TEXT'],
     };
 
-    const result = await migrate(driver, [...migrations, versionSeven]);
-    expect(result.appliedVersions).toEqual([7]);
-    expect(result.currentVersion).toBe(7);
+    const result = await migrate(driver, [...migrations, versionNine]);
+    expect(result.appliedVersions).toEqual([9]);
+    expect(result.currentVersion).toBe(9);
 
     const users = await driver.select<{ id: string; username: string; nickname: string | null }>(
       'SELECT id, username, nickname FROM users ORDER BY id',
@@ -165,8 +183,51 @@ describe('database migrations', () => {
       { version: 4, name: 'profile_soft_delete' },
       { version: 5, name: 'test_deletion_tombstones' },
       { version: 6, name: 'test_exam_assignment' },
-      { version: 7, name: 'synthetic_forward_migration' },
+      { version: 7, name: 'target_paper_preference' },
+      { version: 8, name: 'daily_quiz_cache' },
+      { version: 9, name: 'synthetic_forward_migration' },
     ]);
+
+    await driver.close();
+  });
+
+  it('adds target paper preference and the daily quiz cache without rewriting existing users', async () => {
+    const driver = await createMemoryDriver();
+    await migrate(driver, migrations.slice(0, 6));
+
+    await driver.execute(
+      `INSERT INTO users (id, username, email, password_hash, role, created_at, updated_at)
+       VALUES ('legacy-user', 'legacy', 'legacy@example.com', 'hash', 'student',
+               '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    );
+
+    const result = await migrate(driver);
+    expect(result.appliedVersions).toEqual([7, 8]);
+    expect(result.currentVersion).toBe(8);
+
+    const users = await driver.select<{ id: string; username: string; targetPaper: string | null }>(
+      'SELECT id, username, target_paper AS targetPaper FROM users WHERE id = ?',
+      ['legacy-user'],
+    );
+    expect(users).toEqual([{ id: 'legacy-user', username: 'legacy', targetPaper: null }]);
+
+    await driver.execute("UPDATE users SET target_paper = 'ASRB Prelims' WHERE id = ?", [
+      'legacy-user',
+    ]);
+    await expect(
+      driver.execute("UPDATE users SET target_paper = 'NET English' WHERE id = ?", [
+        'legacy-user',
+      ]),
+    ).rejects.toThrow(/CHECK constraint/i);
+
+    await expect(
+      driver.execute(
+        `INSERT INTO daily_quiz_cache
+           (quiz_date, paper, test_id, test_version_id, revision, fetched_at)
+         VALUES ('2026-12-22', 'NET English', 'missing-test', 'missing-version', 1,
+                 '2026-12-22T00:00:00.000Z')`,
+      ),
+    ).rejects.toThrow(/CHECK constraint/i);
 
     await driver.close();
   });

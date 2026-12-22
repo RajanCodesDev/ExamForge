@@ -1,0 +1,209 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  DAILY_QUIZ_DEFAULT_DURATION_SECONDS,
+  dailyQuizSourceId,
+  dailyQuizToTestDefinition,
+  isValidCalendarDate,
+  localDateString,
+  validateDailyQuizPayload,
+  type DailyQuizPayload,
+  type DailyQuizQuestion,
+} from '@/domain/dailyQuiz';
+
+function loadSample(): unknown {
+  const file = path.resolve(process.cwd(), 'public/samples/sample-daily-quiz.json');
+  return JSON.parse(readFileSync(file, 'utf8')) as unknown;
+}
+
+function validPayload(): DailyQuizPayload {
+  const parsed = validateDailyQuizPayload(loadSample());
+  if (!parsed.ok) {
+    throw new Error(`sample daily quiz is invalid: ${parsed.errors[0]?.message ?? 'unknown'}`);
+  }
+  return structuredClone(parsed.value);
+}
+
+function question(prefix: string, index: number): DailyQuizQuestion {
+  return {
+    prompt: `${prefix} question number ${index}?`,
+    options: ['Alpha', 'Beta', 'Gamma', 'Delta'],
+    correctOptionIndex: index % 4,
+    explanation: `Explanation ${index}`,
+    topic: prefix,
+    difficulty: 'medium',
+  };
+}
+
+describe('daily quiz payload validation', () => {
+  it('accepts the shipped 15 GK + 15 English sample', () => {
+    const result = validateDailyQuizPayload(loadSample());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.schemaVersion).toBe('1.0');
+    expect(result.value.gk).toHaveLength(15);
+    expect(result.value.english).toHaveLength(15);
+    expect(result.value.gk.every((item) => item.options.length === 4)).toBe(true);
+  });
+
+  it('rejects the wrong schema version, invalid dates, and unsupported papers', () => {
+    const payload = validPayload();
+    const wrongVersion = validateDailyQuizPayload({ ...payload, schemaVersion: '2.0' });
+    expect(wrongVersion.ok).toBe(false);
+    if (!wrongVersion.ok) {
+      expect(wrongVersion.errors[0]?.path).toBe('schemaVersion');
+    }
+
+    for (const date of ['22-12-2026', '2026-02-30', '2026-13-01', '2026-00-10']) {
+      const badDate = validateDailyQuizPayload({ ...payload, date });
+      expect(badDate.ok, `date ${date} should be rejected`).toBe(false);
+    }
+
+    const netEnglish = validateDailyQuizPayload({ ...payload, paper: 'NET English' });
+    expect(netEnglish.ok).toBe(false);
+    if (!netEnglish.ok) {
+      expect(netEnglish.errors[0]?.path).toBe('paper');
+    }
+  });
+
+  it('requires exactly 15 questions in each section and rejects unknown keys', () => {
+    const payload = validPayload();
+    const shortGk = validateDailyQuizPayload({ ...payload, gk: payload.gk.slice(0, 14) });
+    expect(shortGk.ok).toBe(false);
+    if (!shortGk.ok) {
+      expect(shortGk.errors[0]?.path).toBe('gk');
+      expect(shortGk.errors[0]?.message).toMatch(/15/);
+    }
+
+    const longEnglish = validateDailyQuizPayload({
+      ...payload,
+      english: [...payload.english, question('extra', 15)],
+    });
+    expect(longEnglish.ok).toBe(false);
+
+    const extraKey = validateDailyQuizPayload({ ...payload, unexpected: true });
+    expect(extraKey.ok).toBe(false);
+    if (!extraKey.ok) {
+      expect(extraKey.errors[0]?.path).toBe('(root)');
+    }
+
+    const badQuestionKey = validateDailyQuizPayload({
+      ...payload,
+      gk: [{ ...payload.gk[0], answer: 'B' }, ...payload.gk.slice(1)],
+    });
+    expect(badQuestionKey.ok).toBe(false);
+  });
+
+  it('rejects duplicate prompts across sections and duplicate options within a question', () => {
+    const payload = validPayload();
+    payload.gk[0] = { ...payload.gk[0]!, prompt: '  Which   planet is known as the Red Planet? ' };
+    payload.english[0] = {
+      ...payload.english[0]!,
+      prompt: 'which planet is known as the red planet?',
+    };
+    const duplicatePrompt = validateDailyQuizPayload(payload);
+    expect(duplicatePrompt.ok).toBe(false);
+    if (!duplicatePrompt.ok) {
+      expect(duplicatePrompt.errors.some((error) => error.message.includes('Duplicate'))).toBe(
+        true,
+      );
+    }
+
+    const duplicateOptions = validPayload();
+    duplicateOptions.english[0] = {
+      ...duplicateOptions.english[0]!,
+      options: ['Alpha', 'alpha', 'Gamma', 'Delta'],
+    };
+    const optionsResult = validateDailyQuizPayload(duplicateOptions);
+    expect(optionsResult.ok).toBe(false);
+    if (!optionsResult.ok) {
+      expect(optionsResult.errors.some((error) => error.message.includes('unique'))).toBe(true);
+    }
+  });
+
+  it('validates option counts, correctOptionIndex, duration bounds, and title length', () => {
+    const base = validPayload();
+    const threeOptions = structuredClone(base);
+    threeOptions.gk[0] = {
+      ...threeOptions.gk[0]!,
+      options: ['One', 'Two', 'Three'],
+    };
+    expect(validateDailyQuizPayload(threeOptions).ok).toBe(false);
+
+    for (const index of [-1, 4, 1.5]) {
+      const badIndex = structuredClone(base);
+      badIndex.gk[0] = { ...badIndex.gk[0]!, correctOptionIndex: index };
+      expect(validateDailyQuizPayload(badIndex).ok, `index ${index}`).toBe(false);
+    }
+
+    expect(validateDailyQuizPayload({ ...base, durationSeconds: 299 }).ok).toBe(false);
+    expect(validateDailyQuizPayload({ ...base, durationSeconds: 7_201 }).ok).toBe(false);
+    expect(validateDailyQuizPayload({ ...base, durationSeconds: 600 }).ok).toBe(true);
+    expect(validateDailyQuizPayload({ ...base, title: 'x' }).ok).toBe(false);
+  });
+
+  it('checks real calendar dates and builds local date strings', () => {
+    expect(isValidCalendarDate('2026-12-22')).toBe(true);
+    expect(isValidCalendarDate('2024-02-29')).toBe(true);
+    expect(isValidCalendarDate('2026-02-29')).toBe(false);
+    expect(isValidCalendarDate('2026-2-9')).toBe(false);
+    expect(localDateString(new Date(2026, 11, 22, 23, 59))).toBe('2026-12-22');
+    expect(localDateString(new Date(2026, 0, 2, 0, 1))).toBe('2026-01-02');
+  });
+});
+
+describe('daily quiz to test definition conversion', () => {
+  it('creates 15 GK and 15 English single-choice questions worth +1 with a -0.25 penalty', () => {
+    const payload = validPayload();
+    const definition = dailyQuizToTestDefinition(payload);
+
+    expect(definition.id).toBe(dailyQuizSourceId('2026-12-22', 'ASRB Prelims'));
+    expect(definition.id).toBe('daily-quiz-2026-12-22-asrb-prelims');
+    expect(definition.version).toBe(1);
+    expect(definition.category).toBe('Daily Quiz');
+    expect(definition.subject).toBe('Daily Quiz');
+    expect(definition.totalMarks).toBe(30);
+    expect(definition.negativeMarking).toEqual({ enabled: true, marks: 0.25 });
+    expect(definition.durationSeconds).toBe(1_800);
+    expect(definition.sections.map((section) => section.title)).toEqual([
+      'General Knowledge',
+      'English',
+    ]);
+    expect(definition.sections.map((section) => section.questions.length)).toEqual([15, 15]);
+
+    const questions = definition.sections.flatMap((section) => section.questions);
+    expect(questions).toHaveLength(30);
+    expect(questions.every((item) => item.type === 'single_choice')).toBe(true);
+    expect(questions.every((item) => item.marks === 1)).toBe(true);
+    expect(questions.every((item) => item.negativeMarks === 0.25)).toBe(true);
+    const choiceQuestions = questions.filter((item) => item.type === 'single_choice');
+    expect(choiceQuestions.every((item) => item.options.length === 4)).toBe(true);
+
+    const first = questions[0];
+    const source = payload.gk[0]!;
+    expect(first?.type).toBe('single_choice');
+    if (first?.type === 'single_choice') {
+      expect(first.correctOptionId).toBe(['a', 'b', 'c', 'd'][source.correctOptionIndex]);
+      expect(first.tags).toEqual([source.topic]);
+      expect(first.explanation).toBe(source.explanation);
+    }
+  });
+
+  it('uses the Mains slug, defaults title and duration, and applies explicit version numbers', () => {
+    const payload = validPayload();
+    delete payload.title;
+    delete payload.durationSeconds;
+    payload.paper = 'ASRB Mains';
+    payload.gk[0] = { ...payload.gk[0]!, difficulty: undefined, topic: undefined };
+    const definition = dailyQuizToTestDefinition(payload, { version: 3 });
+
+    expect(definition.id).toBe('daily-quiz-2026-12-22-asrb-mains');
+    expect(definition.version).toBe(3);
+    expect(definition.title).toBe('ASRB Mains Daily Quiz - 2026-12-22');
+    expect(definition.durationSeconds).toBe(DAILY_QUIZ_DEFAULT_DURATION_SECONDS);
+    const first = definition.sections[0]?.questions[0];
+    expect(first?.difficulty).toBe('medium');
+    expect(first?.tags).toEqual(['General Knowledge']);
+  });
+});

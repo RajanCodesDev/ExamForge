@@ -6,6 +6,18 @@ All notable changes to ExamForge are recorded here. This project follows semanti
 
 ### Added
 
+- Onboarding asks new and not-yet-configured profiles to choose a target paper (`ASRB
+  Prelims` or `ASRB Mains`, schema v7) before entering the app, with a note that it can be
+  changed in Settings; Settings now includes a Target paper card.
+- Daily Quiz tab and cloud-published daily ASRB papers: 15 General Knowledge + 15 English
+  single-choice questions (30 marks, +1 correct / −0.25 wrong, 30-minute default) loaded for
+  the profile's target paper, validated with strict Zod schemas, cached locally in schema v8
+  `daily_quiz_cache`, and run through the normal exam engine without appearing in or being
+  deleted from the personal Test library.
+- Daily Quiz upload API documentation and generator assets: `docs/DAILY-QUIZ.md` (endpoint,
+  payload format, responses, ASRB source briefs, chatbot system prompt, memory/scheduling
+  guidance), `public/samples/sample-daily-quiz.json`, Supabase migration for `daily_quizzes`,
+  and the token-protected `upload-daily-quiz` Edge Function.
 - Test library exam sections (`ASRB Prelims`, `ASRB Mains`, `NET English`) stored as
   library metadata on `tests.exam` (schema v6), with exam filters, per-card assignment from
   the action menu, and propagation through shared profile snapshots.
@@ -21,6 +33,10 @@ All notable changes to ExamForge are recorded here. This project follows semanti
 - Shared test previews show their exam section; single-test import uses the same
   collision-safe import path. Importing an existing shared version links it to the current
   profile's library, while an identical re-import by the same profile remains a no-op.
+- Help now documents Daily Quiz, target paper selection, and the upload/generator docs.
+- Restoring an older cloud snapshot runs forward migrations so restored profiles gain the
+  target-paper and Daily Quiz cache schema; backup validation recognizes the new migration
+  names.
 
 ### Fixed
 
@@ -29,8 +45,11 @@ All notable changes to ExamForge are recorded here. This project follows semanti
 
 ### Verification
 
-- `npm run typecheck`, `npm run lint`, `npm test` (25 files / 162 tests), and
-  `npm run test:e2e` (16 Chromium tests) pass.
+- `npm run typecheck`, `npm run lint`, `npm test` (27 files / 178 tests), and
+  `npm run test:e2e` (20 Chromium tests) pass.
+- Supabase deployment of `daily_quizzes` and `upload-daily-quiz` remains an external setup
+  step documented in `docs/DAILY-QUIZ.md`; live upload was not exercised from this
+  environment.
 
 ## 1.2.2 — 2026-12-22
 

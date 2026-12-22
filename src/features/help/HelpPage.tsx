@@ -2,6 +2,7 @@
 import { useLocation } from 'react-router-dom';
 import {
   BookOpenCheck,
+  CalendarDays,
   Check,
   ClipboardCopy,
   Database,
@@ -96,6 +97,7 @@ function CodeBlock({ value, label }: { value: string; label: string }) {
 
 const anchorLinks = [
   ['profiles', 'Profiles'],
+  ['daily-quiz', 'Daily Quiz'],
   ['import', 'Importing tests'],
   ['json-format', 'Test JSON format'],
   ['question-types', 'Question types'],
@@ -119,7 +121,7 @@ export function HelpPage() {
     <div className="space-y-6">
       <PageHeader
         title="Help and formats"
-        description="How profiles, import, scoring, result export, and backups work."
+        description="How profiles, Daily Quiz, import, scoring, result export, and backups work."
       />
 
       <div className="grid min-w-0 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
@@ -214,6 +216,50 @@ export function HelpPage() {
                   new profile loads. Existing attempts and results are never deleted. If you
                   forget a PIN, another profile on the same device still has its own data; the PIN
                   is not recoverable because it is stored only as a hash.
+                </p>
+              </CardContent>
+            </Card>
+          </section>
+
+          <section id="daily-quiz" className="scroll-mt-28">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <CalendarDays className="size-4" /> Daily Quiz and target paper
+                </CardTitle>
+                <CardDescription>
+                  One ASRB paper per day: 15 General Knowledge and 15 English questions, for 30
+                  marks with +1 correct and −0.25 wrong.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 text-sm text-muted-foreground">
+                <p>
+                  After creating a profile or signing in for the first time, onboarding asks
+                  whether you are preparing for <strong className="text-foreground">ASRB
+                  Prelims</strong> or <strong className="text-foreground">ASRB Mains</strong>.
+                  Change it whenever you like in <strong className="text-foreground">Settings
+                  → Target paper</strong>.
+                </p>
+                <p>
+                  The <strong className="text-foreground">Daily Quiz</strong> tab loads today&apos;s
+                  published paper for your selected target paper. Each quiz has two sections,
+                  General Knowledge and English, with 15 single-choice questions each and a
+                  30-minute default timer. Start, pause, resume, expiry submission, results,
+                  review, and history work like any other paper.
+                </p>
+                <p>
+                  Daily Quiz papers are downloaded from the cloud and cached on this device so
+                  they keep working offline. They do not appear in your personal Test library,
+                  and deleting library tests never removes them. If the server is unreachable,
+                  the app shows today&apos;s cached copy or your latest downloaded paper with a
+                  notice. When no copy is available offline, it explains that the paper has not
+                  been downloaded yet.
+                </p>
+                <p>
+                  Teachers and automation authors can upload daily papers through the documented
+                  endpoint, JSON payload format, and generator system prompt in{' '}
+                  <code>docs/DAILY-QUIZ.md</code>; a complete payload sample is available at{' '}
+                  <code>public/samples/sample-daily-quiz.json</code>.
                 </p>
               </CardContent>
             </Card>

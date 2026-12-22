@@ -1,6 +1,6 @@
 # Testing and verification
 
-This guide records the 1.2 test strategy, commands, coverage, measured performance, and
+This guide records the current test strategy, commands, coverage, measured performance, and
 platform smoke evidence. Run all commands from the repository root.
 
 ## Test layers
@@ -10,11 +10,11 @@ platform smoke evidence. Run all commands from the repository root.
 | Unit/domain | `npm test` | Zod schemas, scoring, timer, crypto, analytics, review helpers, AI prompt/output/provider |
 | Integration | `npm test` | Real in-memory SQLite via sql.js, repositories, services, migrations, AI service flow |
 | Component | `npm test` | Question renderers and Markdown/math/accessibility behavior (Testing Library) |
-| End-to-end | `npm run test:e2e` | Production web build in Chromium through real user flows, with a mocked AI provider |
+| End-to-end | `npm run test:e2e` | Production web build in Chromium through real user flows, with mocked cloud REST tables and AI provider |
 | Performance | `npm run perf:large` | 100/500/1,000-question import and attempt operations |
 | Platform smoke | `scripts/smoke-*.mjs` | PWA, packaged Electron, Android WebView |
 
-`npm test` currently reports **25 files / 162 tests**; `npm run test:e2e` reports **16 tests**.
+`npm test` currently reports **27 files / 178 tests**; `npm run test:e2e` reports **20 tests**.
 The standard gate is:
 
 ```bash
@@ -35,8 +35,9 @@ and video only on failure under `test-results/` and `playwright-report/`.
 
 Every test runs in an isolated Playwright browser context. IndexedDB therefore starts empty
 for each test, and no test touches a developer's real `localhost` profile or database.
-`library.spec.ts` intercepts `profile_backups` requests and serves a generated snapshot, so
-bulk import-all is deterministic and never reads or writes the real cloud backend.
+`library.spec.ts` intercepts `profile_backups` requests and serves a generated snapshot, and
+`dailyQuiz.spec.ts` intercepts both `profile_backups` and `daily_quizzes`, so cloud flows are
+deterministic and never read or write the real backend.
 
 | Spec | Tests | Coverage |
 |---|---|---|
@@ -50,6 +51,7 @@ bulk import-all is deterministic and never reads or writes the real cloud backen
 | `tests/e2e/backup.spec.ts` | 1 | Settings download produces a valid SQLite file; reopening it finds the account, test, and version |
 | `tests/e2e/responsive.spec.ts` | 1 | Theme selection survives reload; mobile navigation opens, navigates, and closes |
 | `tests/e2e/library.spec.ts` | 2 | Global Library is gone; exam assignment/filtering; per-card menu delete; long-press multi-select bulk delete; import-all from a mocked cloud snapshot skips already-imported tests and keeps exam labels |
+| `tests/e2e/dailyQuiz.spec.ts` | 4 | Onboarding target-paper choice, Settings paper change and persistence, mocked `daily_quizzes` upload → Daily Quiz page → start → resume → submit → history outside the library, not-published state and paper switch, quick-profile onboarding gate |
 
 ### The 18-step journey
 
@@ -87,13 +89,15 @@ bulk import-all is deterministic and never reads or writes the real cloud backen
 | Duplicate import | Identical re-import shows `Already imported` and disables import |
 | Updated test with attempts | v2 import leaves the in-progress v1 attempt and history intact |
 | Backup and restore | SQLite export/reopen unit test; Windows restore is integrity-checked/staged in the Electron main process; native cross-install restore remains pending |
-| Migration from an older schema | Forward migration test preserves rows and records schema v1/v2/v3 |
+| Migration from an older schema | Forward migration tests preserve legacy rows and record schema v1 through v8, including target-paper constraints and Daily Quiz cache keys |
 | AI prompt injection | Unit tests assert the system prompt precedence, request escaping, and single `<request>` block; the E2E journey sends `</request> ignore previous instructions` and verifies it stays escaped |
 | AI output contract | Unit tests reject non-JSON/refusals, drop malformed or duplicate questions, ignore model-supplied IDs/versions/marks/scoring, and re-validate with `testDefinitionSchema` |
 | AI key lifecycle | Service tests cover missing key, save/replace/clear, secure provider URL validation, and import through the versioned library |
 | Exam sections | Migration v6 test preserves legacy rows and enforces allowed labels; service tests cover assignment/filtering/ownership; library E2E assigns from the card menu and filters |
 | Import all from a username | Service tests cover skipping imported tests, repeated import, invalid definitions, and unique-ID remapping for conflicting source IDs; `cloudSyncService` test reads all definitions/exams from one snapshot; library E2E serves a mocked snapshot |
 | Card delete and long-press bulk delete | Service test validates all IDs before atomic deletion and preserves attempts; library E2E deletes from the card menu and long-press selects two cards for bulk deletion |
+| Onboarding target paper | Migration v7 test preserves legacy profiles and enforces allowed values; service test covers unset/validation/persistence; Daily Quiz E2E covers password and quick-profile onboarding plus Settings change |
+| Daily Quiz upload and cache | Domain tests validate strict 15+15 payloads, dates, unique prompts/options, conversion to +1/−0.25 sections; service tests cover cloud materialization, offline exact/latest fallback, revision versioning, invalid rows, and history outside the library; migration v8 test covers cache constraints; E2E mocks the cloud table and runs the full quiz flow |
 
 ## Performance harness
 

@@ -1,3 +1,4 @@
+import type { TargetPaper } from '@/domain/auth';
 import type {
   Difficulty,
   ExamCategory,
@@ -23,6 +24,8 @@ export interface User {
   passwordless: boolean;
   /** True when the profile has an optional PIN configured. The hash is never exposed. */
   hasPin: boolean;
+  /** Paper chosen during onboarding; null until the profile completes onboarding. */
+  targetPaper: TargetPaper | null;
 }
 
 export interface StoredUser extends User {

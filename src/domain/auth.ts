@@ -19,6 +19,20 @@ export const passwordSchema = z
   .min(8, 'Password must be at least 8 characters')
   .max(128, 'Password must be at most 128 characters');
 
+/**
+ * Target papers currently offered during onboarding. This preference is intentionally
+ * separate from library exam labels (`examCategories`) because NET English remains a
+ * library section while onboarding exposes only the ASRB papers for now.
+ */
+export const targetPapers = ['ASRB Prelims', 'ASRB Mains'] as const;
+export type TargetPaper = (typeof targetPapers)[number];
+
+export const targetPaperSchema = z.enum(targetPapers);
+
+export function isTargetPaper(value: unknown): value is TargetPaper {
+  return typeof value === 'string' && (targetPapers as readonly string[]).includes(value);
+}
+
 export const registerSchema = z
   .object({
     username: usernameSchema,

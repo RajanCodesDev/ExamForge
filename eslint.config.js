@@ -17,6 +17,7 @@ export default tseslint.config(
       'scratchpad/**',
       'android/**',
       'ios/**',
+      'supabase/**',
       'public/**',
       '.agents/**',
     ],

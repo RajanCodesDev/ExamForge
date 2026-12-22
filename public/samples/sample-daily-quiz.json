@@ -1,0 +1,221 @@
+{
+  "schemaVersion": "1.0",
+  "date": "2026-12-22",
+  "paper": "ASRB Prelims",
+  "title": "ASRB Prelims Daily Quiz - 22 Dec 2026",
+  "durationSeconds": 1800,
+  "gk": [
+    {
+      "prompt": "Which house of the Indian Parliament is known as the Council of States?",
+      "options": ["Lok Sabha", "Rajya Sabha", "Legislative Assembly", "Vidhan Parishad"],
+      "correctOptionIndex": 1,
+      "explanation": "The Rajya Sabha is the upper house and represents the states and union territories.",
+      "topic": "Indian Polity"
+    },
+    {
+      "prompt": "The Tropic of Cancer passes through how many Indian states?",
+      "options": ["Six", "Seven", "Eight", "Nine"],
+      "correctOptionIndex": 2,
+      "explanation": "It passes through Gujarat, Rajasthan, Madhya Pradesh, Chhattisgarh, Jharkhand, West Bengal, Tripura, and Mizoram.",
+      "topic": "Indian Geography"
+    },
+    {
+      "prompt": "Which Mughal emperor built the Red Fort in Delhi?",
+      "options": ["Akbar", "Jahangir", "Shah Jahan", "Aurangzeb"],
+      "correctOptionIndex": 2,
+      "explanation": "Shah Jahan commissioned the Red Fort, completed during his reign in the seventeenth century.",
+      "topic": "Indian History"
+    },
+    {
+      "prompt": "India's Green Revolution was most closely associated with which crop?",
+      "options": ["Rice", "Wheat", "Cotton", "Sugarcane"],
+      "correctOptionIndex": 1,
+      "explanation": "High-yielding wheat varieties played a central role in the Green Revolution in north-western India.",
+      "topic": "Indian Economy"
+    },
+    {
+      "prompt": "Which gas is primarily responsible for the greenhouse effect on Earth?",
+      "options": ["Oxygen", "Nitrogen", "Carbon dioxide", "Argon"],
+      "correctOptionIndex": 2,
+      "explanation": "Carbon dioxide traps outgoing infrared radiation and is a major greenhouse gas.",
+      "topic": "Environment"
+    },
+    {
+      "prompt": "The headquarters of the South Asian Association for Regional Cooperation (SAARC) is located in which city?",
+      "options": ["New Delhi", "Kathmandu", "Dhaka", "Colombo"],
+      "correctOptionIndex": 1,
+      "explanation": "SAARC's secretariat is located in Kathmandu, Nepal.",
+      "topic": "International Relations"
+    },
+    {
+      "prompt": "Which vitamin is produced in the human skin when exposed to sunlight?",
+      "options": ["Vitamin A", "Vitamin B12", "Vitamin C", "Vitamin D"],
+      "correctOptionIndex": 3,
+      "explanation": "Ultraviolet light helps the skin synthesise vitamin D.",
+      "topic": "Science in Everyday Life"
+    },
+    {
+      "prompt": "Which river is often called the Sorrow of Bihar due to its frequent floods?",
+      "options": ["Kosi", "Yamuna", "Narmada", "Godavari"],
+      "correctOptionIndex": 0,
+      "explanation": "The Kosi river shifts course frequently and causes severe flooding in Bihar.",
+      "topic": "Indian Geography"
+    },
+    {
+      "prompt": "What is the term of office of a member of the Rajya Sabha?",
+      "options": ["Four years", "Five years", "Six years", "Three years"],
+      "correctOptionIndex": 2,
+      "explanation": "Rajya Sabha members serve six-year terms, with one-third retiring every two years.",
+      "topic": "Indian Polity"
+    },
+    {
+      "prompt": "Which Indian state has the longest coastline?",
+      "options": ["Tamil Nadu", "Gujarat", "Andhra Pradesh", "Maharashtra"],
+      "correctOptionIndex": 1,
+      "explanation": "Gujarat has the longest coastline among Indian states.",
+      "topic": "Indian Geography"
+    },
+    {
+      "prompt": "The term 'biodiversity hotspot' refers to a region that has:",
+      "options": ["Only desert vegetation", "High species richness but significant habitat loss", "No protected areas", "Only marine ecosystems"],
+      "correctOptionIndex": 1,
+      "explanation": "Biodiversity hotspots have exceptionally high endemism and are under severe threat.",
+      "topic": "Environment"
+    },
+    {
+      "prompt": "Which body is responsible for conducting elections to the offices of the President and Vice-President of India?",
+      "options": ["NITI Aayog", "Election Commission of India", "Finance Commission", "Union Public Service Commission"],
+      "correctOptionIndex": 1,
+      "explanation": "The Election Commission of India conducts elections to the offices of President and Vice-President.",
+      "topic": "Indian Polity"
+    },
+    {
+      "prompt": "Which of the following is a renewable source of energy?",
+      "options": ["Coal", "Natural gas", "Wind", "Petroleum"],
+      "correctOptionIndex": 2,
+      "explanation": "Wind is naturally replenished and does not rely on finite fossil reserves.",
+      "topic": "Science in Everyday Life"
+    },
+    {
+      "prompt": "The Partition of Bengal announced in 1905 took place during the tenure of which Viceroy?",
+      "options": ["Lord Curzon", "Lord Minto", "Lord Dalhousie", "Lord Ripon"],
+      "correctOptionIndex": 0,
+      "explanation": "Viceroy Lord Curzon announced the partition of Bengal in 1905.",
+      "topic": "Indian History"
+    },
+    {
+      "prompt": "Which organisation publishes the World Economic Outlook report?",
+      "options": ["World Bank", "International Monetary Fund", "World Trade Organization", "Asian Development Bank"],
+      "correctOptionIndex": 1,
+      "explanation": "The International Monetary Fund publishes the World Economic Outlook twice a year.",
+      "topic": "Current Events"
+    }
+  ],
+  "english": [
+    {
+      "prompt": "Choose the word closest in meaning to 'diligent'.",
+      "options": ["Careless", "Hardworking", "Quick-tempered", "Uninterested"],
+      "correctOptionIndex": 1,
+      "explanation": "Diligent means showing steady and careful effort; hardworking is the closest synonym.",
+      "topic": "Vocabulary"
+    },
+    {
+      "prompt": "Choose the word opposite in meaning to 'scarce'.",
+      "options": ["Rare", "Limited", "Abundant", "Tiny"],
+      "correctOptionIndex": 2,
+      "explanation": "Scarce means insufficient or rare; its opposite is abundant.",
+      "topic": "Vocabulary"
+    },
+    {
+      "prompt": "Fill in the blank: She has been working in this office ____ 2019.",
+      "options": ["for", "since", "from", "at"],
+      "correctOptionIndex": 1,
+      "explanation": "Use 'since' with a specific starting point in time.",
+      "topic": "Grammar"
+    },
+    {
+      "prompt": "Identify the error in the sentence: 'He do not like to waste his time.'",
+      "options": ["He", "do not", "to waste", "his time"],
+      "correctOptionIndex": 1,
+      "explanation": "The singular subject 'He' takes 'does not', not 'do not'.",
+      "topic": "Grammar"
+    },
+    {
+      "prompt": "Choose the correct passive form of: 'The committee will announce the result tomorrow.'",
+      "options": ["The result announces tomorrow.", "The result will be announced by the committee tomorrow.", "The result is announced tomorrow by the committee.", "The committee announces the result tomorrow."],
+      "correctOptionIndex": 1,
+      "explanation": "The future passive is formed with 'will be' plus the past participle 'announced'.",
+      "topic": "Grammar"
+    },
+    {
+      "prompt": "Choose the correctly spelled word.",
+      "options": ["Accommodate", "Acommodate", "Accomodate", "Acomodate"],
+      "correctOptionIndex": 0,
+      "explanation": "'Accommodate' has double c and double m.",
+      "topic": "Spelling"
+    },
+    {
+      "prompt": "A person who is well known for an undesirable quality is called:",
+      "options": ["Notorious", "Famous", "Eminent", "Renowned"],
+      "correctOptionIndex": 0,
+      "explanation": "Notorious carries a negative sense, while the others are neutral or positive.",
+      "topic": "Vocabulary"
+    },
+    {
+      "prompt": "Fill in the blank: The manager asked us to ____ the report before Friday.",
+      "options": ["submitting", "submitted", "submit", "submits"],
+      "correctOptionIndex": 2,
+      "explanation": "After 'to' in an infinitive, use the base form of the verb.",
+      "topic": "Grammar"
+    },
+    {
+      "prompt": "Select the sentence that is grammatically correct.",
+      "options": ["Neither of the answers are correct.", "Neither of the answers is correct.", "Neither of the answer are correct.", "Neither of the answers were correct."],
+      "correctOptionIndex": 1,
+      "explanation": "'Neither' is singular here and agrees with 'is correct'.",
+      "topic": "Grammar"
+    },
+    {
+      "prompt": "Choose the idiom that means 'to make a lot of effort'.",
+      "options": ["To turn a deaf ear", "To put in one's best foot forward", "To pull someone's leg", "To hit the nail on the head"],
+      "correctOptionIndex": 1,
+      "explanation": "Putting one's best foot forward means making a strong effort to succeed.",
+      "topic": "Idioms"
+    },
+    {
+      "prompt": "Choose the one-word substitute for: 'a person who loves books'.",
+      "options": ["Bibliophile", "Philatelist", "Numismatist", "Linguist"],
+      "correctOptionIndex": 0,
+      "explanation": "A bibliophile is a lover or collector of books.",
+      "topic": "Vocabulary"
+    },
+    {
+      "prompt": "Fill in the blank: Hardly had he reached the station ____ the train departed.",
+      "options": ["than", "when", "then", "that"],
+      "correctOptionIndex": 1,
+      "explanation": "The paired construction 'hardly ... when' is standard.",
+      "topic": "Grammar"
+    },
+    {
+      "prompt": "Choose the correct indirect speech: He said, 'I am reading a newspaper.'",
+      "options": ["He said that he is reading a newspaper.", "He said that he was reading a newspaper.", "He says that he was reading a newspaper.", "He said that he reads a newspaper yesterday."],
+      "correctOptionIndex": 1,
+      "explanation": "When the reporting verb is past tense, the present continuous becomes past continuous.",
+      "topic": "Grammar"
+    },
+    {
+      "prompt": "Choose the word that best completes the sentence: The speaker concluded with a ____ point that left the audience thoughtful.",
+      "options": ["trivial", "poignant", "careless", "hasty"],
+      "correctOptionIndex": 1,
+      "explanation": "Poignant means deeply moving or affecting.",
+      "topic": "Vocabulary"
+    },
+    {
+      "prompt": "Identify the correct connotation of the word 'frugal'.",
+      "options": ["Wasteful", "Economical", "Generous", "Lazy"],
+      "correctOptionIndex": 1,
+      "explanation": "Frugal means careful and economical with money or resources.",
+      "topic": "Vocabulary"
+    }
+  ]
+}

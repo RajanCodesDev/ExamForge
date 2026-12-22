@@ -1,0 +1,151 @@
+import { z } from 'npm:zod@4.6.7';
+
+export const DAILY_QUIZ_SCHEMA_VERSION = '1.0' as const;
+export const DAILY_QUIZ_QUESTIONS_PER_SECTION = 15;
+export const DAILY_QUIZ_MIN_DURATION_SECONDS = 300;
+export const DAILY_QUIZ_MAX_DURATION_SECONDS = 7_200;
+
+const targetPaperSchema = z.enum(['ASRB Prelims', 'ASRB Mains']);
+const datePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function isValidCalendarDate(value: string): boolean {
+  const match = datePattern.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  return (
+    probe.getUTCFullYear() === year &&
+    probe.getUTCMonth() === month - 1 &&
+    probe.getUTCDate() === day
+  );
+}
+
+const nonEmptyText = (max: number) => z.string().trim().min(1).max(max);
+
+export const dailyQuizQuestionSchema = z
+  .object({
+    prompt: nonEmptyText(5_000),
+    options: z
+      .array(nonEmptyText(1_000))
+      .length(4, 'Each question must have exactly four options')
+      .superRefine((options, ctx) => {
+        const seen = new Set<string>();
+        options.forEach((option, index) => {
+          const key = option.trim().toLowerCase();
+          if (seen.has(key)) {
+            ctx.addIssue({
+              code: 'custom',
+              path: [index],
+              message: 'Options within a question must be unique',
+            });
+          }
+          seen.add(key);
+        });
+      }),
+    correctOptionIndex: z
+      .number()
+      .int('correctOptionIndex must be an integer')
+      .min(0, 'correctOptionIndex must be between 0 and 3')
+      .max(3, 'correctOptionIndex must be between 0 and 3'),
+    explanation: nonEmptyText(5_000).optional(),
+    topic: nonEmptyText(80).optional(),
+    difficulty: z.enum(['easy', 'medium', 'hard']).optional(),
+  })
+  .strict();
+
+export type DailyQuizQuestion = z.infer<typeof dailyQuizQuestionSchema>;
+
+export const dailyQuizPayloadSchema = z
+  .object({
+    schemaVersion: z.literal(DAILY_QUIZ_SCHEMA_VERSION),
+    date: z
+      .string()
+      .regex(datePattern, 'date must use YYYY-MM-DD format')
+      .refine(isValidCalendarDate, 'date must be a real calendar date'),
+    paper: targetPaperSchema,
+    title: z.string().trim().min(2).max(200).optional(),
+    durationSeconds: z
+      .number()
+      .int('durationSeconds must be an integer')
+      .min(DAILY_QUIZ_MIN_DURATION_SECONDS)
+      .max(DAILY_QUIZ_MAX_DURATION_SECONDS)
+      .optional(),
+    gk: z
+      .array(dailyQuizQuestionSchema)
+      .length(DAILY_QUIZ_QUESTIONS_PER_SECTION, 'gk must contain exactly 15 questions'),
+    english: z
+      .array(dailyQuizQuestionSchema)
+      .length(DAILY_QUIZ_QUESTIONS_PER_SECTION, 'english must contain exactly 15 questions'),
+  })
+  .strict()
+  .superRefine((payload, ctx) => {
+    const seen = new Map<string, string>();
+    const check = (questions: DailyQuizQuestion[], path: 'gk' | 'english') => {
+      questions.forEach((question, index) => {
+        const key = question.prompt.trim().toLowerCase().replace(/\s+/g, ' ');
+        const previous = seen.get(key);
+        if (previous) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [path, index, 'prompt'],
+            message: `Duplicate question prompt (also appears in ${previous})`,
+          });
+        } else {
+          seen.set(key, `${path}[${index}]`);
+        }
+      });
+    };
+    check(payload.gk, 'gk');
+    check(payload.english, 'english');
+  });
+
+export type DailyQuizPayload = z.infer<typeof dailyQuizPayloadSchema>;
+
+export interface DailyQuizValidationIssue {
+  path: string;
+  message: string;
+}
+
+export function validateDailyQuizPayload(
+  input: unknown,
+):
+  | { ok: true; value: DailyQuizPayload }
+  | { ok: false; errors: DailyQuizValidationIssue[] } {
+  const parsed = dailyQuizPayloadSchema.safeParse(input);
+  if (parsed.success) return { ok: true, value: parsed.data };
+  return {
+    ok: false,
+    errors: parsed.error.issues.map((issue) => ({
+      path:
+        issue.path.length === 0
+          ? '(root)'
+          : issue.path
+              .map((part) => (typeof part === 'number' ? `[${part}]` : String(part)))
+              .join('.')
+              .replace(/\.\[/g, '['),
+      message: issue.message,
+    })),
+  };
+}
+
+function sortValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortValue);
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .filter(([, entry]) => entry !== undefined)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, entry]) => [key, sortValue(entry)]),
+    );
+  }
+  return value;
+}
+
+export async function canonicalDailyQuizHash(payload: DailyQuizPayload): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify(sortValue(payload)));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}

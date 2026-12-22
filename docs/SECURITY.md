@@ -22,10 +22,11 @@ Trust boundaries:
    process. Every IPC request is checked for sender origin, parameter types, and SQL shape.
 3. **Browser/PWA origin → IndexedDB.** Any script running on the origin could read local data,
    so the production CSP and dependency hygiene are part of the boundary.
-4. **Android WebView ↔ cloud snapshot table.** The WebView loads bundled assets only and keeps
-   the database in IndexedDB. It reaches the embedded Supabase table over HTTPS for profile
-   snapshots and username test discovery, plus the opt-in AI provider. OS cloud backup is
-   disabled; the `profile_backups` table is public to anyone holding the publishable key.
+4. **Android WebView ↔ cloud tables.** The WebView loads bundled assets only and keeps
+   the database in IndexedDB. It reaches the embedded Supabase tables over HTTPS for profile
+   snapshots, username test discovery, and Daily Quiz downloads, plus the opt-in AI provider.
+   OS cloud backup is disabled; the `profile_backups` table is public to anyone holding the
+   publishable key, and `daily_quizzes` is public-read for published rows only.
 5. **Local device owner → database file.** The owner can read or edit the SQLite file with
    external tools. This is explicitly outside the tamper-proof boundary.
 
@@ -67,6 +68,16 @@ Trust boundaries:
 - SQLite backups in Electron use `better-sqlite3`'s online backup API and SHA-256 sidecar
   metadata. Web and Android store automatic snapshots in a dedicated IndexedDB store or
   app-private files and use the system share sheet for user-controlled copies.
+- Daily Quiz payloads from the public `daily_quizzes` table are untrusted input: the renderer
+  re-validates every row against the strict Zod schema (exact 15 + 15 question counts, unique
+  prompts, four unique options, valid answer indexes, allowed paper/date), rejects mismatched
+  date/paper rows, and converts only valid payloads into app-owned immutable versions. Invalid
+  rows are never cached.
+- Daily Quiz writes go only through the `upload-daily-quiz` Supabase Edge Function, which
+  requires a constant-time-checked `x-upload-token` secret, validates the payload with a
+  mirrored strict schema, and uses the service-role key server-side. The public app has no
+  write policy or token; `DAILY_QUIZ_UPLOAD_TOKEN` must stay only in Supabase secrets and the
+  automation's secret store. The table exposes only `published = true` rows for reading.
 
 ## Electron hardening
 
@@ -107,7 +118,8 @@ file can still bypass them; the design does not claim DRM or a server-grade trus
   open with `rel="noopener noreferrer"`. Only data/blob images render; external image URLs are
   replaced before the browser can request them. KaTeX runs with its default trust settings, so
   `\href`/HTML trust commands are not enabled.
-- No automatic network calls, analytics, or remote fonts. The only network request is the
+- No analytics, telemetry, or remote fonts. Network requests are limited to the configured
+  cloud backend (profile snapshots, username test discovery, and Daily Quiz downloads) and the
   explicit AI generation call to the learner's configured provider. Workbox caches only
   same-origin assets.
 - Service-worker updates show an explicit reload notice; data remains in IndexedDB across the
@@ -170,9 +182,14 @@ invalidate the verified artifact toolchain.
 7. **Public cloud snapshots.** The `profile_backups` table is readable and writable by anyone
    with the public key. Snapshot deletion, test deletion tombstones, and username discovery are
    application controls, not a confidentiality boundary; do not treat them as private data.
-8. **Linux UI.** Packaging and main-process migrations are verified under WSL2; an interactive
+   Published `daily_quizzes` rows are also public to anyone with the publishable key.
+8. **Daily Quiz deployment and content.** The upload function authenticates with a shared
+   `x-upload-token` secret; rotating it requires updating both Supabase and every automation.
+   The Edge Function uses the service-role key internally, so keep its deployment access
+   restricted. The app validates structure but not factual accuracy of uploaded questions.
+9. **Linux UI.** Packaging and main-process migrations are verified under WSL2; an interactive
    window check on a real desktop remains.
-9. **Placeholder package metadata.** `.deb` maintainer/homepage use `examforge.invalid`;
+10. **Placeholder package metadata.** `.deb` maintainer/homepage use `examforge.invalid`;
    replace before public distribution and sign Windows/macOS artifacts with real certificates.
 
 Report a security issue privately to the maintainer; do not include database dumps,

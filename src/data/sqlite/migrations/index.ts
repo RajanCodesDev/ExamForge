@@ -297,6 +297,36 @@ const testExamAssignment: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_tests_exam ON tests (exam)`,
 ];
 
+/**
+ * Onboarding paper preference. Existing profiles start NULL so they are asked once,
+ * and the app accepts only the currently offered ASRB papers.
+ */
+const targetPaperPreference: string[] = [
+  `ALTER TABLE users ADD COLUMN target_paper TEXT CHECK (
+    target_paper IS NULL OR target_paper IN ('ASRB Prelims', 'ASRB Mains')
+  )`,
+];
+
+/**
+ * Local cache pointer from a calendar date and paper to the immutable standalone test
+ * version materialized for that published Daily Quiz. Daily quizzes are intentionally
+ * not linked through `test_imports`, so they never appear in or get deleted from the
+ * personal library while their attempts and results remain first-class history.
+ */
+const dailyQuizCache: string[] = [
+  `CREATE TABLE IF NOT EXISTS daily_quiz_cache (
+    quiz_date TEXT NOT NULL,
+    paper TEXT NOT NULL CHECK (paper IN ('ASRB Prelims', 'ASRB Mains')),
+    test_id TEXT NOT NULL REFERENCES tests (id) ON DELETE RESTRICT,
+    test_version_id TEXT NOT NULL REFERENCES test_versions (id) ON DELETE RESTRICT,
+    revision INTEGER NOT NULL CHECK (revision >= 1),
+    fetched_at TEXT NOT NULL,
+    PRIMARY KEY (quiz_date, paper)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_daily_quiz_cache_paper_date
+   ON daily_quiz_cache (paper, quiz_date DESC)`,
+];
+
 export const migrations: Migration[] = [
   {
     version: 1,
@@ -327,6 +357,16 @@ export const migrations: Migration[] = [
     version: 6,
     name: 'test_exam_assignment',
     statements: testExamAssignment,
+  },
+  {
+    version: 7,
+    name: 'target_paper_preference',
+    statements: targetPaperPreference,
+  },
+  {
+    version: 8,
+    name: 'daily_quiz_cache',
+    statements: dailyQuizCache,
   },
 ];
 

@@ -8,6 +8,7 @@ interface AuthState {
   user: User | null;
   status: AuthStatus;
   signIn: (user: User) => void;
+  updateUser: (user: User) => void;
   finishBootstrap: () => void;
   signOut: () => void;
 }
@@ -16,6 +17,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   status: 'loading',
   signIn: (user) => set({ user }),
+  updateUser: (user) => set({ user }),
   finishBootstrap: () => set({ status: 'ready' }),
   signOut: () => {
     clearSession();

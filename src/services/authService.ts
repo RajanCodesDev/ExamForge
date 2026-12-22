@@ -4,10 +4,12 @@ import {
   createProfileSchema,
   loginSchema,
   registerSchema,
+  targetPaperSchema,
   type ChangePasswordInput,
   type CreateProfileInput,
   type LoginInput,
   type RegisterInput,
+  type TargetPaper,
 } from '@/domain/auth';
 import type { StoredUser, User } from '@/domain/entities';
 import {
@@ -33,6 +35,7 @@ function toUser(stored: StoredUser): User {
     profileCode: stored.profileCode,
     passwordless: stored.passwordless,
     hasPin: stored.hasPin,
+    targetPaper: stored.targetPaper,
   };
 }
 
@@ -171,6 +174,18 @@ export class AuthService {
   async getUser(id: string): Promise<User | null> {
     const stored = await this.users.findById(id);
     return stored ? toUser(stored) : null;
+  }
+
+  /** Saves the onboarding/Settings paper preference for an active profile. */
+  async setTargetPaper(userId: string, paper: TargetPaper): Promise<User> {
+    const parsed = targetPaperSchema.safeParse(paper);
+    if (!parsed.success) {
+      throw new AppError('Choose ASRB Prelims or ASRB Mains', 'validation');
+    }
+    const stored = await this.users.findById(userId);
+    if (!stored) throw new InvalidCredentialsError('Your account could not be found');
+    await this.users.updateTargetPaper(userId, parsed.data, nowIso());
+    return { ...toUser(stored), targetPaper: parsed.data };
   }
 
   async changePassword(userId: string, input: ChangePasswordInput): Promise<void> {

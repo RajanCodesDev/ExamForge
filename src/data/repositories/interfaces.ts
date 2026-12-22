@@ -1,3 +1,4 @@
+import type { TargetPaper } from '@/domain/auth';
 import type { Difficulty, ExamCategory } from '@/domain/test/schema';
 import type {
   Attempt,
@@ -56,6 +57,11 @@ export interface UserRepository {
   emailExists(email: string): Promise<boolean>;
   updatePassword(userId: string, passwordHash: string, updatedAt: string): Promise<void>;
   updatePin(userId: string, pinHash: string | null, updatedAt: string): Promise<void>;
+  updateTargetPaper(
+    userId: string,
+    targetPaper: TargetPaper | null,
+    updatedAt: string,
+  ): Promise<void>;
   softDelete(userId: string, updatedAt: string): Promise<void>;
 }
 
@@ -75,7 +81,11 @@ export interface ImportOutcome {
 
 export interface TestRepository {
   list(userId: string, filters?: TestListFilters): Promise<TestSummary[]>;
-  getSummary(userId: string, testId: string): Promise<TestSummary | null>;
+  getSummary(
+    userId: string,
+    testId: string,
+    options?: { includeUnlinked?: boolean },
+  ): Promise<TestSummary | null>;
   getDetail(userId: string, testId: string): Promise<TestDetail | null>;
   getLatestVersion(testId: string): Promise<TestVersion | null>;
   getVersionById(versionId: string): Promise<TestVersion | null>;
@@ -91,6 +101,12 @@ export interface TestRepository {
     createdAt: string;
   }): Promise<void>;
   importDefinition(input: ImportDefinitionInput): Promise<ImportOutcome>;
+  /**
+   * Writes a standalone immutable test/version without a `test_imports` link. Used for
+   * system-published Daily Quizzes so they never appear in or get deleted from a
+   * profile's personal library, while attempts still reference the same immutable rows.
+   */
+  materializeStandaloneDefinition(input: ImportDefinitionInput): Promise<ImportOutcome>;
   removeImports(userId: string, testId: string, deletedAt: string): Promise<number>;
   /** Atomically removes several import links and writes one tombstone per test. */
   removeImportsMany(userId: string, testIds: string[], deletedAt: string): Promise<number>;
@@ -169,6 +185,21 @@ export interface AttemptRepository {
   listInProgress(userId: string): Promise<ResumedAttempt[]>;
   getResult(attemptId: string, userId: string): Promise<AttemptResultRecord | null>;
   listResultDetails(userId: string): Promise<AttemptResultDetails[]>;
+}
+
+export interface DailyQuizCacheEntry {
+  date: string;
+  paper: TargetPaper;
+  testId: string;
+  testVersionId: string;
+  revision: number;
+  fetchedAt: string;
+}
+
+export interface DailyQuizRepository {
+  getCache(date: string, paper: TargetPaper): Promise<DailyQuizCacheEntry | null>;
+  getLatestCache(paper: TargetPaper): Promise<DailyQuizCacheEntry | null>;
+  saveCache(entry: DailyQuizCacheEntry): Promise<void>;
 }
 
 export interface LeaderboardFilter {

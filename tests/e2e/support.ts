@@ -60,7 +60,26 @@ export function makeDefinition(
   return { ...definition, ...overrides };
 }
 
-export async function register(page: Page, user: TestAccount): Promise<void> {
+/**
+ * Completes the one-time paper onboarding screen shown to new profiles and legacy
+ * profiles whose target paper was not yet set.
+ */
+export async function completeOnboarding(
+  page: Page,
+  paper: 'ASRB Prelims' | 'ASRB Mains' = 'ASRB Prelims',
+): Promise<void> {
+  await expect(
+    page.getByRole('heading', { name: 'Which paper are you preparing for?' }),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('radio', { name: new RegExp(`^${paper}`) }).check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+}
+
+export async function register(
+  page: Page,
+  user: TestAccount,
+  paper: 'ASRB Prelims' | 'ASRB Mains' = 'ASRB Prelims',
+): Promise<void> {
   await page.goto('/#/register');
   await expect(page.getByRole('heading', { name: 'Create password account' })).toBeVisible();
   await page.getByLabel('Username', { exact: true }).fill(user.username);
@@ -68,6 +87,7 @@ export async function register(page: Page, user: TestAccount): Promise<void> {
   await page.getByLabel('Password', { exact: true }).fill(user.password);
   await page.getByLabel('Confirm password', { exact: true }).fill(user.password);
   await page.getByRole('button', { name: 'Create account' }).click();
+  await completeOnboarding(page, paper);
   await expect(
     page.getByRole('heading', { name: `Welcome back, ${user.username}` }),
   ).toBeVisible({ timeout: 20_000 });
@@ -77,6 +97,7 @@ export async function signIn(
   page: Page,
   identifier: string,
   password: string,
+  paper: 'ASRB Prelims' | 'ASRB Mains' = 'ASRB Prelims',
 ): Promise<void> {
   await page.goto('/#/login');
   const picker = page.getByRole('heading', { name: 'Choose a profile' });
@@ -87,9 +108,13 @@ export async function signIn(
   await page.getByLabel('Username or email').fill(identifier);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: /Welcome back, / })).toBeVisible({
-    timeout: 20_000,
-  });
+  const onboarding = page.getByRole('heading', { name: 'Which paper are you preparing for?' });
+  const dashboard = page.getByRole('heading', { name: /Welcome back, / });
+  await expect(onboarding.or(dashboard)).toBeVisible({ timeout: 20_000 });
+  if (await onboarding.isVisible()) {
+    await completeOnboarding(page, paper);
+  }
+  await expect(dashboard).toBeVisible({ timeout: 20_000 });
 }
 
 export async function attemptSignIn(

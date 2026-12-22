@@ -33,6 +33,8 @@ describe('database backup export', () => {
         [4, 'profile_soft_delete'],
         [5, 'test_deletion_tombstones'],
         [6, 'test_exam_assignment'],
+        [7, 'target_paper_preference'],
+        [8, 'daily_quiz_cache'],
       ]);
     } finally {
       restored.close();

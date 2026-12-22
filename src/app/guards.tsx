@@ -8,11 +8,22 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (!user) {
     return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
   }
+  if (user.targetPaper === null && location.pathname !== '/onboarding') {
+    return (
+      <Navigate
+        to="/onboarding"
+        replace
+        state={{ from: `${location.pathname}${location.search}` }}
+      />
+    );
+  }
   return <>{children}</>;
 }
 
 export function RedirectIfAuthed({ children }: { children: ReactNode }) {
   const user = useAuthStore((state) => state.user);
-  if (user) return <Navigate to="/" replace />;
+  if (user) {
+    return <Navigate to={user.targetPaper === null ? '/onboarding' : '/'} replace />;
+  }
   return <>{children}</>;
 }

@@ -1,4 +1,5 @@
 import type { SqlDriver, SqlValue } from '@/data/driver';
+import { isTargetPaper } from '@/domain/auth';
 import type { StoredUser, User, UserRole } from '@/domain/entities';
 import type { UserRepository } from './interfaces';
 
@@ -13,6 +14,7 @@ interface UserRow {
   profileCode: string | null;
   pinHash: string | null;
   isPasswordless: number | boolean;
+  targetPaper: string | null;
 }
 
 function toBoolean(value: number | boolean | null | undefined): boolean {
@@ -43,6 +45,7 @@ function mapUser(row: UserRow): StoredUser {
     passwordless,
     hasPin: Boolean(row.pinHash),
     pinHash: row.pinHash,
+    targetPaper: isTargetPaper(row.targetPaper) ? row.targetPaper : null,
   };
 }
 
@@ -57,13 +60,14 @@ function toPublicUser(user: StoredUser): User {
     profileCode: user.profileCode,
     passwordless: user.passwordless,
     hasPin: user.hasPin,
+    targetPaper: user.targetPaper,
   };
 }
 
 const SELECT_USER = `
   SELECT id, username, email, password_hash AS passwordHash, role, created_at AS createdAt,
          initials, profile_code AS profileCode, pin_hash AS pinHash,
-         is_passwordless AS isPasswordless
+         is_passwordless AS isPasswordless, target_paper AS targetPaper
   FROM users
 `;
 
@@ -189,6 +193,20 @@ export class SqliteUserRepository implements UserRepository {
     const result = await this.db.execute(
       'UPDATE users SET pin_hash = ?, updated_at = ? WHERE id = ? AND is_deleted = 0',
       [pinHash, updatedAt, userId],
+    );
+    if (result.changes === 0) {
+      throw new Error('The account no longer exists');
+    }
+  }
+
+  async updateTargetPaper(
+    userId: string,
+    targetPaper: string | null,
+    updatedAt: string,
+  ): Promise<void> {
+    const result = await this.db.execute(
+      'UPDATE users SET target_paper = ?, updated_at = ? WHERE id = ? AND is_deleted = 0',
+      [targetPaper, updatedAt, userId],
     );
     if (result.changes === 0) {
       throw new Error('The account no longer exists');

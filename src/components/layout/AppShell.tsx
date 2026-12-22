@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
   BookOpenCheck,
+  CalendarDays,
   HelpCircle,
   History,
   LayoutDashboard,
@@ -36,6 +37,7 @@ interface NavItem {
 
 const primaryNav: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/daily-quiz', label: 'Daily Quiz', icon: CalendarDays },
   { to: '/tests', label: 'Test library', icon: BookOpenCheck },
   { to: '/generate', label: 'Generate with AI', icon: Sparkles },
   { to: '/history', label: 'Attempt history', icon: History },

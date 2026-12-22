@@ -135,8 +135,8 @@ a test version; the version itself is a UUID.
 
 Key tables: `users`, `tests`, `test_versions`, `test_sections`, `questions`,
 `test_attempts`, `attempt_answers`, `attempt_results`, `test_imports`,
-`schema_migrations`. `user_statistics` is a view derived from results, not a duplicated
-table.
+`daily_quiz_cache`, `schema_migrations`. `user_statistics` is a view derived from results,
+not a duplicated table.
 
 Integrity rules enforced in SQL and services:
 
@@ -148,6 +148,16 @@ Integrity rules enforced in SQL and services:
   stored separately in `tests.exam` (schema v6, one of `ASRB Prelims`, `ASRB Mains`,
   `NET English`, or null), so assigning an exam never changes a version's definition or
   content hash.
+- Schema v7 (`target_paper_preference`) adds a nullable constrained `users.target_paper`
+  (`ASRB Prelims` or `ASRB Mains`). New profiles complete onboarding before reaching the app;
+  legacy profiles with null are gated to onboarding on their next sign-in.
+- Schema v8 (`daily_quiz_cache`) maps `(quiz_date, paper)` to a materialized standalone
+  `test_id`, `test_version_id`, server `revision`, and `fetched_at`. Daily Quiz payloads are
+  validated and converted into normal immutable test versions with sections `General
+  Knowledge` and `English` (15 single-choice questions each, +1/−0.25), but are not inserted
+  into `test_imports`, so they never appear in or get deleted from the personal library.
+  Attempts, results, review, and history still reference the immutable version like any other
+  paper; a changed upload revision creates a new version while preserving old attempts.
 - Test deletion removes only the deleting profile's import links and records tombstones;
   tests, immutable versions, attempts, and results remain readable. Bulk deletion validates
   every selected test and writes one transaction.
@@ -282,6 +292,10 @@ part of the future sync design.
 - Every user-owned query takes `userId`; attempts/results are never read across users.
   Registration and login use generic duplicate/credential messages to limit account
   enumeration on a shared device.
+- Target paper preference is profile-owned (`users.target_paper`) and validated to `ASRB
+  Prelims` or `ASRB Mains`. Onboarding is a route guard outside the app shell; unauthenticated
+  visitors are redirected to sign-in and authenticated profiles without a paper are sent to
+  onboarding until they choose one. Settings updates the same preference.
 
 ## 9. Sync-ready future design
 
@@ -290,8 +304,13 @@ part of the future sync design.
 - Test versions carry a content hash and immutable definition JSON for distribution.
 - Attempts/results are append-only and carry device/user ids, ready for upload.
 - Writes are not gated on connectivity. Per-username database snapshots sync to the embedded
-  Supabase table for cross-device profile restore and username test discovery; a future outbox
-  table can be added by migration without changing the exam engine.
+  Supabase `profile_backups` table for cross-device profile restore and username test
+  discovery; a future outbox table can be added by migration without changing the exam engine.
+- Daily Quiz papers are published by an external chatbot/automation to the public-read
+  `daily_quizzes` table through the token-protected `upload-daily-quiz` Edge Function. The app
+  reads the row for today and the profile's target paper, validates it in the renderer, and
+  falls back to the exact local cache or latest downloaded paper for that paper when offline.
+  The upload contract and generator prompt live in [`DAILY-QUIZ.md`](DAILY-QUIZ.md).
 - Live global leaderboards remain a future server concern. The current leaderboard ranks one
   best result per account on the device database and orders by the selected metric.
   Raw score, accuracy, and completion time require a specific test because content and

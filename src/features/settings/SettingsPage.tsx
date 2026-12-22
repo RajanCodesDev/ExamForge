@@ -1,5 +1,5 @@
 ﻿import { useState, type ChangeEvent } from 'react';
-import { Database, Download, Info, Monitor, Moon, RefreshCw, Sun } from 'lucide-react';
+import { Check, Database, Download, Info, Monitor, Moon, RefreshCw, Sun, Target } from 'lucide-react';
 import { toast } from 'sonner';
 import { useServices } from '@/app/ServicesProvider';
 import { Badge } from '@/components/ui/badge';
@@ -8,11 +8,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { PageHeader } from '@/components/ui/feedback';
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
+import type { TargetPaper } from '@/domain/auth';
 import { errorMessage } from '@/domain/errors';
 import { detectRuntime } from '@/platform/createDriver';
 import { useThemeStore, type ThemeMode } from '@/stores/theme';
+import { useAuthStore, useCurrentUser } from '@/stores/auth';
 import { cn } from '@/lib/cn';
 import { AiProviderCard } from '@/features/ai/AiProviderCard';
+import { PaperChoiceGroup } from '@/features/onboarding/PaperChoice';
 
 const themeOptions: { value: ThemeMode; label: string; description: string; icon: typeof Sun }[] = [
   { value: 'light', label: 'Light', description: 'Always use the light palette.', icon: Sun },
@@ -21,12 +24,35 @@ const themeOptions: { value: ThemeMode; label: string; description: string; icon
 ];
 
 export function SettingsPage() {
-  const { backup, schemaVersion } = useServices();
+  const user = useCurrentUser();
+  const { auth, backup, cloudSync, driver, schemaVersion } = useServices();
+  const updateUser = useAuthStore((state) => state.updateUser);
   const mode = useThemeStore((state) => state.mode);
   const setMode = useThemeStore((state) => state.setMode);
+  const [paper, setPaper] = useState<TargetPaper | null>(user.targetPaper);
+  const [savingPaper, setSavingPaper] = useState(false);
+  const [paperError, setPaperError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [lastBackup, setLastBackup] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
+
+  async function savePaper() {
+    if (!paper) return;
+    setSavingPaper(true);
+    setPaperError(null);
+    try {
+      const updated = await auth.setTargetPaper(user.id, paper);
+      updateUser(updated);
+      void cloudSync.pushProfileSnapshot(updated.username, driver).catch(() => undefined);
+      toast.success(`Target paper saved as ${updated.targetPaper}.`);
+    } catch (error) {
+      const message = errorMessage(error);
+      setPaperError(message);
+      toast.error(message);
+    } finally {
+      setSavingPaper(false);
+    }
+  }
 
   async function exportBackup() {
     setExporting(true);
@@ -91,8 +117,53 @@ export function SettingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Settings"
-        description="Appearance, AI generation, database export, and environment details."
+        description="Target paper, appearance, AI generation, database export, and environment details."
       />
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Target className="size-4" />
+            Target paper
+          </CardTitle>
+          <CardDescription>
+            Daily Quiz shows the ASRB paper for this choice: 15 General Knowledge and 15
+            English questions. You can change this paper anytime here.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <PaperChoiceGroup
+            name="settings-target-paper"
+            value={paper}
+            onChange={(value) => {
+              setPaper(value);
+              setPaperError(null);
+            }}
+            disabled={savingPaper}
+          />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span>Current paper:</span>
+              <Badge variant={user.targetPaper ? 'default' : 'outline'}>
+                {user.targetPaper ?? 'Not set'}
+              </Badge>
+            </div>
+            <Button
+              type="button"
+              onClick={() => void savePaper()}
+              disabled={savingPaper || !paper || paper === user.targetPaper}
+            >
+              {savingPaper ? <Spinner /> : <Check />}
+              Save paper
+            </Button>
+          </div>
+          {paperError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {paperError}
+            </p>
+          ) : null}
+        </CardContent>
+      </Card>
 
       <AiProviderCard />
 
@@ -251,4 +322,3 @@ export function SettingsPage() {
     </div>
   );
 }
-

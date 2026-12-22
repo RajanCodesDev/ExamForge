@@ -1,0 +1,309 @@
+# Daily Quiz: upload API, JSON format, and generator prompt
+
+Daily Quiz gives each profile one ASRB paper per day: **15 General Knowledge + 15
+English single-choice MCQs**, for **30 marks** with **+1 for a correct answer** and
+**−0.25 for a wrong answer**. Papers are generated outside the app by a scheduled
+chatbot/automation that keeps memory of previously asked questions, and are uploaded
+through the token-protected Supabase Edge Function documented below.
+
+## How the app uses a Daily Quiz
+
+1. After sign-in or profile creation, onboarding asks whether the learner is preparing
+   for **ASRB Prelims** or **ASRB Mains**. The choice can be changed at any time in
+   **Settings → Target paper**.
+2. The **Daily Quiz** tab loads today's published paper for that choice from the public
+   `daily_quizzes` table (local calendar date, `YYYY-MM-DD`).
+3. The payload is strictly validated in the renderer, converted into a normal immutable
+   test definition, and cached locally in SQLite as a standalone test/version. It is
+   intentionally **not** inserted into `test_imports`, so a Daily Quiz never appears in
+   or gets deleted from the personal Test Library while attempts and results remain
+   first-class history.
+4. If the server is unreachable, the app shows the cached copy for today, or the latest
+   downloaded copy for that paper with a clear notice. Starting, pausing, resuming,
+   expiry submission, scoring, review, and history use the same exam engine.
+5. Each date/paper has a deterministic local source ID:
+   `daily-quiz-YYYY-MM-DD-asrb-prelims` or `daily-quiz-YYYY-MM-DD-asrb-mains`.
+   Uploading changed content for the same date/paper creates a new immutable version
+   (the server increments `revision`); an identical retry is a no-op.
+
+The authoritative payload schema is
+[`src/domain/dailyQuiz/schema.ts`](../src/domain/dailyQuiz/schema.ts). The Edge Function
+has a mirrored validator in
+[`supabase/functions/upload-daily-quiz/validation.ts`](../supabase/functions/upload-daily-quiz/validation.ts);
+keep both in sync.
+
+## Supabase setup
+
+The project files are:
+
+- [`supabase/migrations/20261222_create_daily_quizzes.sql`](../supabase/migrations/20261222_create_daily_quizzes.sql)
+  — table, constraints, indexes, RLS public-read policy, and grants.
+- [`supabase/functions/upload-daily-quiz/index.ts`](../supabase/functions/upload-daily-quiz/index.ts)
+  — upload endpoint (Deno Edge Function).
+- [`supabase/functions/upload-daily-quiz/validation.ts`](../supabase/functions/upload-daily-quiz/validation.ts)
+  — strict Zod payload validation and canonical SHA-256 hashing.
+
+Apply the migration and deploy the function (one-time, from the repository root with the
+Supabase CLI linked to the project):
+
+```bash
+supabase db push
+supabase secrets set DAILY_QUIZ_UPLOAD_TOKEN="<long-random-secret>"
+supabase functions deploy upload-daily-quiz --no-verify-jwt
+```
+
+`--no-verify-jwt` disables Supabase's platform JWT check so the function can authenticate
+automations with its own `x-upload-token` header. The function still checks the token in
+constant time before reading or writing anything. Never put `DAILY_QUIZ_UPLOAD_TOKEN` in
+the app bundle, repository, or chatbot prompt; store it only in the automation's secret
+store and Supabase function secrets. Rotate it with
+`supabase secrets set DAILY_QUIZ_UPLOAD_TOKEN="<new-secret>"` if it leaks.
+
+The table is publicly readable only for `published = true` rows via the project's
+publishable/anon key. Writes require the service-role key, which exists only inside the
+Edge Function runtime. Do not add anon/authenticated write policies.
+
+## Upload endpoint
+
+**Method and URL**
+
+```text
+POST https://vjshfyjpmglkprqvzccl.supabase.co/functions/v1/upload-daily-quiz
+```
+
+This is the embedded project URL from [`src/config/cloud.ts`](../src/config/cloud.ts); if
+you deploy to a different Supabase project, replace the host with that project's URL (or
+read `SUPABASE_URL` from your environment variables). The anon/publishable key is also in
+`src/config/cloud.ts`; automations should read both from environment variables.
+
+> **Deployment status:** the repository supplies the SQL migration and Edge Function, but
+> the embedded Supabase project must have them applied/deployed (and
+> `DAILY_QUIZ_UPLOAD_TOKEN` set) before this endpoint accepts uploads. Until then requests
+> return `404` and the app shows the not-published or offline-cache state.
+
+**Headers**
+
+```text
+Content-Type: application/json
+apikey: <SUPABASE_ANON_KEY>
+x-upload-token: <DAILY_QUIZ_UPLOAD_TOKEN>
+```
+
+**Example request**
+
+```bash
+curl -X POST "$SUPABASE_URL/functions/v1/upload-daily-quiz" \
+  -H "Content-Type: application/json" \
+  -H "apikey: $SUPABASE_ANON_KEY" \
+  -H "x-upload-token: $DAILY_QUIZ_UPLOAD_TOKEN" \
+  --data-binary @public/samples/sample-daily-quiz.json
+```
+
+A complete valid payload is in
+[`public/samples/sample-daily-quiz.json`](../public/samples/sample-daily-quiz.json).
+
+**Responses**
+
+| Status | Meaning |
+|---|---|
+| `201` | Created the first published paper for that date + paper. |
+| `200` | Updated changed content (`status: "updated"`, revision +1) or identical retry (`status: "unchanged"`, revision unchanged). |
+| `400` | Body was not valid JSON. |
+| `401` | Missing or wrong `x-upload-token`. |
+| `405` | Method other than `POST`/`OPTIONS`. |
+| `422` | Payload failed schema validation; `details` lists `{ path, message }` issues. |
+| `500` / `502` | Server secret missing or Supabase read/write failed; safe to retry with backoff. |
+
+Example success body:
+
+```json
+{
+  "ok": true,
+  "status": "created",
+  "date": "2026-12-22",
+  "paper": "ASRB Prelims",
+  "revision": 1
+}
+```
+
+Uploading the same content again returns `status: "unchanged"` and keeps the revision.
+The app compares the payload content hash with its cached version, so no extra version
+is created locally on retries either.
+
+## JSON payload format
+
+Every object is strict: unknown keys are rejected. Both `gk` and `english` must contain
+exactly 15 questions.
+
+```json
+{
+  "schemaVersion": "1.0",
+  "date": "2026-12-22",
+  "paper": "ASRB Prelims",
+  "title": "ASRB Prelims Daily Quiz - 22 Dec 2026",
+  "durationSeconds": 1800,
+  "gk": [
+    {
+      "prompt": "Which house of the Indian Parliament is known as the Council of States?",
+      "options": ["Lok Sabha", "Rajya Sabha", "Legislative Assembly", "Vidhan Parishad"],
+      "correctOptionIndex": 1,
+      "explanation": "The Rajya Sabha is the upper house and represents the states and union territories.",
+      "topic": "Indian Polity",
+      "difficulty": "medium"
+    }
+  ],
+  "english": [
+    {
+      "prompt": "Choose the word closest in meaning to 'diligent'.",
+      "options": ["Careless", "Hardworking", "Quick-tempered", "Uninterested"],
+      "correctOptionIndex": 1,
+      "explanation": "Diligent means showing steady and careful effort; hardworking is the closest synonym.",
+      "topic": "Vocabulary",
+      "difficulty": "easy"
+    }
+  ]
+}
+```
+
+The abbreviated snippet above is illustrative; the real request needs **15 `gk` items
+and 15 `english` items**. See the shipped sample for the complete shape.
+
+### Top-level fields
+
+| Field | Type | Rules |
+|---|---|---|
+| `schemaVersion` | string | Must be `"1.0"`. |
+| `date` | string | `YYYY-MM-DD`, a real Gregorian calendar date. Use the quiz's local date. |
+| `paper` | string | `"ASRB Prelims"` or `"ASRB Mains"`. |
+| `title` | string (optional) | 2–200 characters. Defaults to `<paper> Daily Quiz - <date>`. |
+| `durationSeconds` | integer (optional) | 300–7200; defaults to `1800` (30 minutes). |
+| `gk` | array | Exactly 15 question objects. |
+| `english` | array | Exactly 15 question objects. |
+
+### Question fields
+
+| Field | Type | Rules |
+|---|---|---|
+| `prompt` | string | 1–5000 characters; must be unique across all 30 questions after trimming, lowercasing, and collapsing whitespace. |
+| `options` | string[] | Exactly 4 non-empty options (each 1–1000 chars), unique within the question (case-insensitive). |
+| `correctOptionIndex` | integer | `0`, `1`, `2`, or `3` matching the option array position. |
+| `explanation` | string (optional) | 1–5000 characters. Shown in result review. |
+| `topic` | string (optional) | 1–80 characters; also used as the question's analytics tag. |
+| `difficulty` | string (optional) | `"easy"`, `"medium"`, or `"hard"`; defaults to `"medium"`. |
+
+The app converts each question to a single-choice MCQ with `marks: 1` and
+`negativeMarks: 0.25`. The two sections are titled **General Knowledge** and **English**.
+
+## ASRB source briefs used for generation
+
+### ASRB Prelims — General Knowledge
+
+- **Scope:** General awareness of environment and society; current events; everyday
+  observation and experience in a scientific aspect; India and neighbouring countries —
+  History, Culture, Geography, Economic Science, General Policy, and Scientific Research.
+- **Official pattern:** 25 objective MCQs · 25 marks · +1 per correct answer / −0.25 per
+  wrong answer · available in English and Hindi.
+- **Daily Quiz use:** 15 of the 30 Daily Quiz questions are GK, written in clear English
+  for the app's single-prompt schema. Avoid questions whose answer depends on a
+  language-specific wordplay or translation nuance.
+
+### ASRB Prelims — General English
+
+- **Scope:** Correct English understanding, basic comprehension, and writing ability.
+- **Official pattern:** 25 objective MCQs · 25 marks · +1 per correct answer / −0.25 per
+  wrong answer · English only.
+- **Daily Quiz use:** 15 of the 30 Daily Quiz questions are English: vocabulary,
+  grammar, spelling, idioms, sentence correction, and short reading comprehension.
+
+## Chatbot system prompt (Gemini scheduler or any automation)
+
+Use the prompt below in the scheduled generation job. The automation must keep its own
+persistent memory of previously generated questions and fill the placeholders before
+calling the model.
+
+```text
+You are an expert ASRB (Assam Public Service Commission / Agricultural Scientists Recruitment Board combined competitive examination) content setter. You generate one Daily Quiz paper per calendar date for the ExamForge app.
+
+TASK
+Create a Daily Quiz for DATE = {{DATE}} and PAPER = {{PAPER}} ("ASRB Prelims" or "ASRB Mains").
+Return ONLY one valid JSON object matching the schema below. No markdown fences, no commentary, no trailing text.
+
+OUTPUT SCHEMA (strict — unknown keys are rejected)
+{
+  "schemaVersion": "1.0",
+  "date": "{{DATE}}",
+  "paper": "{{PAPER}}",
+  "title": "<PAPER> Daily Quiz - <human-readable date>",
+  "durationSeconds": 1800,
+  "gk": [ exactly 15 question objects ],
+  "english": [ exactly 15 question objects ]
+}
+Each question object must be:
+{
+  "prompt": "question text",
+  "options": ["option A", "option B", "option C", "option D"],
+  "correctOptionIndex": 0 | 1 | 2 | 3,
+  "explanation": "short factual explanation",
+  "topic": "short topic label",
+  "difficulty": "easy" | "medium" | "hard"
+}
+
+HARD VALIDATION RULES
+1. "gk" must contain exactly 15 questions and "english" exactly 15 questions (30 total).
+2. Every question must have exactly 4 distinct, non-empty options. correctOptionIndex must be an integer 0–3 and must point to the single correct option.
+3. Prompts must all be unique across both sections, even after ignoring case and extra spaces. Do not paraphrase or reuse a question from PREVIOUSLY ASKED QUESTIONS below.
+4. Use only the allowed keys. Every prompt, explanation, topic, and option must be a non-empty string. Keep explanations under 300 characters, topics under 80 characters, and prompts under 500 characters.
+5. Do not use markdown, LaTeX delimiters, HTML, or numbering inside option text.
+6. Verify every fact, calculation, and grammar answer before finalising. Only one answer must be defensible under standard exam conventions. Do not write "all of the above" or "none of the above".
+7. Use current affairs only up to your reliable knowledge for {{DATE}}; prefer stable, verifiable facts when recent events are uncertain.
+
+ASRB PRELIMS — GENERAL KNOWLEDGE BRIEF
+General awareness of environment and society; current events; everyday observation and experience in a scientific aspect; India and neighbouring countries — History, Culture, Geography, Economic Science, General Policy, and Scientific Research.
+Official ASRB Prelims pattern for reference: 25 objective MCQs · 25 marks · +1 per correct answer, −0.25 per wrong answer; the official paper is bilingual (English and Hindi). In this app's Daily Quiz schema, write the 15 GK questions in clear English and avoid translation-dependent wordplay.
+
+ASRB PRELIMS — GENERAL ENGLISH BRIEF
+Correct English understanding, basic comprehension, and writing ability.
+Official ASRB Prelims pattern for reference: 25 objective MCQs · 25 marks · +1 per correct answer, −0.25 per wrong answer; English only.
+Across the 15 English questions, mix vocabulary (synonyms, antonyms, one-word substitution, idioms), grammar and sentence correction, spelling, and at least one short comprehension-based item or sentence-completion item.
+
+ASRB MAINS NOTE
+For PAPER = "ASRB Mains", keep the same 30-question format (15 GK + 15 English) with a slightly deeper analytical/current-affairs emphasis appropriate for Mains preparation while staying strictly within objective single-choice MCQs.
+
+DISTRIBUTION
+- GK: spread the 15 questions across geography, history/culture, polity/general policy, economy, environment/science, and current events. For ASRB Prelims, touch India and neighbouring countries where relevant.
+- English: spread the 15 questions across vocabulary, grammar/usage, spelling/idioms, and comprehension/writing-skills style MCQs.
+- Difficulty mix: roughly 5 easy, 8 medium, 2 hard per section.
+
+PREVIOUSLY ASKED QUESTIONS (never repeat or closely paraphrase these):
+{{PREVIOUS_QUESTIONS}}
+
+If the previous-questions list is empty, generate fresh questions normally. If a topic is crowded in the memory list, choose a different topic or angle.
+```
+
+### Memory and scheduling instructions for the automation
+
+1. Store a rolling JSON/CSV list of every previously uploaded question prompt per paper
+   (including date, section, and topic). Keep at least the last 180 days or 2,700 GK +
+   2,700 English prompts for that paper, whichever is larger.
+2. Before each generation, replace `{{PREVIOUS_QUESTIONS}}` with a compact list of prior
+   prompts (or the most relevant recent subset plus topic counts) and set `{{DATE}}` to
+   the local calendar date in `YYYY-MM-DD` and `{{PAPER}}` to the target paper.
+3. Run the generation for `ASRB Prelims` and/or `ASRB Mains`, parse the response, and
+   verify locally that `gk` and `english` each have 15 items before uploading.
+4. POST the JSON to the upload endpoint with the `x-upload-token` header. Only append the
+   questions to memory after a `200`/`201` response. On `422`, send the validation
+   `details` back to the model for one corrected retry; on network/5xx errors, retry with
+   exponential backoff (the endpoint is idempotent for identical content).
+5. Never put the upload token in the prompt or in the generated paper. Keep the token in
+   the scheduler's secret store.
+
+## Offline and security notes
+
+- The app never needs the upload token. It reads only public `published = true` rows and
+  treats the payload as untrusted input: strict schema validation runs before conversion
+  or storage, and the existing test definition schema validates the final object again.
+- A malformed published row is not cached and shows a clear "could not be read" state.
+- Daily Quiz tests are standalone immutable versions; deleting a library test cannot
+  delete them, and they are not included in profile shared-test discovery.
+- `daily_quiz_cache` stores only `(quiz_date, paper) → test_id/test_version_id` and fetch
+  metadata; it is part of the normal SQLite backup and cloud snapshot.

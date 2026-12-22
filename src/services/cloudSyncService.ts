@@ -1,4 +1,5 @@
 import type { SqlDriver } from '@/data/driver';
+import { migrate } from '@/data/sqlite/migrate';
 import { testDefinitionSchema, type ExamCategory, type TestDefinition } from '@/domain/test/schema';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { resolveCloudConfig, type CloudBackendConfig } from '@/config/cloud';
@@ -263,6 +264,9 @@ export class CloudSyncService {
       throw new Error('The cloud copy of this profile could not be read');
     }
     await driver.restoreDatabase(bytes);
+    // Cloud snapshots may predate the current schema; bring the restored copy forward
+    // before repositories read newly added columns/tables.
+    await migrate(driver);
     writeProfileSyncState(key, { updatedAt: row.updatedAt, hash: hashBytes(bytes) });
     return 'restored';
   }

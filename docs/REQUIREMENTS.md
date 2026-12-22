@@ -181,6 +181,29 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [~] One real third-party provider smoke run on each platform remains manual (mocked provider
       verified in CI-style E2E; browser builds also depend on provider CORS)
 
+## Daily Quiz and target paper
+
+- [x] Onboarding asks for the target paper (`ASRB Prelims` / `ASRB Mains`) and notes it can be
+      changed in Settings; existing profiles without a paper are gated until they choose
+- [x] Settings target-paper card updates the profile preference; schema v7 constrains values
+- [x] Daily Quiz navbar tab loads one paper per local date for the selected target paper:
+      exactly 15 GK + 15 English single-choice MCQs, 30 marks, +1 correct / −0.25 wrong,
+      default 30-minute timer
+- [x] Strict Zod payload validation, immutable version conversion, standalone cache
+      (schema v8) excluded from the personal Test library, and reuse of the normal exam
+      engine for start/pause/resume/expiry/submit/review/history
+- [x] Offline fallback to today's cached copy or the latest downloaded copy for that paper
+      with clear notices, and explicit not-published/invalid/offline states
+- [x] Changed uploads for the same date/paper create a new immutable version; identical
+      retries reuse the cached version
+- [x] Documented upload endpoint, payload format, responses, ASRB Prelims source briefs,
+      chatbot system prompt, memory/scheduling guidance, and complete sample payload
+      (`docs/DAILY-QUIZ.md`, `public/samples/sample-daily-quiz.json`)
+- [x] Supabase migration and token-protected Edge Function supplied in `supabase/`
+- [~] Live Supabase deployment of `daily_quizzes` and `upload-daily-quiz` with
+      `DAILY_QUIZ_UPLOAD_TOKEN` remains an external setup step; live chatbot upload was not
+      exercised from this environment
+
 ## Future server readiness
 
 - [x] Repository/service abstractions + UUIDs
@@ -203,11 +226,12 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
        provisioning, duplicate accounts, generic credential errors, password change,
       any-user import authorization, immutable export, leaderboard metrics/filters/
       tie-breaking, and profile metric persistence
-- [x] E2E: 18-step workflow plus listed edge cases (14 Playwright tests: auth, import,
+- [x] E2E: 18-step workflow plus listed edge cases (20 Playwright tests: auth, import,
       invalid JSON/duplicate ids/empty paper, re-import, versions, archive/restore, expiry,
       blank submission, pause/resume across reload, mocked-provider AI generation,
-      leaderboard, backup/reopen, responsive navigation)
-- [x] All critical tests green (24 files / 156 unit/integration tests, 14 E2E tests, PWA 13,
+      leaderboard, backup/reopen, responsive navigation, library exam/bulk actions, onboarding
+      target paper, and mocked-cloud Daily Quiz start/resume/submit/history)
+- [x] All critical tests green (27 files / 178 unit/integration tests, 20 E2E tests, PWA 13,
       Windows 12, Android debug 12 / release 11, Linux main-process migration checks)
 - [x] Performance sanity: 100/500/1,000-question harness; final 1,000-question run:
       import 93 ms, start 75 ms, open 21 ms, submit 26 ms
@@ -220,7 +244,7 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Setup, development, production, Windows/Linux/Android/PWA build docs (`README.md`,
       `docs/BUILD.md`, `docs/RELEASE.md`)
 - [x] Test docs, automated suite, environment config, Git-ready structure (`README.md`,
-      `docs/TESTING.md`, 156 unit/integration tests, 14 E2E tests, perf harness)
+      `docs/TESTING.md`, 178 unit/integration tests, 20 E2E tests, perf harness)
 - [x] Docker only where appropriate (not desktop SQLite runtime)
 - [x] Phase reports (implemented/decisions/files/tests/results/issues/remaining; see
       `docs/PLAN.md` and `CHANGELOG.md`)

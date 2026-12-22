@@ -8,8 +8,8 @@ Capacitor Android app from one codebase. Profiles sync through an embedded Supab
 signing in uploads the current database snapshot so the same profile can be opened on another
 device, and searching a username discovers the tests that profile imported. Each device keeps
 a local SQLite working copy (IndexedDB on web/PWA/Android, `better-sqlite3` on Electron) so the
-app keeps working offline; cloud sync/discovery and opt-in AI generation are the only network
-services.
+app keeps working offline; cloud sync/discovery, the Daily Quiz download, and opt-in AI
+generation are the only network services.
 
 The eight delivery phases in [`docs/PLAN.md`](docs/PLAN.md) are verified: foundation,
 versioned JSON import, exam engine, scoring/results, analytics/history, accounts and the
@@ -35,6 +35,14 @@ discovery, per-profile test deletion, and a shared web database engine on Androi
   breakdowns, analytics, attempt history, and leaderboard filters/ties.
 - Profiles: passwordless profiles with optional PINs plus password accounts, PBKDF2 hashing,
   session restoration, password change, profile switching, and account-scoped authorization.
+  New profiles choose a target paper during onboarding (`ASRB Prelims` or `ASRB Mains`), which
+  can be changed later in Settings.
+- Daily Quiz: one cloud-published ASRB paper per day with 15 General Knowledge and 15 English
+  single-choice questions, 30 marks at +1 correct / −0.25 wrong, and a 30-minute default timer.
+  The selected target paper decides which quiz loads; papers are validated, cached locally for
+  offline use, kept out of the personal Test library, and run through the normal exam engine.
+  Upload endpoint, JSON payload format, and a chatbot system prompt are documented in
+  [`docs/DAILY-QUIZ.md`](docs/DAILY-QUIZ.md).
 - Cloud profiles and test discovery: while signed in, the app uploads changed profile snapshots
   to the embedded cloud backend; the login screen can load a profile from another device by
   username, and the Test library can search a username to browse that profile's tests, import
@@ -47,9 +55,9 @@ discovery, per-profile test deletion, and a shared web database engine on Androi
   `better-sqlite3` and an OS save dialog for SQLite backups; Android with the same sql.js +
   IndexedDB engine as the PWA, cloud profile snapshots, force-stop recovery, and a portable
   backup share sheet.
-- SQLite schema v6 with forward-only migrations, profile fields, pause state, profile soft
-  delete, per-profile test deletion tombstones, optional exam-section metadata, foreign keys,
-  indexes, and immutability triggers.
+- SQLite schema v8 with forward-only migrations, profile fields and target-paper preference,
+  Daily Quiz cache, pause state, profile soft delete, per-profile test deletion tombstones,
+  optional exam-section metadata, foreign keys, indexes, and immutability triggers.
 
 ## TODO / FUTURE DEVELOPMENT
 
@@ -108,7 +116,8 @@ React UI → application services → repositories → SqlDriver
                                               ├─ sql.js + IndexedDB (web/PWA/Android)
                                               └─ better-sqlite3 + IPC (Electron)
 
-Cloud sync → Supabase profile_backups (per-username SQLite snapshots)
+Cloud sync → Supabase `profile_backups` (per-username SQLite snapshots)
+Daily Quiz → Supabase `daily_quizzes` (published payloads) → validated local cache
 ```
 
 The renderer never executes SQL directly. Imported definitions are validated with Zod,
@@ -225,9 +234,10 @@ Exact checksums, installation notes, and per-target verification evidence are in
 
 ## Testing and security
 
-- 24 Vitest files / 156 unit and integration tests, 14 Playwright E2E tests (including the
-  named 18-step journey, pause/resume across reload, and a mocked-provider AI generation
-  journey), and platform smoke scripts for PWA, Electron, and Android.
+- 27 Vitest files / 178 unit and integration tests, 20 Playwright E2E tests (including the
+  named 18-step journey, pause/resume across reload, a mocked-provider AI generation journey,
+  onboarding and Settings paper changes, and a mocked Daily Quiz journey), and platform smoke
+  scripts for PWA, Electron, and Android.
 - Large-paper harness measured import/start/open/save/submit at 100, 500, and 1,000 questions.
 - Test strategy, commands, fixtures, and measured timings: [`docs/TESTING.md`](docs/TESTING.md).
 - Threat model, controls, dependency audit, and residual risks: [`docs/SECURITY.md`](docs/SECURITY.md).
@@ -238,6 +248,11 @@ Exact checksums, installation notes, and per-target verification evidence are in
 - Android restore uses the same portable-backup path as the PWA. Profiles created by the older
   native-SQLite Android build are not imported automatically; export a backup from that build
   first, or open the profile from its cloud snapshot.
+- Daily Quiz uploads require the `daily_quizzes` table migration and `upload-daily-quiz` Edge
+  Function to be deployed to Supabase with a secret `DAILY_QUIZ_UPLOAD_TOKEN` (see
+  [`docs/DAILY-QUIZ.md`](docs/DAILY-QUIZ.md)). Until then the app shows the not-published or
+  offline-cache state. The app validates structure, not factual correctness of uploaded
+  questions.
 - Cloud profile snapshots are public to anyone holding the embedded publishable key. Do not
   store sensitive content or rely on cloud backups for confidentiality.
 - Linux AppImage/`.deb` (last built for 1.2.0) were built and the packaged main process/migrations
@@ -265,6 +280,7 @@ Exact checksums, installation notes, and per-target verification evidence are in
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — runtime shape, layering, schema, decisions
 - [`docs/IMPORT-FORMAT.md`](docs/IMPORT-FORMAT.md) — JSON test format and validation rules
+- [`docs/DAILY-QUIZ.md`](docs/DAILY-QUIZ.md) — Daily Quiz upload API, payload format, and generator prompt
 - [`docs/BUILD.md`](docs/BUILD.md) — Windows/Linux/Android/PWA build and smoke instructions
 - [`docs/TESTING.md`](docs/TESTING.md) — test matrix, E2E, performance, platform smoke evidence
 - [`docs/SECURITY.md`](docs/SECURITY.md) — threat model, controls, audit, residual risk

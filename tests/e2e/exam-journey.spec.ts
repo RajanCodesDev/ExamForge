@@ -162,7 +162,7 @@ test('@journey completes the 18-step exam lifecycle across all six renderers', a
     await page.getByRole('link', { name: 'Attempt history' }).click();
     await expect(page.getByRole('heading', { name: 'Attempt history' })).toBeVisible();
     await nav(page, 'Profile');
-    await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Profile', exact: true })).toBeVisible();
     await expect(page.getByText('Tests completed', { exact: true })).toBeVisible();
     await expect(page.getByText('Total attempts', { exact: true })).toBeVisible();
     await expect(page.getByText('100%').first()).toBeVisible();

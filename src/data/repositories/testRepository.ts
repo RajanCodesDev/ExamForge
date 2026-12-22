@@ -200,8 +200,14 @@ export class SqliteTestRepository implements TestRepository {
     return this.summaries(userId, where, params);
   }
 
-  async getSummary(userId: string, testId: string): Promise<TestSummary | null> {
-    const summaries = await this.summaries(userId, ['t.id = ?'], [testId]);
+  async getSummary(
+    userId: string,
+    testId: string,
+    options: { includeUnlinked?: boolean } = {},
+  ): Promise<TestSummary | null> {
+    const summaries = await this.summaries(userId, ['t.id = ?'], [testId], {
+      includeUnlinked: options.includeUnlinked,
+    });
     return summaries[0] ?? null;
   }
 
@@ -335,6 +341,17 @@ export class SqliteTestRepository implements TestRepository {
   }
 
   async importDefinition(input: ImportDefinitionInput): Promise<ImportOutcome> {
+    return this.writeDefinition(input, true);
+  }
+
+  async materializeStandaloneDefinition(input: ImportDefinitionInput): Promise<ImportOutcome> {
+    return this.writeDefinition(input, false);
+  }
+
+  private async writeDefinition(
+    input: ImportDefinitionInput,
+    linkImport: boolean,
+  ): Promise<ImportOutcome> {
     const { definition, contentHash, importedBy, warnings, createdAt } = input;
     const existingRows = await this.db.select<{ id: string }>(
       'SELECT id FROM tests WHERE source_id = ?',
@@ -453,25 +470,27 @@ export class SqliteTestRepository implements TestRepository {
       }
     });
 
-    statements.push({
-      sql: `INSERT INTO test_imports
-              (id, test_id, test_version_id, imported_by, content_hash, warnings_json, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      params: [
-        importId,
-        testId,
-        testVersionId,
-        importedBy,
-        contentHash,
-        JSON.stringify(warnings),
-        createdAt,
-      ],
-    });
+    if (linkImport) {
+      statements.push({
+        sql: `INSERT INTO test_imports
+                (id, test_id, test_version_id, imported_by, content_hash, warnings_json, created_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        params: [
+          importId,
+          testId,
+          testVersionId,
+          importedBy,
+          contentHash,
+          JSON.stringify(warnings),
+          createdAt,
+        ],
+      });
 
-    statements.push({
-      sql: 'DELETE FROM test_deletions WHERE user_id = ? AND test_id = ?',
-      params: [importedBy, testId],
-    });
+      statements.push({
+        sql: 'DELETE FROM test_deletions WHERE user_id = ? AND test_id = ?',
+        params: [importedBy, testId],
+      });
+    }
 
     await this.db.transaction(statements);
     return { testId, testVersionId, version: definition.version };

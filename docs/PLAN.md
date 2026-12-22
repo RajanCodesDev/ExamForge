@@ -541,6 +541,27 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
   `npm run test:e2e` (16 Chromium tests including mocked-snapshot import-all and long-press
   bulk delete) pass.
 
+### Daily Quiz and paper onboarding (unreleased)
+
+- Schema v7 (`target_paper_preference`) adds constrained `users.target_paper`; onboarding is a
+  route guard outside the app shell, new profiles must choose `ASRB Prelims` or `ASRB Mains`,
+  and Settings can change the paper later.
+- Schema v8 (`daily_quiz_cache`) caches materialized standalone Daily Quiz versions per
+  `(quiz_date, paper)` without `test_imports` links, keeping them out of the personal library
+  while attempts/results remain normal history. Cloud snapshot restore now re-runs forward
+  migrations and backup validation recognizes both new migration names.
+- Added strict Daily Quiz payload validation/conversion (`15 GK + 15 English`, +1/−0.25),
+  Supabase REST reader, `DailyQuizService` with online validation, immutable revisioning and
+  offline exact/latest fallback, Daily Quiz page, navbar tab, Help section, sample payload,
+  upload Edge Function/migration, and `docs/DAILY-QUIZ.md` (endpoint, JSON format, ASRB
+  Prelims briefs, chatbot system prompt, memory/scheduling guidance).
+- Verification: `npm run typecheck`, `npm run lint`, `npm test` (27 files / 178 tests), and
+  `npm run test:e2e` (20 Chromium tests including mocked onboarding/Settings and Daily Quiz
+  start/resume/submit journeys) pass.
+- Known deployment gap: the Supabase project still needs the supplied `daily_quizzes`
+  migration and `upload-daily-quiz` Edge Function deployed with `DAILY_QUIZ_UPLOAD_TOKEN`
+  before live chatbot uploads work.
+
 ## Context and token discipline
 
 1. Load only the skill routed by the task (`AGENTS.md` table). Read `SKILL.md`; open only
@@ -582,6 +603,7 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
 | `feat(android): use web database engine and global cloud sync` | Android shared IndexedDB engine + cloud snapshots | verified — `8afce02`, typecheck + lint + 156 Vitest tests + 12 debug / 11 release Android smoke checks + signed release APK/AAB |
 | `docs: reposition app as cloud-synced cross-device platform` | 1.2.x copy and hosted model docs | verified — `c7df25b`, typecheck + lint + 156 Vitest + 14 E2E + Pages build |
 | `chore(release): prepare 1.2.2 release` | 1.2.2 packaging, smoke script fixes, and release docs | verified — tag `v1.2.2`, 156 Vitest + 14 E2E + Windows/Android/PWA builds and smoke checks |
+| `feat(library): add exam sections, import-all, and bulk delete` | library exam metadata, import-all, bulk delete | verified — `e429613`, typecheck + lint + 162 Vitest + 16 E2E + Pages deploy |
 
 ## Open decisions / follow-ups
 

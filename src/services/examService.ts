@@ -50,7 +50,7 @@ export class ExamService {
     const existing = await this.attempts.findInProgress(userId, testId);
     if (existing) return { attemptId: existing.id, resumed: true };
 
-    const summary = await this.tests.getSummary(userId, testId);
+    const summary = await this.tests.getSummary(userId, testId, { includeUnlinked: true });
     if (!summary) throw new NotFoundError('That test no longer exists');
     if (summary.archivedAt) throw new AppError('Archived tests cannot be started', 'test_archived');
 

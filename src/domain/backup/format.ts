@@ -37,6 +37,8 @@ export const KNOWN_MIGRATION_NAMES = [
   'profile_soft_delete',
   'test_deletion_tombstones',
   'test_exam_assignment',
+  'target_paper_preference',
+  'daily_quiz_cache',
 ] as const;
 
 export const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;

@@ -23,6 +23,12 @@ const AuthPage = lazy(async () => ({
 const DashboardPage = lazy(async () => ({
   default: (await import('@/features/dashboard/DashboardPage')).DashboardPage,
 }));
+const DailyQuizPage = lazy(async () => ({
+  default: (await import('@/features/dailyQuiz/DailyQuizPage')).DailyQuizPage,
+}));
+const OnboardingPage = lazy(async () => ({
+  default: (await import('@/features/onboarding/OnboardingPage')).OnboardingPage,
+}));
 const ExamPage = lazy(async () => ({
   default: (await import('@/features/exam/ExamPage')).ExamPage,
 }));
@@ -111,6 +117,14 @@ export function App() {
 
             {/* Full-screen routes outside the application chrome. */}
             <Route
+              path="/onboarding"
+              element={
+                <RequireAuth>
+                  <OnboardingPage />
+                </RequireAuth>
+              }
+            />
+            <Route
               path="/exam/:attemptId"
               element={
                 <RequireAuth>
@@ -137,6 +151,7 @@ export function App() {
               }
             >
               <Route index element={<DashboardPage />} />
+              <Route path="/daily-quiz" element={<DailyQuizPage />} />
               <Route path="/tests" element={<TestsPage />} />
               <Route path="/tests/:testId" element={<TestDetailPage />} />
               <Route path="/users/:username/tests/:testId" element={<SharedTestPage />} />
