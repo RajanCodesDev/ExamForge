@@ -66,10 +66,10 @@ export default defineConfig(({ mode }) => {
                 'icons/icon-maskable-512.png',
               ],
               manifest: {
-                name: 'ExamForge — Offline Examination Platform',
+                name: 'ExamForge — Cross-Device Examination Platform',
                 short_name: 'ExamForge',
                 description:
-                  'Offline-first objective examination platform for timed tests, analytics, and review.',
+                  'Cross-device examination platform with cloud-synced profiles, timed tests, analytics, and review.',
                 theme_color: '#0f172a',
                 background_color: '#f8fafc',
                 display: 'standalone',

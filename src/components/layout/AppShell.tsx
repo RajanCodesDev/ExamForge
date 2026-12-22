@@ -81,7 +81,7 @@ function Brand() {
       </div>
       <div className="leading-tight">
         <p className="text-sm font-semibold tracking-tight">ExamForge</p>
-        <p className="text-[11px] text-muted-foreground">Offline exam platform</p>
+        <p className="text-[11px] text-muted-foreground">Cloud-synced exam platform</p>
       </div>
     </div>
   );

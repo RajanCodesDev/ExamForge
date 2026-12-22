@@ -79,7 +79,7 @@ export async function signIn(
   password: string,
 ): Promise<void> {
   await page.goto('/#/login');
-  const picker = page.getByRole('heading', { name: 'Choose a local profile' });
+  const picker = page.getByRole('heading', { name: 'Choose a profile' });
   if (await picker.isVisible()) {
     await page.getByRole('button', { name: 'Sign in with a password account' }).click();
   }
@@ -98,7 +98,7 @@ export async function attemptSignIn(
   password: string,
 ): Promise<void> {
   await page.goto('/#/login');
-  const picker = page.getByRole('heading', { name: 'Choose a local profile' });
+  const picker = page.getByRole('heading', { name: 'Choose a profile' });
   if (await picker.isVisible()) {
     await page.getByRole('button', { name: 'Sign in with a password account' }).click();
   }
@@ -110,7 +110,7 @@ export async function attemptSignIn(
 
 export async function signOut(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByRole('heading', { name: 'Choose a local profile' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Choose a profile' })).toBeVisible();
 }
 
 export async function importDefinition(

@@ -91,7 +91,7 @@ export function SettingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Settings"
-        description="Appearance, AI generation, local data export, and environment details."
+        description="Appearance, AI generation, database export, and environment details."
       />
 
       <AiProviderCard />
@@ -154,10 +154,11 @@ export function SettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Database className="size-4" />
-            Local database and backup
+            Database, sync, and backup
           </CardTitle>
           <CardDescription>
-            Tests, attempts, results, and accounts live in a SQLite database on this device.
+            Tests, attempts, results, and profiles live in a SQLite database and sync to the
+            cloud through profile snapshots.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -235,14 +236,14 @@ export function SettingsPage() {
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <p>
-            ExamForge is local-first. Accounts, tests, answers, and results are stored on this
-            device, and profile snapshots sync through the embedded cloud database for cross-device
-            access and username test discovery.
+            ExamForge is a cloud-synced examination platform. Accounts, tests, answers, and results
+            are stored locally and profile snapshots sync through the embedded cloud database for
+            cross-device access and username test discovery.
           </p>
           <div className="flex flex-wrap gap-2">
             <Badge variant="outline">React + TypeScript</Badge>
             <Badge variant="outline">SQLite</Badge>
-            <Badge variant="outline">Offline-first</Badge>
+            <Badge variant="outline">Cloud sync</Badge>
             <Badge variant="outline">No telemetry</Badge>
           </div>
         </CardContent>

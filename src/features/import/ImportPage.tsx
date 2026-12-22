@@ -344,7 +344,7 @@ export function ImportPage() {
             <History className="size-4" />
             Import history
           </CardTitle>
-          <CardDescription>An append-only record of every version written to this device.</CardDescription>
+          <CardDescription>An append-only record of every version added to the library.</CardDescription>
         </CardHeader>
         <CardContent>
           {imports.state.status === 'loading' ? <PageLoading label="Loading import history…" /> : null}

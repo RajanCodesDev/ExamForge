@@ -130,8 +130,8 @@ export function TestDetailPage() {
         <PageHeader title="Test not found" />
         <EmptyState
           icon={FileText}
-          title="This test does not exist on this device"
-          description="It may have been removed by a future version of the app, or the link is out of date."
+          title="This test is not in your library"
+          description="It may have been removed, or the link is out of date."
           action={
             <Button asChild>
               <Link to="/tests">Back to the library</Link>

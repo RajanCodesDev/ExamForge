@@ -575,6 +575,5 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
 - Backup restore is available in-app: Electron stages and integrity-checks a chosen SQLite
   file before replacing the database, and web/Android restore from a validated portable
   archive. Keep an external copy or cloud snapshot for reinstall/device-loss recovery.
-- The leaderboard remains device-scoped: it ranks attempt results stored in the local
-  database. Cloud snapshots cover profile portability and username test discovery, not live
-  global rankings.
+- The leaderboard ranks attempt results stored in the current device database. Cloud
+  snapshots cover profile portability and username test discovery, not live global rankings.

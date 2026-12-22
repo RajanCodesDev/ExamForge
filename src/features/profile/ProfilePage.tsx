@@ -106,7 +106,7 @@ export function ProfilePage() {
     <div className="space-y-6">
       <PageHeader
         title="Profile"
-        description="Your local account details and a summary of your activity on this device."
+        description="Your account details and a summary of your activity."
         actions={
           <Button variant="outline" asChild>
             <Link to="/settings">
@@ -155,7 +155,7 @@ export function ProfilePage() {
               <CardHeader>
                 <CardTitle className="text-base">Optional profile PIN</CardTitle>
                 <CardDescription>
-                  PINs protect quick profile switching on this device. Only a salted hash is stored.
+                  PINs protect quick profile switching. Only a salted hash is stored.
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-end">

@@ -3,10 +3,11 @@
 Release date: 2026-12-05. Version: `1.2.0`. Storage schema: `3`. Import schema:
 `schemaVersion: "1.0"`.
 
-This release adds bring-your-own-key AI test generation and mid-exam pause/resume. The app stays
-local-first: the only network request is an explicit generation call to the provider you
-configure, and every other feature works offline. The previous verified release is
-[`v1.1.0`](https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.1.0).
+This release adds bring-your-own-key AI test generation and mid-exam pause/resume. The only
+new network request in 1.2.0 is an explicit generation call to the provider you configure.
+Later 1.2.x builds add hosted PWA deployment, cloud-synced profile snapshots, and username
+test discovery; see [`README.md`](../README.md) for the current app. The previous verified
+release is [`v1.1.0`](https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.1.0).
 
 ## Assets
 

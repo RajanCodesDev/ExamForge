@@ -401,8 +401,7 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
               <div className="space-y-1">
                 <h1 className="text-xl font-semibold">Exam paused</h1>
                 <p className="text-sm text-muted-foreground">
-                  The timer is stopped and your questions are hidden. Every answer is already saved
-                  on this device.
+                  The timer is stopped and your questions are hidden. Every answer is already saved.
                 </p>
               </div>
               <div className="rounded-lg border bg-background p-4">
@@ -716,7 +715,7 @@ function ExamRunner({ context }: { context: AttemptWithContext }) {
             <AlertDialogTitle>Pause this exam?</AlertDialogTitle>
             <AlertDialogDescription>
               The timer stops and your questions are hidden until you resume. Answers are already
-              saved on this device.
+              saved.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

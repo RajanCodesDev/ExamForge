@@ -13,7 +13,7 @@ export interface User {
   /** Short public code shown on profile cards (for example P-1A2B3C4D). */
   profileCode: string;
   initials: string;
-  /** Passwordless local profiles switch without entering a password. */
+  /** Passwordless profiles switch without entering a password. */
   passwordless: boolean;
   /** True when the profile has an optional PIN configured. The hash is never exposed. */
   hasPin: boolean;
@@ -46,7 +46,7 @@ export interface TestSummary {
   updatedAt: string;
   attemptCount: number;
   bestScore: number | null;
-  /** True when this profile imported any version of the test on this device. */
+  /** True when this profile imported any version of the test. */
   importedByCurrentUser: boolean;
 }
 

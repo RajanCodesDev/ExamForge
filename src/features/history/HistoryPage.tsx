@@ -44,7 +44,7 @@ export function HistoryPage() {
     <div className="space-y-6">
       <PageHeader
         title="Attempt history"
-        description="Every attempt on this device account, including interrupted attempts and the exact test version used."
+        description="Every attempt in your account, including interrupted attempts and the exact test version used."
       />
 
       {state.status === 'loading' ? <PageLoading label="Loading attempt history…" /> : null}

@@ -36,7 +36,9 @@ Deployment requirements:
   `X-Frame-Options: DENY`) as an HTTP header; a meta tag cannot enforce frame ancestors.
 - Do not cache `sw.js`, `manifest.webmanifest`, or `index.html` aggressively; Workbox
   fingerprints the precached assets.
-- Keep each origin's IndexedDB data intact. The app is local-first and does not upload it.
+- Keep each origin's IndexedDB data intact. The app stores its SQLite working copy there;
+  signed-in profiles also upload snapshots to the embedded cloud backend for cross-device
+  restore and username test discovery.
 
 Verified smoke test (build and preview first):
 
@@ -81,7 +83,7 @@ node scripts/smoke-electron.mjs
 
 The script launches the packaged executable, checks renderer isolation
 (`nodeIntegration=false`, `contextIsolation=true`, `sandbox=true`, `webSecurity=true`),
-resizes the window without losing the app, registers a local account, imports a versioned
+resizes the window without losing the app, registers an account, imports a versioned
 test, starts and submits an attempt, verifies the isolated SQLite database, restarts the app,
 and confirms session/attempt restoration.
 The installer was also installed, reinstalled over itself, smoke-tested, and uninstalled;

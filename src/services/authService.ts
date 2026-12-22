@@ -88,7 +88,7 @@ export class AuthService {
   }
 
   /**
-   * Switches to a local profile. A PIN is required only when the profile has one; the
+   * Switches to a profile. A PIN is required only when the profile has one; the
    * PIN hash is verified with the same PBKDF2 parameters as a password and is never
    * returned to the renderer.
    */
@@ -110,7 +110,7 @@ export class AuthService {
     const stored = await this.users.findById(userId);
     if (!stored) throw new InvalidCredentialsError('Your account could not be found');
     if (!stored.passwordless) {
-      throw new AppError('PINs are available for local profiles only', 'pin_not_supported');
+      throw new AppError('PINs are available for profiles only', 'pin_not_supported');
     }
     if (pin !== null && !/^\d{4,8}$/.test(pin)) {
       throw new AppError('PIN must be 4 to 8 digits', 'validation');
@@ -182,7 +182,7 @@ export class AuthService {
     const stored = await this.users.findById(userId);
     if (!stored) throw new InvalidCredentialsError('Your account could not be found');
     if (stored.passwordless) {
-      throw new AppError('Local profiles use quick sign-in and an optional PIN', 'password_not_supported');
+      throw new AppError('Profiles use quick sign-in and an optional PIN', 'password_not_supported');
     }
 
     const valid = await verifyPassword(parsed.data.currentPassword, stored.passwordHash);

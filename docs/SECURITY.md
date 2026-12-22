@@ -1,17 +1,17 @@
 # Security review and threat model
 
-Scope: ExamForge 1.2, a local-first multi-profile application installed on a device the user
-controls. There is no multi-tenant account service; an embedded Supabase table stores public
+Scope: ExamForge 1.2, a cross-device multi-profile application with cloud-synced profile
+snapshots. There is no multi-tenant account service; an embedded Supabase table stores public
 per-username database snapshots for cross-device access and test discovery.
 
 ## Assets and trust boundaries
 
 | Asset | Why it matters |
 |---|---|
-| Account credentials and sessions | Local profile access and data isolation |
+| Account credentials and sessions | Profile access and data isolation |
 | Imported test definitions | Determine questions, correct answers, and scoring |
 | Attempts, answers, and results | Assessment integrity and historical evidence |
-| Exported backups | Complete copy of the local database |
+| Exported backups | Complete copy of the database |
 | Renderer/main IPC | Carries SQL and the backup save dialog in Electron |
 
 Trust boundaries:
@@ -37,7 +37,7 @@ Trust boundaries:
 - Registration validates username/email/password with Zod. Duplicate username and duplicate
   email return specific registration messages; login failures always return
   `Invalid username or password`, whether the account is missing or the password is wrong.
-- New accounts are ordinary local profiles and are not promoted to administrator. Legacy role
+- New accounts are ordinary profiles and are not promoted to administrator. Legacy role
   values remain readable for migration compatibility. Central administrator functionality is
   intentionally deferred.
 - Import, import history, archive/restore, and version export call `TestService.requireUser`,
@@ -151,7 +151,7 @@ invalidate the verified artifact toolchain.
 
 ## Residual risks and follow-ups
 
-1. **Local database tampering.** A device owner can edit scores/answers directly. Server-side
+1. **Device database tampering.** A device owner can edit scores/answers directly. Server-side
    scoring or signed results would be required to prevent this.
 2. **Clock changes.** The deadline uses the device clock. A user who controls the clock can
    extend an attempt; server-authoritative time is a future concern.

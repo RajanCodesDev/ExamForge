@@ -41,7 +41,7 @@ export class AiService {
 
   private async requireUser(userId: string): Promise<StoredUser> {
     const user = await this.users.findById(userId);
-    if (!user) throw new AppError('Sign in with a local profile first', 'forbidden');
+    if (!user) throw new AppError('Sign in to a profile first', 'forbidden');
     return user;
   }
 

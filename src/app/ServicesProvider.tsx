@@ -77,7 +77,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
         <div className="space-y-2">
           <h1 className="text-xl font-semibold">Starting ExamForge</h1>
           <p className="text-sm text-muted-foreground">
-            Opening the local database and applying migrations…
+            Opening the database and applying migrations…
           </p>
         </div>
         <div className="flex justify-center">
@@ -94,7 +94,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
           <h1 className="text-xl font-semibold">ExamForge could not start</h1>
           <p className="text-sm text-muted-foreground">{state.message}</p>
           <p className="text-xs text-muted-foreground">
-            Nothing was deleted. Check that this device allows local storage, then reload.
+            Nothing was deleted. Check that this browser or device allows storage, then reload.
           </p>
         </div>
         <Button onClick={() => window.location.reload()}>Reload application</Button>

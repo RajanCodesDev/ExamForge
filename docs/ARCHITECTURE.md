@@ -5,9 +5,11 @@ Last updated: 2026-12-22
 
 ## 1. Product and constraints
 
-ExamForge is an offline-first objective examination platform for Windows, Linux, Android,
-and installable PWA. It runs entirely on-device in the initial release and must later be
-able to synchronize with a PostgreSQL + REST backend without rewriting the domain or UI.
+ExamForge is a cross-device objective examination platform for Windows, Linux, Android, and
+the hosted/installable PWA. Each device keeps a local SQLite working copy, while per-profile
+snapshots sync to an embedded Supabase backend for cross-device access and username test
+discovery. The domain and UI stay decoupled from storage so engines or sync backends can evolve
+without rewriting the exam engine.
 
 Hard constraints:
 
@@ -144,8 +146,8 @@ Integrity rules enforced in SQL and services:
   (BEFORE UPDATE/DELETE triggers raise).
 - Archiving sets `tests.archived_at`; it never deletes.
 - Import writes the version, sections, and questions in one transaction.
-- Import and normal library access require an authenticated local user, not an administrator
-  role. New password accounts are ordinary local profiles; legacy role values remain readable.
+- Import and normal library access require an authenticated user, not an administrator
+  role. New password accounts are ordinary profiles; legacy role values remain readable.
 - Submission writes the attempt status and result in one transaction with a
   `WHERE status='in_progress'` guard; `attempt_results.attempt_id` is unique.
 - Pausing writes `test_attempts.paused_at` under the same in-progress guard; the deadline
@@ -261,16 +263,16 @@ part of the future sync design.
 
 ## 8. Authentication and isolation
 
-- Local accounts only. Passwords are hashed with PBKDF2-HMAC-SHA256 (600,000 iterations,
+- App-managed profile accounts only. Passwords are hashed with PBKDF2-HMAC-SHA256 (600,000 iterations,
   16-byte salt, Web Crypto) and stored as `pbkdf2_sha256$iterations$salt$hash`.
 - Constant-time comparison; passwords never leave the device or enter logs.
 - Session is a local user-id reference in `localStorage`; it is validated against the DB
   at startup. There is no fake token auth. Password changes verify the current password
   and re-hash with a fresh salt; the session itself is unchanged.
-- Normal local profiles are passwordless by default and may have an optional PBKDF2 PIN.
+- Passwordless profiles use quick sign-in and may have an optional PBKDF2 PIN.
   Existing password accounts remain supported. Import, archive/restore, import history, and
-  test export require a real local user but not an administrator role. Central administration
-  and server-side permissions are intentionally deferred.
+  test export require an authenticated profile but not an administrator role. Central
+  administration and server-side permissions are intentionally deferred.
 - Every user-owned query takes `userId`; attempts/results are never read across users.
   Registration and login use generic duplicate/credential messages to limit account
   enumeration on a shared device.
@@ -281,10 +283,11 @@ part of the future sync design.
 - Repository interfaces hide SQL; a REST/PostgreSQL implementation can be added later.
 - Test versions carry a content hash and immutable definition JSON for distribution.
 - Attempts/results are append-only and carry device/user ids, ready for upload.
-- Local writes are not gated on connectivity. A future outbox table can be added by
-  migration without changing the exam engine.
-- Global leaderboard will be a server concern; the current UI labels rankings as local.
-  Local ranking keeps one best result per account and orders by the selected metric.
+- Writes are not gated on connectivity. Per-username database snapshots sync to the embedded
+  Supabase table for cross-device profile restore and username test discovery; a future outbox
+  table can be added by migration without changing the exam engine.
+- Live global leaderboards remain a future server concern. The current leaderboard ranks one
+  best result per account on the device database and orders by the selected metric.
   Raw score, accuracy, and completion time require a specific test because content and
   maximum marks differ between tests; percentage may rank across tests. Test, subject,
   and local-calendar-day filters are supported, with total deterministic tie-breaking by
@@ -317,7 +320,8 @@ GeneratePage → AiService → AiTransport ── Electron: IPC → main (safeSt
 - **Transport limits:** HTTPS (HTTP only on loopback), no URL credentials, no redirects,
   120 s timeout, 2 MB response cap, 160k-character request cap, typed error mapping.
 - **Network policy:** CSP `connect-src` allows `'self'`, HTTPS, and loopback HTTP; Android
-  declares `INTERNET`; Capacitor HTTP is enabled. No other runtime request exists.
+  declares `INTERNET`; Capacitor HTTP is enabled. Runtime requests are limited to cloud profile
+  snapshots, username test discovery, opt-in AI generation, and PWA asset loading.
 
 ## 11. UI architecture
 
@@ -369,5 +373,5 @@ See `docs/adr/`:
 
 - 0001 — asynchronous SQL driver + per-platform adapters
 - 0002 — immutable test versions and attempt snapshots
-- 0003 — local-first with server-ready repositories
+- 0003 — SQLite repositories with a cloud-sync boundary
 - 0004 — PBKDF2 via Web Crypto for local passwords

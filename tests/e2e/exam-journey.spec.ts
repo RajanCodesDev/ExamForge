@@ -14,7 +14,7 @@ import {
  * The acceptance journey is deliberately split into eighteen named steps so a failure
  * points at the exact user-visible milestone. It covers accounts, import, all six
  * renderers, keyboard flow, reload persistence, leave/resume, scoring, review, history,
- * profile, and the local leaderboard.
+ * profile, and the leaderboard.
  */
 test('@journey completes the 18-step exam lifecycle across all six renderers', async ({ page }) => {
   test.setTimeout(120_000);
@@ -25,7 +25,7 @@ test('@journey completes the 18-step exam lifecycle across all six renderers', a
     version: 1,
   });
 
-  await test.step('01 register a local account', async () => {
+  await test.step('01 register an account', async () => {
     await register(page, user);
     await expect(page.getByText('student', { exact: true }).first()).toBeVisible();
   });
@@ -158,7 +158,7 @@ test('@journey completes the 18-step exam lifecycle across all six renderers', a
     await expect(page.getByRole('heading', { name: 'Result and review' })).toBeVisible();
   });
 
-  await test.step('18 verify profile metrics and the local leaderboard', async () => {
+  await test.step('18 verify profile metrics and the leaderboard', async () => {
     await page.getByRole('link', { name: 'Attempt history' }).click();
     await expect(page.getByRole('heading', { name: 'Attempt history' })).toBeVisible();
     await nav(page, 'Profile');

@@ -38,7 +38,7 @@ for each test, and no test touches a developer's real `localhost` profile or dat
 
 | Spec | Tests | Coverage |
 |---|---|---|
-| `tests/e2e/auth.spec.ts` | 3 | Local profiles, password login, session reload, logout/login, duplicate username/email, generic credential errors, password change with current-password check |
+| `tests/e2e/auth.spec.ts` | 3 | Profiles, password login, session reload, logout/login, duplicate username/email, generic credential errors, password change with current-password check |
 | `tests/e2e/import.spec.ts` | 4 | Invalid JSON, duplicate question IDs, empty sections, identical re-import, immutable version export, archive/restore, v2 import with an in-progress v1 attempt |
 | `tests/e2e/exam-journey.spec.ts` | 1 | Named 18-step journey across all six renderers, reload persistence, keyboard navigation, leave/resume, marking, submission, review, history, profile, leaderboard |
 | `tests/e2e/exam-expiry.spec.ts` | 1 | 10-second deadline auto-submits once, shows `Submitted by timer`, survives reload |
@@ -52,7 +52,7 @@ for each test, and no test touches a developer's real `localhost` profile or dat
 
 `exam-journey.spec.ts` labels each `test.step` so a failure identifies the exact milestone:
 
-1. Register a local account
+1. Register an account
 2. Import the versioned eight-question paper
 3. Start a fresh attempt
 4. Answer single choice
@@ -131,4 +131,5 @@ there; Electron/Android smoke scripts are invoked with the built artifact availa
 - A forced persistence-failure browser test for the timer-submit retry panel; the shared
   submit path and service tests cover the logic, but no E2E fault injection exists.
 - Full WCAG 2.2 AA audit and real-device image/zoom/Markdown matrix.
-- Load testing with many simultaneous users (the app is single-user local-first by design).
+- Load testing with many simultaneous users across devices; current coverage runs one device
+  database per test context and verifies cloud sync through service and live smoke checks.

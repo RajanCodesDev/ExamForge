@@ -2,12 +2,12 @@
   "name": "examforge",
   "private": true,
   "version": "1.2.1",
-  "description": "Offline-first cross-platform examination platform",
+  "description": "Cross-device examination platform with cloud-synced profiles and SQLite",
   "author": {
     "name": "ExamForge",
     "email": "examforge@examforge.invalid"
   },
-  "homepage": "https://examforge.invalid",
+  "homepage": "https://rajancodesdev.github.io/ExamForge/",
   "license": "UNLICENSED",
   "type": "module",
   "main": "dist-electron/main.cjs",

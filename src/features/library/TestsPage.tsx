@@ -317,7 +317,7 @@ export function TestsPage() {
                       Your Tests
                     </h2>
                     <p className="text-sm text-muted-foreground">
-                      Tests you imported on this device.
+                      Tests you imported into your library.
                     </p>
                   </div>
                   <Badge variant="secondary">{yourTests.length}</Badge>
@@ -346,7 +346,7 @@ export function TestsPage() {
                       Global Library
                     </h2>
                     <p className="text-sm text-muted-foreground">
-                      All tests available on this device, including tests imported by other profiles.
+                      All tests in the library, including tests imported by other profiles.
                     </p>
                   </div>
                   <Badge variant="secondary">{globalLibrary.length}</Badge>
@@ -365,7 +365,7 @@ export function TestsPage() {
               title={data.tests.length === 0 ? 'No tests have been imported yet' : 'No tests match these filters'}
               description={
                   data.tests.length === 0
-                    ? 'Import a versioned JSON test file to make it available on this device.'
+                    ? 'Import a versioned JSON test file or search a username to add tests to the library.'
                     : 'Adjust the search term, subject, difficulty, or archived filter.'
               }
               action={

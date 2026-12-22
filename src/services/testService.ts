@@ -49,13 +49,13 @@ export class TestService {
   ) {}
 
   /**
-   * Import and library management are available to every local profile. The service
+   * Import and library management are available to every profile. The service
    * still verifies that the caller is a real stored user so a fabricated id cannot
    * write rows that point at a missing foreign key.
    */
   private async requireUser(userId: string): Promise<StoredUser> {
     const user = await this.users.findById(userId);
-    if (!user) throw new AppError('Sign in with a local profile first', 'forbidden');
+    if (!user) throw new AppError('Sign in to a profile first', 'forbidden');
     return user;
   }
 

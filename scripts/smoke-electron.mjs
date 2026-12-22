@@ -44,7 +44,7 @@ async function launch() {
 let { app, page } = await launch();
 
 try {
-  await page.getByRole('heading', { name: 'Choose a local profile' }).waitFor({ timeout: 30_000 });
+  await page.getByRole('heading', { name: 'Choose a profile' }).waitFor({ timeout: 30_000 });
   record('packaged app launches to sign-in');
 
   const preferences = await app.evaluate(({ BrowserWindow }) => {
@@ -73,7 +73,7 @@ try {
   if (viewport.width < 800 || viewport.height < 500) {
     throw new Error(`Unexpected viewport after resize: ${JSON.stringify(viewport)}`);
   }
-  await page.getByRole('heading', { name: 'Choose a local profile' }).waitFor();
+  await page.getByRole('heading', { name: 'Choose a profile' }).waitFor();
   record('window resizes without losing the rendered app', JSON.stringify(viewport));
 
   await page.evaluate(() => {
@@ -86,20 +86,20 @@ try {
   await page.getByLabel('Confirm password').fill('SmokeTest!2345');
   await page.getByRole('button', { name: 'Create account' }).click();
   await page.getByRole('heading', { name: 'Welcome back, smoke_user' }).waitFor({ timeout: 30_000 });
-  record('local account is created and signed in');
+  record('account is created and signed in');
 
   const dbFile = path.join(userData, 'examforge.sqlite');
   if (!fs.existsSync(dbFile)) throw new Error(`SQLite database missing at ${dbFile}`);
   const database = new Database(dbFile, { readonly: true });
    const role = database.prepare('SELECT role FROM users WHERE username = ?').get('smoke_user');
-   if (role?.role !== 'student') throw new Error(`Local account role was ${role?.role}`);
+   if (role?.role !== 'student') throw new Error(`Account role was ${role?.role}`);
    const hash = database.prepare('SELECT password_hash FROM users WHERE username = ?').get('smoke_user');
   if (!String(hash?.password_hash ?? '').startsWith('pbkdf2')) {
     throw new Error('Password was not stored as a PBKDF2 hash');
   }
   database.close();
   record('database is in the isolated user-data directory', dbFile);
-   record('local account role and password hash are persisted');
+   record('account role and password hash are persisted');
 
   await page.getByRole('link', { name: 'Import tests', exact: true }).click();
   await page.getByRole('heading', { name: 'Import a test' }).waitFor({ timeout: 30_000 });

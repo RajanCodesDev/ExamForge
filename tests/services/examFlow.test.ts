@@ -35,8 +35,8 @@ beforeAll(async () => {
   generalTestId = imported.testId;
 });
 
-describe('local accounts', () => {
-  it('creates normal local accounts without first-user promotion', () => {
+describe('profile accounts', () => {
+  it('creates normal accounts without first-user promotion', () => {
     expect(admin.role).toBe('student');
     expect(student.role).toBe('student');
   });

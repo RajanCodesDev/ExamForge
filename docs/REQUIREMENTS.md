@@ -141,13 +141,13 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Rank by score/percentage/accuracy/time; configurable (best result per account;
       raw score/accuracy/time restricted to one test; percentage valid across tests)
 - [x] Filter by test/subject/date (local-calendar-day boundaries; deterministic tie-breaks)
-- [x] Rankings derived from recorded attempts; local-only warning copy removed
+- [x] Rankings derived from recorded attempts; obsolete device-only warning copy removed
 
 ## Admin/import UI
 
 - [x] Upload, validate, preview test/questions, errors/warnings, import
 - [x] Imported list, archive/restore, export, versions, import history available to every
-      authenticated local profile; export uses the immutable stored version
+      authenticated profile; export uses the immutable stored version
 - [x] No destructive modification when attempts exist (versions and attempt snapshots are
       immutable; v1 remained readable after a v2 import)
 

@@ -34,7 +34,7 @@ export function DashboardPage() {
     <div className="space-y-6">
       <PageHeader
         title={`Welcome back, ${user.username}`}
-        description="Your local progress, resume points, and study priorities â€” all derived from persisted attempts."
+        description="Your progress, resume points, and study priorities â€” all derived from persisted attempts."
         actions={
           <>
             <Button variant="outline" asChild>

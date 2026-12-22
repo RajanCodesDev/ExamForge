@@ -1,15 +1,21 @@
-# ExamForge 1.2.0
+# ExamForge
 
-ExamForge is an offline-first examination platform built with React 19, TypeScript, Vite, and
-SQLite. It runs as an installable PWA, a Windows/Linux Electron desktop app, and a Capacitor
-Android app from one codebase. Tests, answers, attempts, results, accounts, and analytics stay
-on the device, while profile snapshots sync to an embedded cloud database so the same profile
-can be opened on another device and its tests found by username. The only other network
-request is opt-in AI generation with your own provider key; everything else works offline.
+[Hosted app](https://rajancodesdev.github.io/ExamForge/) · [Releases](https://github.com/RajanCodesDev/ExamForge/releases) · [Plan](docs/PLAN.md)
+
+ExamForge is a cross-device examination platform built with React 19, TypeScript, Vite, and
+SQLite. It runs as a hosted, installable PWA, a Windows/Linux Electron desktop app, and a
+Capacitor Android app from one codebase. Profiles sync through an embedded Supabase backend:
+signing in uploads the current database snapshot so the same profile can be opened on another
+device, and searching a username discovers the tests that profile imported. Each device keeps
+a local SQLite working copy (IndexedDB on web/PWA/Android, `better-sqlite3` on Electron) so the
+app keeps working offline; cloud sync/discovery and opt-in AI generation are the only network
+services.
 
 The eight delivery phases in [`docs/PLAN.md`](docs/PLAN.md) are verified: foundation,
-versioned JSON import, exam engine, scoring/results, analytics/history, accounts and the local
-leaderboard, platform packaging, and QA/release.
+versioned JSON import, exam engine, scoring/results, analytics/history, accounts and the
+leaderboard, platform packaging, and QA/release. Current 1.2.x builds add hosted deployment,
+cross-device cloud profiles, username-based test discovery, per-profile test deletion, and a
+shared web database engine on Android.
 
 ## What works
 
@@ -24,19 +30,22 @@ leaderboard, platform packaging, and QA/release.
   deadline, one-shot expiry submission, autosaved answers/current question/marks, and
   leave/resume from the dashboard or history.
 - Immutable test versions, attempt snapshots, results, and review; archive/restore hides a
-  test temporarily, while deleting a test removes it only from your own library (profiles
-  that already imported it keep their copy) and never deletes history.
+  test temporarily, while deleting a test removes it only from your own library and uploaded
+  snapshot (profiles that already imported it keep their copy) and never deletes history.
 - Scoring with negative marks, all-or-nothing and partial-credit modes, section/topic
-  breakdowns, analytics, attempt history, and local leaderboard filters/ties.
-- Local password accounts plus passwordless profiles with optional PINs, PBKDF2 hashing,
+  breakdowns, analytics, attempt history, and leaderboard filters/ties.
+- Profiles: passwordless profiles with optional PINs plus password accounts, PBKDF2 hashing,
   session restoration, password change, profile switching, and account-scoped authorization.
-- Installable PWA with Workbox offline precache and an update notice; Electron with
-  `better-sqlite3` and an OS save dialog for SQLite backups; Android with the same
-  sql.js + IndexedDB engine as the PWA, cloud profile snapshots, force-stop recovery, and a
-  portable backup share sheet.
-- SQLite schema v5 with forward-only migrations, local profile fields, pause state, profile
-  soft delete, per-profile test deletion tombstones, foreign keys, indexes, and immutability
-  triggers.
+- Cloud profiles and test discovery: while signed in, the app uploads changed profile snapshots
+  to the embedded cloud backend; the login screen can load a profile from another device by
+  username, and the Test library can search a username to browse and import that profile's
+  tests. There is no separate sharing action.
+- Installable PWA hosted on GitHub Pages with Workbox offline precache and an auto-update
+  notice; Electron with `better-sqlite3` and an OS save dialog for SQLite backups; Android with
+  the same sql.js + IndexedDB engine as the PWA, cloud profile snapshots, force-stop recovery,
+  and a portable backup share sheet.
+- SQLite schema v5 with forward-only migrations, profile fields, pause state, profile soft
+  delete, per-profile test deletion tombstones, foreign keys, indexes, and immutability triggers.
 
 ## TODO / FUTURE DEVELOPMENT
 
@@ -50,20 +59,22 @@ leaderboard, platform packaging, and QA/release.
 - Server-side administrative permissions.
 
 These features are intentionally deferred and are not implemented. Import and library access
-are available to every local profile.
+are available to every profile.
 
 ## Quick start
 
-Prerequisites: Node.js 24+ and npm 11+.
+Use the hosted app at
+[`https://rajancodesdev.github.io/ExamForge/`](https://rajancodesdev.github.io/ExamForge/),
+or run it locally. Prerequisites: Node.js 24+ and npm 11+.
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Open the printed URL (normally `http://localhost:5173`). Create a local profile or retain an
-existing password account, import a paper from the library, and start an attempt. Use
-**Settings → Export backup** to create a portable copy.
+Open the printed URL (normally `http://localhost:5173`). Create a profile or retain an existing
+password account, import a paper from the library or search a username for tests, and start an
+attempt. Use **Settings → Export backup** to create a portable copy.
 
 Linux/WSL users may need `build-essential` if the `better-sqlite3` prebuild is unavailable.
 If Electron's binary was skipped during install, run `node node_modules/electron/install.js`.
@@ -79,6 +90,7 @@ If Electron's binary was skipped during install, run `node node_modules/electron
 | `npm run test:e2e` | Playwright E2E; builds web and starts a preview at `127.0.0.1:4173` |
 | `npm run perf:large` | 100/500/1,000-question performance harness |
 | `npm run build:web` | Production PWA in `dist/` |
+| `npm run build:pages` | Production PWA with the `/ExamForge/` base path for GitHub Pages |
 | `npm run build:desktop` | Electron renderer plus main/preload bundles |
 | `npm run package:win` | Windows NSIS installer in `release/` |
 | `npm run package:linux` | Linux AppImage and `.deb` in `release/` (run on Linux) |
@@ -91,6 +103,8 @@ If Electron's binary was skipped during install, run `node node_modules/electron
 React UI → application services → repositories → SqlDriver
                                               ├─ sql.js + IndexedDB (web/PWA/Android)
                                               └─ better-sqlite3 + IPC (Electron)
+
+Cloud sync → Supabase profile_backups (per-username SQLite snapshots)
 ```
 
 The renderer never executes SQL directly. Imported definitions are validated with Zod,
@@ -125,14 +139,15 @@ Notes:
 - Weak-area mode needs at least one graded attempt; only topic names and accuracy percentages
   are sent.
 - Generation is capped at 50 questions and 240 minutes per paper. Timeouts, rate limits, and
-  malformed model output leave the app unchanged and fully usable offline.
+  malformed model output leave the app unchanged and usable.
 
 ## Data and privacy
 
-- Exam, result, and account data is local-first. Profile snapshots sync to the embedded cloud
-  database so a profile can be opened on another device and its tests found by username; there
-  is no telemetry or account server. The only other network requests are opt-in AI generation
-  calls to the provider you configure.
+- Profile snapshots, including the SQLite database image, sync to the embedded Supabase
+  database so a profile can be opened on another device and its imported tests found by
+  username. The `profile_backups` table is readable by anyone holding the public client key;
+  do not treat cloud-backed profiles as private. There is no telemetry. The other network
+  requests are static PWA assets and opt-in AI generation calls to the provider you configure.
 - AI keys are never written to the app database, exports, or backups. Electron encrypts the
   key with the OS credential store (`safeStorage`) in the main process; web and Android keep
   it in device-local browser storage. Requests from the desktop app are made by the main
@@ -147,17 +162,17 @@ Notes:
 - In-app restore accepts an exported SQLite file or portable backup archive. Do not replace a
   live database file while the app is running.
 - Each browser origin (`localhost`, `127.0.0.1`, a LAN IP, an HTTPS host) keeps its own
-  IndexedDB database. Do not assume data follows a URL change; use the cloud profile restore
-  or a portable backup instead.
+  IndexedDB database. Use cloud profile restore or a portable backup to move data across
+  origins.
 - Browser E2E and smoke tests use disposable Playwright contexts and never touch an existing
   user's localhost data.
 
 ### Cloud sync backend (embedded configuration)
 
-The web build can talk to a shared Supabase backend so a profile's tests can be found by
-searching its username and its database snapshot can be opened on another device. The project
-URL and publishable key are compiled into the bundle; users never paste credentials. Configure
-them in one of two ways:
+The app syncs profile snapshots through a shared Supabase backend so a profile's tests can be
+found by searching its username and its database snapshot can be opened on another device. The
+project URL and publishable key are compiled into the bundle; users never paste credentials.
+Configure them in one of two ways:
 
 1. **Embedded (default):** set `EMBEDDED_SUPABASE_URL` and `EMBEDDED_SUPABASE_ANON_KEY` in
    [`src/config/cloud.ts`](src/config/cloud.ts) and rebuild.
@@ -167,7 +182,7 @@ them in one of two ways:
    committing values.
 
 The anon key is a public client key; row-level security policies, not key secrecy, protect the
-data. Never embed the service-role key. Leave both values empty to ship a local-only build.
+data. Never embed the service-role key. Leave both values empty to build without cloud sync.
 
 The embedded backend keeps a per-username database snapshot in `profile_backups` so a profile
 created in one browser, desktop app, or Android device can be opened from another device:
@@ -182,20 +197,23 @@ key, do not treat cloud-backed profiles as private.
 
 ## Builds and release
 
-Verified 1.2.0 artifacts are under `release/` (ignored by Git):
+The hosted PWA is deployed automatically to GitHub Pages by
+[`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) on every push to
+`main`: [`https://rajancodesdev.github.io/ExamForge/`](https://rajancodesdev.github.io/ExamForge/).
+
+Platform artifacts are kept under `release/` (ignored by Git):
 
 | Target | Artifact |
 |---|---|
+| Hosted PWA | `https://rajancodesdev.github.io/ExamForge/` (or `dist/` over HTTPS/localhost) |
+| Android | `release/ExamForge-1.2.1-release.apk`, `release/ExamForge-1.2.1-release.aab` |
 | Windows | `release/ExamForge-1.2.0-Setup.exe` (NSIS) |
 | Linux | `release/ExamForge-1.2.0.AppImage`, `release/ExamForge-1.2.0.deb` |
-| Android | `release/ExamForge-1.2.0-release.apk`, `release/ExamForge-1.2.0-release.aab` |
-| PWA | `release/ExamForge-1.2.0-PWA.zip` (or `dist/` over HTTPS/localhost) |
+| PWA archive | `release/ExamForge-1.2.0-PWA.zip` |
 
-The tagged release is published at
-[`v1.2.0`](https://github.com/RajanCodesDev/ExamForge/releases/tag/v1.2.0) with the six
-binaries and `SHA256SUMS-1.2.0.txt` attached. Exact checksums, installation notes, and
-per-target verification evidence are in [`docs/RELEASE.md`](docs/RELEASE.md). Toolchain
-instructions live in [`docs/BUILD.md`](docs/BUILD.md).
+Exact checksums, installation notes, and per-target verification evidence are in
+[`docs/RELEASE.md`](docs/RELEASE.md). Toolchain instructions live in
+[`docs/BUILD.md`](docs/BUILD.md).
 
 ## Testing and security
 
@@ -209,12 +227,14 @@ instructions live in [`docs/BUILD.md`](docs/BUILD.md).
 
 ## Known limitations
 
-- Android restore now uses the same portable-backup path as the PWA. Profiles created by the
-  older native-SQLite Android build are not imported automatically; export a backup from that
-  build first, or open the profile from its cloud snapshot.
+- Android restore uses the same portable-backup path as the PWA. Profiles created by the older
+  native-SQLite Android build are not imported automatically; export a backup from that build
+  first, or open the profile from its cloud snapshot.
+- Cloud profile snapshots are public to anyone holding the embedded publishable key. Do not
+  store sensitive content or rely on cloud backups for confidentiality.
 - Linux AppImage/`.deb` were built and the packaged main process/migrations verified under
   WSL2. Interactive window testing on a real Linux desktop is still pending.
-- No remote CI or code-signing service is configured; releases are published on GitHub.
+- GitHub Pages deployment is automated; code signing and release publishing are manual.
   Android release signing uses environment variables and a keystore stored outside the repository.
 - The `.deb` maintainer/homepage use reserved `examforge.invalid` placeholders; replace them
   before public distribution.
@@ -223,7 +243,7 @@ instructions live in [`docs/BUILD.md`](docs/BUILD.md).
 - `frame-ancestors` cannot be enforced from a meta CSP; deployment must send it (or
   `X-Frame-Options`) as an HTTP header.
 - The full WCAG 2.2 AA audit and real-device Markdown/image/zoom matrix remain follow-ups.
-- Local-device users can read or modify their own SQLite file; this is not a tamper-proof
+- Device databases can be read or modified with external tools; this is not a tamper-proof
   server boundary.
 - AI-generated questions can be factually wrong or poorly worded. The app validates structure,
   not correctness, so review every paper before use. Browser and Android builds store the API

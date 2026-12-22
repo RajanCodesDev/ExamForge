@@ -9,8 +9,8 @@ import {
   signOut,
 } from './support';
 
-test.describe('local accounts and authorization', () => {
-  test('creates isolated local accounts without administrator provisioning', async ({ page }) => {
+test.describe('profile accounts and authorization', () => {
+  test('creates isolated accounts without administrator provisioning', async ({ page }) => {
     const first = account('e2e.first');
     const second = account('e2e.second');
 
@@ -36,7 +36,7 @@ test.describe('local accounts and authorization', () => {
     await expect(page.getByRole('link', { name: 'Import tests' })).toBeVisible();
     await expect(page.getByText('student', { exact: true }).first()).toBeVisible();
 
-    // Import is intentionally available to every authenticated local profile.
+    // Import is intentionally available to every authenticated profile.
     await page.goto('/#/import');
     await expect(page.getByRole('heading', { name: 'Import a test' })).toBeVisible();
 

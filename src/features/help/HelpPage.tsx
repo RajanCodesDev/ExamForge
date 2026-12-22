@@ -95,7 +95,7 @@ function CodeBlock({ value, label }: { value: string; label: string }) {
 }
 
 const anchorLinks = [
-  ['profiles', 'Local profiles'],
+  ['profiles', 'Profiles'],
   ['import', 'Importing tests'],
   ['json-format', 'Test JSON format'],
   ['question-types', 'Question types'],
@@ -175,17 +175,18 @@ export function HelpPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <Users className="size-4" /> Local profiles and switching
+                  <Users className="size-4" /> Profiles and switching
                 </CardTitle>
                 <CardDescription>
-                  Profiles are separate identities in one on-device database. Profile snapshots
+                  Profiles are separate identities backed by a SQLite database. Profile snapshots
                   sync to the embedded cloud database so the same profile can open on another
-                  device; there is no email verification.
+                  device and its tests can be found by username; there is no email verification.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 text-sm text-muted-foreground">
                 <p>
-                  Create a profile with a name and an optional 4â€“8 digit PIN.
+                  Create a profile with a username and an optional 4â€“8 digit PIN. Your username is
+                  used for cloud profile access and test discovery.
                   Without a PIN, selecting the profile switches instantly. With a PIN, the PIN is
                   required each time. Only a salted PBKDF2 hash is stored; the PIN itself is never
                   written to the database or a backup in readable form.
@@ -200,7 +201,7 @@ export function HelpPage() {
                     </ul>
                   </div>
                   <div className="rounded-lg border p-3">
-                    <p className="font-medium text-foreground">Shared on this device</p>
+                    <p className="font-medium text-foreground">Shared across profiles</p>
                     <ul className="mt-1 list-disc space-y-1 pl-5">
                       <li>The imported test library and version history</li>
                       <li>Import records and immutable test versions</li>
@@ -225,7 +226,7 @@ export function HelpPage() {
                   <FileJson className="size-4" /> Importing tests
                 </CardTitle>
                 <CardDescription>
-                  Every local profile can import. No administrator role is required in 1.1.
+                  Every profile can import. No administrator role is required.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 text-sm text-muted-foreground">
@@ -450,7 +451,7 @@ export function HelpPage() {
                   <FolderLock className="size-4" /> Backup and restore
                 </CardTitle>
                 <CardDescription>
-                  Automatic local snapshots plus a portable file you can move between devices.
+                  Automatic snapshots plus a portable file you can move between devices.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 text-sm text-muted-foreground">
@@ -539,9 +540,9 @@ export function HelpPage() {
                   <div className="rounded-lg border p-3">
                     <dt className="font-medium text-foreground">Network</dt>
                     <dd className="mt-1 text-xs">
-                      No telemetry or account server. Profile snapshots sync to the embedded cloud
-                      database for cross-device access and username test discovery. Leaderboards
-                      rank results stored in this device&apos;s database.
+                      No telemetry. Profile snapshots sync to the embedded cloud database for
+                      cross-device access and username test discovery. Leaderboards rank results
+                      stored in the current database.
                     </dd>
                   </div>
                 </dl>

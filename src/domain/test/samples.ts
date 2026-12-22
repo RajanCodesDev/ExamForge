@@ -16,7 +16,7 @@ const basic: TestDefinition = {
   id: 'sample-basic',
   version: 1,
   title: 'Quick Start — One Question',
-  description: 'The smallest complete test file. Use it to check that import, timing, and scoring work on this device.',
+  description: 'The smallest complete test file. Use it to check that import, timing, and scoring work end to end.',
   category: 'Sample',
   subject: 'General',
   difficulty: 'easy',

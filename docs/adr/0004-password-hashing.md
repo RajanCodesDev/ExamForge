@@ -5,7 +5,7 @@
 
 ## Context
 
-Local accounts need secure password storage on web, Electron, and Android WebView.
+Profile accounts need secure password storage on web, Electron, and Android WebView.
 Native Node hashing is unavailable in the browser; Argon2/scrypt WASM adds weight and
 native build risk.
 

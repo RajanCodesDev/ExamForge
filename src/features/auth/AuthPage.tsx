@@ -194,14 +194,14 @@ export function AuthPage({ mode }: { mode: Mode }) {
           </div>
           <div>
             <p className="text-lg font-semibold">ExamForge</p>
-            <p className="text-xs text-muted-foreground">Offline exam platform</p>
+            <p className="text-xs text-muted-foreground">Cloud-synced exam platform</p>
           </div>
         </div>
 
         {showPicker ? (
           <Card>
             <CardHeader>
-              <CardTitle>Choose a local profile</CardTitle>
+              <CardTitle>Choose a profile</CardTitle>
               <CardDescription>
                 Select a profile to continue. Profiles keep attempts and analytics separate.
               </CardDescription>
@@ -266,8 +266,8 @@ export function AuthPage({ mode }: { mode: Mode }) {
                     </Button>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Downloads the latest cloud copy of that profile. It replaces this device's local
-                    database with that cloud snapshot.
+                    Downloads the latest cloud copy of that profile and restores it on this device.
+                    It replaces this device's database with that cloud snapshot.
                   </p>
                 </form>
               ) : null}
@@ -282,8 +282,8 @@ export function AuthPage({ mode }: { mode: Mode }) {
         ) : createQuick ? (
           <Card>
             <CardHeader>
-              <CardTitle>Create a local profile</CardTitle>
-              <CardDescription>Name is visible only on this device. A PIN is optional.</CardDescription>
+              <CardTitle>Create a profile</CardTitle>
+              <CardDescription>Your username is public for test discovery. A PIN is optional.</CardDescription>
             </CardHeader>
             <CardContent>
               <form className="space-y-4" onSubmit={createProfile} noValidate>
@@ -305,7 +305,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
           <Card>
             <CardHeader>
               <CardTitle>Unlock {selected.username}</CardTitle>
-              <CardDescription>Enter the optional PIN for this local profile.</CardDescription>
+              <CardDescription>Enter the optional PIN for this profile.</CardDescription>
             </CardHeader>
             <CardContent>
               <form className="space-y-4" onSubmit={unlock}>

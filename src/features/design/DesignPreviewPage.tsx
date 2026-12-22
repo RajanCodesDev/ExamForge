@@ -72,7 +72,7 @@ function MockTopBar({ label }: { label: string }) {
         <div className="grid size-8 place-items-center rounded-lg border lg:hidden"><Menu className="size-4" /></div>
         <div><div className="text-sm font-semibold">ExamForge</div><div className="text-[11px] text-muted-foreground lg:hidden">{label}</div></div>
       </div>
-      <div className="flex items-center gap-2"><Badge variant="secondary">Local</Badge><div className="grid size-8 place-items-center rounded-lg border"><Sun className="size-4" /></div></div>
+      <div className="flex items-center gap-2"><Badge variant="secondary">Cloud sync</Badge><div className="grid size-8 place-items-center rounded-lg border"><Sun className="size-4" /></div></div>
     </div>
   );
 }
@@ -87,7 +87,7 @@ function DashboardPreview() {
           <div className="rounded-2xl border bg-gradient-to-br from-primary/10 via-card to-card p-5">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Ready to practice</p>
             <h2 className="mt-2 text-2xl font-semibold tracking-tight">Welcome back, Rajan</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Local progress, resume points, and clear next actions.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Progress, resume points, and clear next actions.</p>
             <div className="mt-4 flex gap-2"><Button size="sm"><PlayCircle /> Resume</Button><Button size="sm" variant="outline"><Upload /> Import</Button></div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -110,7 +110,7 @@ function DashboardPreview() {
 function LibraryPreview() {
   return (
     <div className="space-y-4 p-4 sm:p-5">
-      <div className="flex items-end justify-between gap-3"><div><h2 className="text-2xl font-semibold tracking-tight">Test library</h2><p className="text-sm text-muted-foreground">Your imports and the shared device library.</p></div><Button size="sm"><Upload className="size-4" /> Import</Button></div>
+      <div className="flex items-end justify-between gap-3"><div><h2 className="text-2xl font-semibold tracking-tight">Test library</h2><p className="text-sm text-muted-foreground">Your imports and the shared library.</p></div><Button size="sm"><Upload className="size-4" /> Import</Button></div>
       <div className="grid gap-3 rounded-xl border bg-card p-4 md:grid-cols-3"><div className="md:col-span-1"><div className="mb-1 text-xs text-muted-foreground">Search</div><div className="relative"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><Input className="pl-9" defaultValue="physics" /></div></div><div><div className="mb-1 text-xs text-muted-foreground">Subject</div><Select defaultValue="all"><option>All subjects</option></Select></div><div><div className="mb-1 text-xs text-muted-foreground">Difficulty</div><Select defaultValue="all"><option>All levels</option></Select></div></div>
       <section className="space-y-2"><div className="flex items-center justify-between"><h3 className="flex items-center gap-2 font-semibold"><UserRound className="size-4 text-primary" />Your Tests</h3><Badge variant="secondary">2</Badge></div>
         <div className="grid gap-3 md:grid-cols-2">
@@ -119,7 +119,7 @@ function LibraryPreview() {
         </div>
       </section>
       <section className="space-y-2"><div className="flex items-center justify-between"><h3 className="flex items-center gap-2 font-semibold"><BookOpenCheck className="size-4 text-primary" />Global Library</h3><Badge variant="secondary">6</Badge></div>
-        <Card><CardHeader className="pb-3"><div className="flex justify-between gap-2"><CardTitle className="text-base">Computer Science Basics</CardTitle><Badge variant="outline">v1</Badge></div><CardDescription>Available on this device (shared library).</CardDescription><div className="flex gap-1.5 pt-1"><Badge variant="outline">Shared device</Badge><Badge variant="outline">Easy</Badge></div></CardHeader><CardContent className="flex justify-between items-center"><span className="text-xs text-muted-foreground">Best 92%</span><Button size="sm"><Timer className="size-4" /> Start</Button></CardContent></Card>
+        <Card><CardHeader className="pb-3"><div className="flex justify-between gap-2"><CardTitle className="text-base">Computer Science Basics</CardTitle><Badge variant="outline">v1</Badge></div><CardDescription>Available in the shared library.</CardDescription><div className="flex gap-1.5 pt-1"><Badge variant="outline">Shared library</Badge><Badge variant="outline">Easy</Badge></div></CardHeader><CardContent className="flex justify-between items-center"><span className="text-xs text-muted-foreground">Best 92%</span><Button size="sm"><Timer className="size-4" /> Start</Button></CardContent></Card>
       </section>
     </div>
   );
@@ -157,7 +157,7 @@ function MobilePreview({ theme }: { theme: PreviewTheme }) {
       </div>
       <div className="space-y-3 p-4 pb-8">
         <div className="rounded-2xl border bg-primary/5 p-4"><div className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Mobile-safe layout</div><div className="mt-1 text-lg font-semibold">No cramped header</div><p className="mt-1 text-sm text-muted-foreground">Top inset handles status bar/cutout. Content stays readable.</p></div>
-        <Card><CardHeader className="pb-3"><CardTitle className="text-base">Help &amp; formats</CardTitle><CardDescription>TOC collapses on phones.</CardDescription></CardHeader><CardContent><details className="rounded-xl border bg-muted/30 p-3"><summary className="cursor-pointer text-sm font-medium">On this page</summary><div className="mt-2 space-y-1 text-sm text-muted-foreground"><div>Local profiles</div><div>Importing tests</div><div>JSON format</div><div>Backup & restore</div></div></details></CardContent></Card>
+        <Card><CardHeader className="pb-3"><CardTitle className="text-base">Help &amp; formats</CardTitle><CardDescription>TOC collapses on phones.</CardDescription></CardHeader><CardContent><details className="rounded-xl border bg-muted/30 p-3"><summary className="cursor-pointer text-sm font-medium">On this page</summary><div className="mt-2 space-y-1 text-sm text-muted-foreground"><div>Profiles</div><div>Importing tests</div><div>JSON format</div><div>Backup & restore</div></div></details></CardContent></Card>
         <Card><CardContent className="p-4"><div className="text-sm font-medium">Tables / scrollbar</div><p className="mt-1 text-sm text-muted-foreground">Tables scroll inside cards; page scrollbar hidden but scrolling still works.</p></CardContent></Card>
       </div>
     </PhoneFrame>

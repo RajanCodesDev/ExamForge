@@ -12,7 +12,7 @@ export const BACKUP_ENTRY_NAMES = {
 
 /**
  * Portable backups deliberately never contain password or PIN hashes. Restored profiles
- * therefore become passwordless local profiles until the owner sets a new PIN.
+ * therefore become passwordless profiles until the owner sets a new PIN.
  */
 export const PORTABLE_PASSWORDLESS_MARKER = '!passwordless';
 

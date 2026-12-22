@@ -10,7 +10,7 @@
  * 1. `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` at build time (CI overrides).
  * 2. The embedded values below.
  *
- * Leave both embedded values empty to ship a build that stays local-only.
+ * Leave both embedded values empty to ship a build without cloud sync.
  */
 
 const EMBEDDED_SUPABASE_URL = 'https://vjshfyjpmglkprqvzccl.supabase.co';

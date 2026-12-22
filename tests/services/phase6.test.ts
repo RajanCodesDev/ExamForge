@@ -120,7 +120,7 @@ beforeAll(async () => {
 });
 
 describe('accounts and session identity', () => {
-  it('creates all normal local accounts without admin provisioning', async () => {
+  it('creates all normal accounts without admin provisioning', async () => {
     expect(admin.role).toBe('student');
     expect(student.role).toBe('student');
     expect(other.role).toBe('student');
@@ -217,7 +217,7 @@ describe('accounts and session identity', () => {
   });
 });
 
-describe('library access for every local profile', () => {
+describe('library access for every profile', () => {
   it('allows a student profile to import, read history, archive, and export', async () => {
     const text = JSON.stringify(definition('phase6-shared', 'Shared library', 'General Knowledge'));
 

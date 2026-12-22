@@ -219,7 +219,7 @@ async function main() {
 
   await waitFor(
     cdp,
-    `document.body.innerText.includes('Welcome back') || document.body.innerText.includes('Choose a local profile') || document.body.innerText.includes('Create password account')`,
+    `document.body.innerText.includes('Welcome back') || document.body.innerText.includes('Choose a profile') || document.body.innerText.includes('Create password account')`,
     'sign-in screen',
   );
   pass('app launches to auth screen');
@@ -244,7 +244,7 @@ async function main() {
     })()
   `);
   await waitFor(cdp, `document.body.innerText.includes('Welcome back, android-tester')`, 'dashboard after registration');
-  pass('local account registered and signed in');
+  pass('account registered and signed in');
 
   if (cloudConfig) {
     let cloudRow = null;
@@ -297,7 +297,7 @@ async function main() {
   }
   shell(['shell', 'input', 'keyevent', '4']);
   await sleep(1000);
-  await waitFor(cdp, `document.body.innerText.includes('Local database and backup')`, 'settings after share sheet');
+  await waitFor(cdp, `document.body.innerText.includes('Database, sync, and backup')`, 'settings after share sheet');
   pass(
     'portable backup written to app cache and handed to the system share sheet',
     cachedBackup ?? 'cache file not inspectable on release build',

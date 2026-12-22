@@ -6,6 +6,9 @@ All notable changes to ExamForge are recorded here. This project follows semanti
 
 ### Changed
 
+- Repositioned the app around its current cross-device, cloud-synced model: removed
+  local-first/offline-first claims and local-profile wording from the UI, package metadata,
+  PWA manifest, README, repository description, and supporting docs.
 - The leaderboard no longer labels itself as a local-only ranking and drops the local-device
   warning copy.
 - Android now uses the same sql.js + IndexedDB database engine as the web/PWA build instead of
