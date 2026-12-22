@@ -117,6 +117,9 @@ function toSummary(ownerUsername: string, test: SnapshotTestRecord): SharedTestS
 export class CloudSyncService {
   private client: SupabaseClient | null = null;
   private config: CloudBackendConfig | null = null;
+  /** Profiles deleted on this device; blocks stale or in-flight pushes from reviving them. */
+  private readonly suppressedProfiles = new Set<string>();
+  private readonly profileQueues = new Map<string, Promise<void>>();
 
   constructor() {
     const embedded = resolveCloudConfig();
@@ -223,34 +226,79 @@ export class CloudSyncService {
     return 'restored';
   }
 
+  /** Serializes push/delete work for a username so a slow upload cannot overwrite a delete. */
+  private enqueueProfileTask<T>(key: string, task: () => Promise<T>): Promise<T> {
+    const previous = this.profileQueues.get(key) ?? Promise.resolve();
+    const next = previous.then(task, task);
+    this.profileQueues.set(
+      key,
+      next.then(
+        () => undefined,
+        () => undefined,
+      ),
+    );
+    return next;
+  }
+
+  private async profileIsActive(driver: SqlDriver, key: string): Promise<boolean> {
+    try {
+      const rows = await driver.select<{ found: number }>(
+        `SELECT 1 AS found FROM users
+          WHERE lower(username) = ? AND is_deleted = 0
+          LIMIT 1`,
+        [key],
+      );
+      return rows.length > 0;
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * Uploads the local database image for a profile when it changed since the last sync.
-   * Returns true when bytes were uploaded.
+   * Returns true when bytes were uploaded. Pushes queued for a profile deleted on this
+   * device are dropped unless a new active profile with that username exists locally.
    */
   async pushProfileSnapshot(username: string, driver: SqlDriver): Promise<boolean> {
     if (!this.client) return false;
     const key = profileKey(username);
     if (!key) return false;
-    const bytes = await driver.exportDatabase();
-    const digest = hashBytes(bytes);
-    const local = readProfileSyncState(key);
-    if (local?.hash === digest) return false;
-    const now = new Date().toISOString();
-    const { error } = await this.client
-      .from('profile_backups')
-      .upsert({ username: key, snapshot: bytesToBase64(bytes), updated_at: now }, { onConflict: 'username' });
-    if (error) throw error;
-    writeProfileSyncState(key, { updatedAt: now, hash: digest });
-    return true;
+    return this.enqueueProfileTask(key, async () => {
+      if (!this.client) return false;
+      if (this.suppressedProfiles.has(key)) {
+        if (!(await this.profileIsActive(driver, key))) return false;
+        this.suppressedProfiles.delete(key);
+      }
+      const bytes = await driver.exportDatabase();
+      const digest = hashBytes(bytes);
+      const local = readProfileSyncState(key);
+      if (local?.hash === digest) return false;
+      const now = new Date().toISOString();
+      const { error } = await this.client
+        .from('profile_backups')
+        .upsert({ username: key, snapshot: bytesToBase64(bytes), updated_at: now }, { onConflict: 'username' });
+      if (error) throw error;
+      writeProfileSyncState(key, { updatedAt: now, hash: digest });
+      return true;
+    });
   }
 
+  /**
+   * Deletes a profile's public snapshot after waiting for any upload already in flight.
+   * Further pushes for that username are suppressed until that profile has been re-created
+   * locally, so a pending sign-out sync cannot bring the deleted snapshot back.
+   */
   async deleteProfileSnapshot(username: string): Promise<void> {
     if (!this.client) return;
     const key = profileKey(username);
     if (!key) return;
-    const { error } = await this.client.from('profile_backups').delete().eq('username', key);
-    if (error) throw error;
-    clearProfileSyncState(key);
+    this.suppressedProfiles.add(key);
+    await this.enqueueProfileTask(key, async () => {
+      if (!this.client) return;
+      const { error } = await this.client.from('profile_backups').delete().eq('username', key);
+      if (error) throw error;
+      clearProfileSyncState(key);
+    });
   }
 }
 

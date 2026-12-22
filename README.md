@@ -197,7 +197,7 @@ instructions live in [`docs/BUILD.md`](docs/BUILD.md).
 
 ## Testing and security
 
-- 23 Vitest files / 153 unit and integration tests, 14 Playwright E2E tests (including the
+- 24 Vitest files / 156 unit and integration tests, 14 Playwright E2E tests (including the
   named 18-step journey, pause/resume across reload, and a mocked-provider AI generation
   journey), and platform smoke scripts for PWA, Electron, and Android.
 - Large-paper harness measured import/start/open/save/submit at 100, 500, and 1,000 questions.
