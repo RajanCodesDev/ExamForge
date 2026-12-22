@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+﻿import { beforeAll, describe, expect, it } from 'vitest';
 import type { AttemptResultRecord, User } from '@/domain/entities';
 import type { QuestionSnapshot } from '@/domain/questions/shared';
 import { createDeadlineIso } from '@/domain/timer';
@@ -245,6 +245,7 @@ describe('dashboard, analytics, and history over persisted results', () => {
       admin.id,
     );
     algebraTestId = algebraOne.testId;
+    await services.testLibrary.import(JSON.stringify(algebraDefinition(1)), student.id);
 
     first = await completeAttempt(services, student.id, algebraTestId, {
       submittedAt: '2026-06-01T10:00:00.000Z',
@@ -269,6 +270,7 @@ describe('dashboard, analytics, and history over persisted results', () => {
       admin.id,
     );
     motionTestId = motion.testId;
+    await services.testLibrary.import(JSON.stringify(motionDefinition()), student.id);
 
     third = await completeAttempt(services, student.id, motionTestId, {
       submittedAt: '2026-06-03T10:00:00.000Z',
@@ -281,6 +283,7 @@ describe('dashboard, analytics, and history over persisted results', () => {
       admin.id,
     );
     historyTestId = history.testId;
+    await services.testLibrary.import(JSON.stringify(historyDefinition()), student.id);
 
     archived = await completeAttempt(services, student.id, historyTestId, {
       submittedAt: '2026-06-04T10:00:00.000Z',

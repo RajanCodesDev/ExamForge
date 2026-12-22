@@ -235,3 +235,21 @@ describe('importing an existing shared version into another profile', () => {
     await driver.close();
   });
 });
+
+describe('dashboard library count', () => {
+  it('counts only active tests imported by the current profile', async () => {
+    const { driver, services, alice, bob } = await setup();
+    const general = await services.testLibrary.import(readSampleText('general'), alice.id);
+    await services.testLibrary.import(readSampleText('technical'), bob.id);
+
+    expect((await services.analytics.dashboard(alice.id)).testCount).toBe(1);
+    expect((await services.analytics.analytics(alice.id)).tests.map((test) => test.id)).toEqual([
+      general.testId,
+    ]);
+
+    await services.testLibrary.setArchived(alice.id, general.testId, true);
+    expect((await services.analytics.dashboard(alice.id)).testCount).toBe(0);
+
+    await driver.close();
+  });
+});

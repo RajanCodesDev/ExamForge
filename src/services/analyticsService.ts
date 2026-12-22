@@ -173,9 +173,10 @@ export class AnalyticsService {
     ]);
     const trend = buildTrendPoints(results);
     const percentages = results.map((result) => result.percentage);
+    const ownActiveTests = tests.filter((test) => test.importedByCurrentUser);
 
     return {
-      testCount: tests.length,
+      testCount: ownActiveTests.length,
       completedTestCount: new Set(results.map((result) => result.testId)).size,
       attemptCount: allAttempts.total,
       completedCount: results.length,
@@ -197,6 +198,7 @@ export class AnalyticsService {
       this.tests.list(userId, { includeArchived: true }),
       this.attempts.listResultDetails(userId),
     ]);
+    const ownTests = tests.filter((test) => test.importedByCurrentUser);
     const results = filterResults(allResults, filter);
     const trend = buildTrendPoints(results);
     const percentages = results.map((result) => result.percentage);
@@ -220,7 +222,7 @@ export class AnalyticsService {
       timePerTest: aggregateTimePerTest(results),
       scoreDistribution: buildScoreDistribution(results),
       progress: buildProgress(results),
-      tests,
+      tests: ownTests,
     };
   }
 
