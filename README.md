@@ -3,8 +3,9 @@
 ExamForge is an offline-first examination platform built with React 19, TypeScript, Vite, and
 SQLite. It runs as an installable PWA, a Windows/Linux Electron desktop app, and a Capacitor
 Android app from one codebase. Tests, answers, attempts, results, accounts, and analytics stay
-on the device. The app makes no network request unless you explicitly generate a test with your
-own AI provider key; every other feature works offline.
+on the device, while profile snapshots sync to an embedded cloud database so the same profile
+can be opened on another device and its tests found by username. The only other network
+request is opt-in AI generation with your own provider key; everything else works offline.
 
 The eight delivery phases in [`docs/PLAN.md`](docs/PLAN.md) are verified: foundation,
 versioned JSON import, exam engine, scoring/results, analytics/history, accounts and the local
@@ -30,8 +31,9 @@ leaderboard, platform packaging, and QA/release.
 - Local password accounts plus passwordless profiles with optional PINs, PBKDF2 hashing,
   session restoration, password change, profile switching, and account-scoped authorization.
 - Installable PWA with Workbox offline precache and an update notice; Electron with
-  `better-sqlite3` and an OS save dialog for SQLite backups; Android with native SQLite,
-  force-stop recovery, and a logical JSON backup share sheet.
+  `better-sqlite3` and an OS save dialog for SQLite backups; Android with the same
+  sql.js + IndexedDB engine as the PWA, cloud profile snapshots, force-stop recovery, and a
+  portable backup share sheet.
 - SQLite schema v5 with forward-only migrations, local profile fields, pause state, profile
   soft delete, per-profile test deletion tombstones, foreign keys, indexes, and immutability
   triggers.
@@ -87,9 +89,8 @@ If Electron's binary was skipped during install, run `node node_modules/electron
 
 ```
 React UI → application services → repositories → SqlDriver
-                                              ├─ sql.js + IndexedDB (web/PWA)
-                                              ├─ better-sqlite3 + IPC (Electron)
-                                              └─ Capacitor SQLite (Android)
+                                              ├─ sql.js + IndexedDB (web/PWA/Android)
+                                              └─ better-sqlite3 + IPC (Electron)
 ```
 
 The renderer never executes SQL directly. Imported definitions are validated with Zod,
@@ -128,9 +129,10 @@ Notes:
 
 ## Data and privacy
 
-- All exam, result, and account data is local to the device/browser origin. There is no
-  backend or telemetry. The only network requests are opt-in AI generation calls to the
-  provider you configure; everything else works fully offline.
+- Exam, result, and account data is local-first. Profile snapshots sync to the embedded cloud
+  database so a profile can be opened on another device and its tests found by username; there
+  is no telemetry or account server. The only other network requests are opt-in AI generation
+  calls to the provider you configure.
 - AI keys are never written to the app database, exports, or backups. Electron encrypts the
   key with the OS credential store (`safeStorage`) in the main process; web and Android keep
   it in device-local browser storage. Requests from the desktop app are made by the main
@@ -138,15 +140,15 @@ Notes:
 - AI requests contain the form values you enter plus a hardened system prompt. Weak-area mode
   sends only weak topic names and accuracy percentages, never individual answers or profile
   data. Generated content is validated and you must review it before it enters the library.
-- Android declares the `INTERNET` permission solely for opt-in AI generation.
-- Desktop and web export a complete SQLite file; Android exports a logical JSON snapshot
-  through the system share sheet because the native plugin cannot produce a consistent
-  binary copy.
-- In-app restore accepts an exported SQLite file (integrity-checked and staged in Electron)
-  or the Android logical JSON snapshot. Do not replace a live database file while the app is
-  running.
+- Android declares the `INTERNET` permission for cloud profile snapshots, username test
+  discovery, and opt-in AI generation.
+- All platforms export a portable backup archive. Desktop saves a file, web downloads it, and
+  Android shares it through the system sheet.
+- In-app restore accepts an exported SQLite file or portable backup archive. Do not replace a
+  live database file while the app is running.
 - Each browser origin (`localhost`, `127.0.0.1`, a LAN IP, an HTTPS host) keeps its own
-  IndexedDB database. Do not assume data follows a URL change.
+  IndexedDB database. Do not assume data follows a URL change; use the cloud profile restore
+  or a portable backup instead.
 - Browser E2E and smoke tests use disposable Playwright contexts and never touch an existing
   user's localhost data.
 
@@ -168,15 +170,15 @@ The anon key is a public client key; row-level security policies, not key secrec
 data. Never embed the service-role key. Leave both values empty to ship a local-only build.
 
 The embedded backend keeps a per-username database snapshot in `profile_backups` so a profile
-created in one browser can be opened from another device: signing in uploads changed snapshots
-automatically, and the login screen's **Open a profile from another device** box downloads the
-latest snapshot by username. The same snapshot powers user test discovery: searching a username
-on the Test library page lists the tests that profile imported, and opening one lets you import
-it into your own library. There is no separate "share" step because the snapshot uploads
-automatically whenever the profile changes. Deleting a test removes it from your library and
-your uploaded snapshot, but profiles that already imported it keep their own copy. Because the
-table is readable by anyone holding the public key, do not treat cloud-backed profiles as
-private.
+created in one browser, desktop app, or Android device can be opened from another device:
+signing in uploads changed snapshots automatically, and the login screen's **Open a profile
+from another device** box downloads the latest snapshot by username. The same snapshot powers
+user test discovery: searching a username on the Test library page lists the tests that profile
+imported, and opening one lets you import it into your own library. There is no separate
+"share" step because the snapshot uploads automatically whenever the profile changes. Deleting
+a test removes it from your library and your uploaded snapshot, but profiles that already
+imported it keep their own copy. Because the table is readable by anyone holding the public
+key, do not treat cloud-backed profiles as private.
 
 ## Builds and release
 
@@ -207,7 +209,9 @@ instructions live in [`docs/BUILD.md`](docs/BUILD.md).
 
 ## Known limitations
 
-- Android restore and automatic persistent snapshot selection remain 1.1 work.
+- Android restore now uses the same portable-backup path as the PWA. Profiles created by the
+  older native-SQLite Android build are not imported automatically; export a backup from that
+  build first, or open the profile from its cloud snapshot.
 - Linux AppImage/`.deb` were built and the packaged main process/migrations verified under
   WSL2. Interactive window testing on a real Linux desktop is still pending.
 - No remote CI or code-signing service is configured; releases are published on GitHub.

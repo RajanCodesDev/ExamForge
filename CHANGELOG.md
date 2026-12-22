@@ -2,6 +2,25 @@
 
 All notable changes to ExamForge are recorded here. This project follows semantic versioning.
 
+## Unreleased
+
+### Changed
+
+- The leaderboard no longer labels itself as a local-only ranking and drops the local-device
+  warning copy.
+- Android now uses the same sql.js + IndexedDB database engine as the web/PWA build instead of
+  a separate native SQLite database, so profiles, tests, and backups follow the same cloud
+  snapshot path on every platform. The Capacitor SQLite plugin was removed.
+
+### Verification
+
+- `npm run typecheck`, `npm run lint`, `npm test` (24 files / 156 tests), and
+  `npm run build:pages` pass.
+- Android `assembleDebug assembleRelease bundleRelease` passes with the existing release
+  keystore; APK Signature Scheme v2 verifies. Debug APK passed all 12 WebView smoke checks
+  (including cloud snapshot upload and IndexedDB SQLite inspection); the signed release APK
+  passed all 11 UI/cloud/backup checks.
+
 ## 1.2.0 — 2026-12-05
 
 ### Added

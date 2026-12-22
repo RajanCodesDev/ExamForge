@@ -541,15 +541,18 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
 | `feat(global-tests): browse and import a user's tests from cloud snapshots` | 1.2.x cloud profile discovery | verified — `f07597c`, `cc14a1e`, live GitHub Pages search → shared test → import check |
 | `feat(library): let profiles delete tests while keeping importers' copies` | 1.2.x per-profile test deletion (schema v5) | verified — `433d518`, 153 Vitest tests |
 | `fix(cloud-sync): prevent profile deletion snapshots from being revived` | 1.2.x snapshot delete/upload race | verified — `6c93e24`, 156 Vitest tests + live GitHub Pages two-profile delete/keep check |
+| `fix(leaderboard): remove local-only warning` | 1.2.x leaderboard copy | verified — `f12bbf0`, typecheck + lint + 156 Vitest tests + Pages build |
+| `feat(android): use web database engine and global cloud sync` | Android shared IndexedDB engine + cloud snapshots | verified — `8afce02`, typecheck + lint + 156 Vitest tests + 12 debug / 11 release Android smoke checks + signed release APK/AAB |
 
 ## Open decisions / follow-ups
 
 - Android uses the portable JDK 21 at `%LOCALAPPDATA%\ExamForgeTools\jdk-21`; the system
   Java 8 was not modified. `android/` targets SDK 37 with min SDK 26 and builds debug,
-  signed release APK, and signed AAB artifacts.
-- Capacitor cannot produce a binary SQLite backup; Android exports and restores a logical JSON
-  snapshot through the system share sheet/file picker. Fresh-install portability remains a
-  follow-up because app-private recovery snapshots do not survive uninstall.
+  signed release APK, and signed AAB artifacts. The app now uses the web sql.js + IndexedDB
+  driver and cloud profile snapshots instead of a separate native SQLite plugin.
+- Android exports and restores the portable backup archive through the system share sheet and
+  file picker. Profiles created by the older native-SQLite Android build are not imported
+  automatically; export from that build first, or restore the cloud profile snapshot.
 - Linux packaging was produced and inspected under WSL2 Kali, not on a separate Linux
   desktop. The packaged main process starts and migrates; an interactive window check on a
   real desktop is still required before calling Linux UI support fully verified.
@@ -570,8 +573,8 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
   tests, but no browser test forces a persistence failure yet; add fault injection in a
   future QA pass.
 - Backup restore is available in-app: Electron stages and integrity-checks a chosen SQLite
-  file before replacing the database, the browser build restores from a validated SQLite or
-  JSON snapshot, and Android restores a logical JSON snapshot. Cross-install Android restore
-  remains a follow-up because app-private snapshots do not survive uninstall.
-- Global leaderboard and server sync are intentionally out of scope for the first release;
-  the repository interfaces and UUIDs keep the path open.
+  file before replacing the database, and web/Android restore from a validated portable
+  archive. Keep an external copy or cloud snapshot for reinstall/device-loss recovery.
+- The leaderboard remains device-scoped: it ranks attempt results stored in the local
+  database. Cloud snapshots cover profile portability and username test discovery, not live
+  global rankings.

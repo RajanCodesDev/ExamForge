@@ -8,8 +8,9 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 
 - [x] Windows desktop (runtime + SQLite IPC + `file://` build + NSIS installer, installed/reinstalled smoke test)
 - [~] Linux desktop (AppImage and `.deb` built; packaged main process/migration verified under WSL2; interactive UI pending)
-- [~] Android (Capacitor, native SQLite, signed APK/AAB, offline, force-stop lifecycle, and
-      11-check debug WebView journey verified; cross-install restore validation remains)
+- [~] Android (Capacitor with the shared sql.js + IndexedDB engine, cloud profile snapshots,
+      signed APK/AAB, offline, force-stop lifecycle; 12-check debug and 11-check release
+      WebView journeys verified; cross-install restore validation remains)
 - [x] Installable PWA (manifest, service worker, offline reload verified, responsive shell)
 - [x] LAN development access (`dev:lan` / `preview:lan`; plain HTTP, dev only)
 - [x] Shared React/TypeScript/Vite codebase
@@ -97,7 +98,8 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Foreign keys, UUID ids, indexes, transactional import/submission
 - [~] Backup, export, snapshots, immutable attempts, version preservation (web/Electron SQLite
       export reopens with all data; periodic snapshots and Windows staged restore are implemented;
-      Android SAF import/restore and portable secret-free migration remain pending)
+      Android uses the shared portable backup export/restore path; device-level reinstall and
+      portable secret-free migration checks remain pending)
 - [x] Non-destructive migration mechanism
 
 ## Scoring
@@ -139,7 +141,7 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Rank by score/percentage/accuracy/time; configurable (best result per account;
       raw score/accuracy/time restricted to one test; percentage valid across tests)
 - [x] Filter by test/subject/date (local-calendar-day boundaries; deterministic tie-breaks)
-- [x] Clearly local-only; no global claims
+- [x] Rankings derived from recorded attempts; local-only warning copy removed
 
 ## Admin/import UI
 
@@ -171,7 +173,8 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 ## Future server readiness
 
 - [x] Repository/service abstractions + UUIDs
-- [x] No backend implemented prematurely
+- [x] Embedded cloud snapshot backend for profile portability and username test discovery;
+      repository interfaces remain replaceable
 - [x] Documented REST/PostgreSQL/sync/auth/global-leaderboard path
 - [x] Offline operation not coupled to network
 
@@ -193,8 +196,8 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
       invalid JSON/duplicate ids/empty paper, re-import, versions, archive/restore, expiry,
       blank submission, pause/resume across reload, mocked-provider AI generation,
       leaderboard, backup/reopen, responsive navigation)
-- [x] All critical tests green (20 files / 146 unit/integration tests, 14 E2E tests, PWA 13,
-      Windows 12, Android debug 11 / release 10, Linux main-process migration checks)
+- [x] All critical tests green (24 files / 156 unit/integration tests, 14 E2E tests, PWA 13,
+      Windows 12, Android debug 12 / release 11, Linux main-process migration checks)
 - [x] Performance sanity: 100/500/1,000-question harness; final 1,000-question run:
       import 93 ms, start 75 ms, open 21 ms, submit 26 ms
 - [x] Security/threat-model review and dependency audit (`npm audit --omit=dev`: 0;
@@ -206,7 +209,7 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Setup, development, production, Windows/Linux/Android/PWA build docs (`README.md`,
       `docs/BUILD.md`, `docs/RELEASE.md`)
 - [x] Test docs, automated suite, environment config, Git-ready structure (`README.md`,
-      `docs/TESTING.md`, 146 unit/integration tests, 14 E2E tests, perf harness)
+      `docs/TESTING.md`, 156 unit/integration tests, 14 E2E tests, perf harness)
 - [x] Docker only where appropriate (not desktop SQLite runtime)
 - [x] Phase reports (implemented/decisions/files/tests/results/issues/remaining; see
       `docs/PLAN.md` and `CHANGELOG.md`)

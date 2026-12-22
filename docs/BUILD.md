@@ -15,8 +15,8 @@ All commands run from the repository root. Install dependencies once with `npm c
 
 `better-sqlite3` 13 ships N-API prebuilds for Node, Electron, and the supported architectures.
 `electron-builder.yml` keeps `npmRebuild: false`; do not enable a source rebuild unless the
-prebuild for a target is genuinely missing. Android additionally bundles the SQLCipher-based
-Capacitor SQLite plugin, which is unrelated to the desktop `better-sqlite3` dependency.
+prebuild for a target is genuinely missing. Android uses the same sql.js WASM + IndexedDB
+engine as the web build, so it no longer bundles a native SQLite plugin.
 
 ## Web and PWA
 
@@ -123,8 +123,10 @@ npm run cap:sync
 ```
 
 `cap:sync` builds the native web bundle with `CAPACITOR=1`, copies it into the Android
-project, and updates the Capacitor plugins. The Android WebView loads bundled assets only;
-the manifest removes `INTERNET` and disables cloud backup.
+project, and updates the Capacitor plugins. The Android WebView loads bundled assets and uses
+the same sql.js + IndexedDB database engine as the PWA. `INTERNET` is declared for cloud
+profile snapshots, username test discovery, and the opt-in AI generator; OS cloud backup stays
+disabled and explicit exports use the system share sheet.
 
 Debug build:
 
@@ -159,9 +161,8 @@ node scripts/smoke-android.mjs
 ```
 
 Set `EXAMFORGE_APK=/path/to/app-release.apk` to test the release build. The script drives the
-real WebView over raw CDP and checks registration, import, the logical backup share sheet,
+real WebView over raw CDP and checks registration, import, the portable backup share sheet,
 exam start, answer/index persistence, force-stop recovery, submission, result persistence,
-and (debug build only) the native SQLite schema, PBKDF2 hash, immutable version, and stored
-answer. Release APKs are not debuggable, so `run-as` native inspection is skipped there; the
-debug run covers it. The Android backup is a logical JSON snapshot shared through the system
-sheet because the plugin cannot produce a consistent binary copy. Restore is not implemented.
+and the IndexedDB database contents (debug build only). Release APKs are not debuggable, so
+native inspection is skipped there; the debug run covers it. Cloud snapshots are uploaded by
+the running app, so a test profile can also be verified through the `profile_backups` table.

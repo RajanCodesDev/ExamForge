@@ -1,7 +1,7 @@
 # ExamForge — Technical Architecture
 
 Status: approved for implementation (Phase 1; 1.1 portability work in progress)
-Last updated: 2026-12-04
+Last updated: 2026-12-22
 
 ## 1. Product and constraints
 
@@ -40,7 +40,7 @@ Hard constraints:
 
       ┌─────────────────────────────┐
       │ Capacitor Android runtime   │
-      │ @capacitor-community/sqlite │
+      │ sql.js + IndexedDB           │
       └─────────────────────────────┘
 ```
 
@@ -59,9 +59,8 @@ src/
   data/
     driver.ts          SqlDriver + SqlStatement contracts
     sqlite/
-      webDriver.ts     sql.js + IndexedDB persistence
+      webDriver.ts     sql.js + IndexedDB persistence (web, PWA, Android)
       electronDriver.ts IPC-backed driver
-      capacitorDriver.ts native SQLite driver
       migrations/      ordered, append-only TS migrations
       migrate.ts       migration runner + schema_migrations
     repositories/      SQL only; no React
@@ -99,7 +98,8 @@ interface SqlDriver {
 ```
 
 - `transaction` is all-or-nothing and is the only write path for multi-row operations.
-- The interface is async because Capacitor's plugin is async; sync drivers wrap results.
+- The interface is async because some drivers cross IPC or WASM boundaries; synchronous
+  drivers wrap their results.
 - Repositories never hold a driver singleton directly; they receive it by constructor.
 - SQL is ordinary SQLite SQL (no platform-specific dialect) so a future PostgreSQL
   repository can replace these implementations behind the same interfaces.
@@ -110,7 +110,7 @@ interface SqlDriver {
 |---|---|---|
 | PWA / web | `WebSqliteDriver` (sql.js WASM) | serialized DB bytes in IndexedDB, flushed inside the transaction |
 | Electron | `ElectronSqlDriver` (IPC) | `better-sqlite3` file under `app.getPath('userData')` |
-| Android | `CapacitorSqliteDriver` | native SQLite via `@capacitor-community/sqlite` |
+| Android | `WebSqliteDriver` (sql.js WASM) | IndexedDB plus embedded cloud profile snapshots |
 | Tests | `WebSqliteDriver` with in-memory/no-persist mode | fresh DB per test |
 
 Electron exposes a narrow, validated IPC surface (`db:select`, `db:execute`,
@@ -123,7 +123,7 @@ Electron exposes a narrow, validated IPC surface (`db:select`, `db:execute`,
 - `schema_migrations(version, name, applied_at)` records applied versions.
 - Runner applies each migration in one transaction, never drops user data.
 - Startup fails closed with a visible error if migration fails; it never recreates the DB.
-- `PRAGMA foreign_keys = ON` is set on every connection; web/Capacitor run it explicitly.
+- `PRAGMA foreign_keys = ON` is set on every connection; web and Android run it explicitly.
 
 ### 4.4 Schema and integrity rules
 
@@ -228,8 +228,8 @@ Electron uses SQLite's online backup API while WAL is active. Automatic snapshot
 names, SHA-256 sidecar metadata, and retention of ten periodic and five daily snapshots.
 Windows restore validates the SQLite header and integrity check, creates a recovery snapshot,
 stages the replacement, and restarts the app. Android app-private and browser IndexedDB
-snapshots are retention copies until explicitly exported; cross-install restore remains
-platform-specific follow-up work.
+snapshots are retention copies until explicitly exported; the Android app uses the same
+sql.js database and portable-backup restore path as the PWA.
 
 ## 7. Exam lifecycle
 
@@ -338,9 +338,9 @@ GeneratePage → AiService → AiTransport ── Electron: IPC → main (safeSt
 - **Electron:** esbuild bundles main/preload; electron-builder produces NSIS on Windows
   and AppImage/deb on Linux. `better-sqlite3` is unpacked from asar and rebuilt for the
   Electron ABI. Code signing is documented but requires project certificates.
-- **Android:** Capacitor with `@capacitor-community/sqlite`; `cap sync` copies `dist`.
-  APK/AAB builds require Android SDK + JDK 21, which are documented as external
-  prerequisites.
+- **Android:** Capacitor with the same sql.js + IndexedDB engine as the web build and cloud
+  profile snapshots; `cap sync` copies `dist`. APK/AAB builds require Android SDK + JDK 21,
+  which are documented as external prerequisites.
 - Docker is used only for optional backend/CI services; it does not wrap the desktop
   SQLite runtime.
 
@@ -348,7 +348,7 @@ GeneratePage → AiService → AiTransport ── Electron: IPC → main (safeSt
 
 | Risk | Mitigation |
 |---|---|
-| Three SQLite engines behave differently | One async driver contract + shared integration tests against sql.js; conformance tests documented for native drivers |
+| Two SQLite engines behave differently | One async driver contract + shared integration tests against sql.js; Electron gets its own conformance checks |
 | better-sqlite3 ABI mismatch in Electron | Rebuild for Electron during packaging; smoke-test the packaged app before release |
 | PWA crash between commit and IndexedDB flush | Flush inside the transaction before resolving; export/backup; single-writer lock later if multi-tab |
 | Double auto-submit (timer + manual + second tab) | Conditional UPDATE + unique result + immutable triggers; single-flight in UI |

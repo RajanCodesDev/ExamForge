@@ -1,7 +1,8 @@
 # Security review and threat model
 
-Scope: ExamForge 1.1, a local-first multi-profile application installed on a device the user
-controls. There is no backend, multi-tenant service, or remote sync.
+Scope: ExamForge 1.2, a local-first multi-profile application installed on a device the user
+controls. There is no multi-tenant account service; an embedded Supabase table stores public
+per-username database snapshots for cross-device access and test discovery.
 
 ## Assets and trust boundaries
 
@@ -21,8 +22,10 @@ Trust boundaries:
    process. Every IPC request is checked for sender origin, parameter types, and SQL shape.
 3. **Browser/PWA origin → IndexedDB.** Any script running on the origin could read local data,
    so the production CSP and dependency hygiene are part of the boundary.
-4. **Android WebView → native SQLite.** The WebView loads bundled assets only; the manifest
-   removes `INTERNET` and disables cloud backup.
+4. **Android WebView ↔ cloud snapshot table.** The WebView loads bundled assets only and keeps
+   the database in IndexedDB. It reaches the embedded Supabase table over HTTPS for profile
+   snapshots and username test discovery, plus the opt-in AI provider. OS cloud backup is
+   disabled; the `profile_backups` table is public to anyone holding the publishable key.
 5. **Local device owner → database file.** The owner can read or edit the SQLite file with
    external tools. This is explicitly outside the tamper-proof boundary.
 
@@ -61,8 +64,8 @@ Trust boundaries:
 - Electron enables WAL, foreign keys, and a busy timeout. The web driver serializes writes and
   uses the Web Locks API to prevent a second tab from overwriting the IndexedDB snapshot.
 - SQLite backups in Electron use `better-sqlite3`'s online backup API and SHA-256 sidecar
-  metadata. Web stores automatic snapshots in a dedicated IndexedDB store. Android stores
-  app-private logical JSON snapshots and uses the system share sheet for user-controlled copies.
+  metadata. Web and Android store automatic snapshots in a dedicated IndexedDB store or
+  app-private files and use the system share sheet for user-controlled copies.
 
 ## Electron hardening
 
@@ -116,19 +119,20 @@ file can still bypass them; the design does not claim DRM or a server-grade trus
 ## Android
 
 - App id `com.examforge.app`; min SDK 26, target/compile SDK 37.
-- The manifest declares `INTERNET` only for the opt-in AI generator; `allowBackup=false` and
-  the WebView serves bundled assets. `CapacitorHttp` is enabled so provider requests bypass
-  browser CORS, and the app still contacts only the base URL the learner saved.
-- The API key is kept in device-local `localStorage` on Android and is not in the native SQLite
-  database or logical backups. This is weaker than the Electron OS-keyring path; use a scoped,
+- The manifest declares `INTERNET` for cloud profile snapshots, username test discovery, and
+  the opt-in AI generator; `allowBackup=false` and the WebView serves bundled assets.
+  `CapacitorHttp` is enabled so provider and Supabase requests use the native network stack.
+- The API key is kept in device-local `localStorage` on Android and is not in the SQLite
+  database or portable backups. This is weaker than the Electron OS-keyring path; use a scoped,
   revocable key on shared devices.
-- SQLite is native through the Capacitor plugin. The driver serializes native operations and
-  uses `transaction=false` inside explicit begin/commit to avoid concurrent transaction
-  failures.
+- Android uses the same sql.js WASM + IndexedDB driver as the PWA. The driver serializes
+  writes and flushes the database image to IndexedDB before resolving.
+- The embedded cloud table is publicly readable and writable with the bundled publishable key.
+  Treat snapshots as discoverable data: do not store secrets in profiles, tests, or notes.
 - Release signing uses a keystore and passwords supplied through `EXAMFORGE_*` environment
   variables. The keystore, `key.properties`, and signing properties are outside Git and
   excluded by `android/.gitignore`.
-- Release builds are not debuggable; `run-as` database inspection is a debug-build check.
+- Release builds are not debuggable; WebView/IndexedDB inspection is a debug-build check.
 
 ## Dependency audit (2026-12-03)
 
@@ -159,11 +163,14 @@ invalidate the verified artifact toolchain.
    malicious-content matrix (very large images, zoom, complex math) is not exhaustively
    fuzzed.
 6. **Portable restore.** Windows SQLite restore is staged and integrity-checked. Android and
-   browser cross-install restore still require platform-specific import adapters; app-private
-   snapshots alone do not survive uninstall.
-7. **Linux UI.** Packaging and main-process migrations are verified under WSL2; an interactive
+   browser restore use the validated portable archive and app-private/IndexedDB snapshots;
+   snapshots alone do not survive uninstall, so keep an external copy.
+7. **Public cloud snapshots.** The `profile_backups` table is readable and writable by anyone
+   with the public key. Snapshot deletion, test deletion tombstones, and username discovery are
+   application controls, not a confidentiality boundary; do not treat them as private data.
+8. **Linux UI.** Packaging and main-process migrations are verified under WSL2; an interactive
    window check on a real desktop remains.
-8. **Placeholder package metadata.** `.deb` maintainer/homepage use `examforge.invalid`;
+9. **Placeholder package metadata.** `.deb` maintainer/homepage use `examforge.invalid`;
    replace before public distribution and sign Windows/macOS artifacts with real certificates.
 
 Report a security issue privately to the maintainer; do not include database dumps,

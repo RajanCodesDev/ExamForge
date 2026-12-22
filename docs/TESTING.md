@@ -69,7 +69,7 @@ for each test, and no test touches a developer's real `localhost` profile or dat
 15. Answer and mark the final multiple-choice question
 16. Submit and verify the immutable score (16/16)
 17. Filter review and reopen it from history
-18. Verify profile metrics and the local leaderboard
+18. Verify profile metrics and the leaderboard
 
 ### Edge-case mapping
 
@@ -116,8 +116,8 @@ navigation, not a full-page render.
 |---|---|---|
 | PWA | `scripts/smoke-pwa.mjs` on `127.0.0.1:4179` | 13 checks: installability, manifest/icons, service worker, single-writer lock, import, answer/index persistence, leave/resume, offline reload, update toast, post-update data, offline submit, result, reload persistence |
 | Windows | `release/ExamForge-1.0.0-Setup.exe` and `release/win-unpacked/` | Packaged app: 12 checks in the final rerun, including live window resize. Installer: 11 checks in Phase 7; reinstall retained data; uninstall preserved the isolated database |
-| Android debug | `android/app/build/outputs/apk/debug/app-debug.apk` | 11-check native WebView/CDP smoke passed after a JDK 21 rebuild: auth, import, share backup, exam save, force-stop resume, submit, restart history, and SQLite inspection |
-| Android release | `release/android/ExamForge-1.0.0-release.apk` | 10 UI/backup checks; native `run-as` inspection correctly skipped for a non-debuggable build |
+| Android debug | `android/app/build/outputs/apk/debug/app-debug.apk` | 12-check WebView/CDP smoke: auth, import, cloud snapshot upload, portable backup share sheet, exam save, force-stop resume, submit, restart history, IndexedDB SQLite inspection |
+| Android release | `release/ExamForge-1.2.1-release.apk` | 11 UI/cloud/backup checks; IndexedDB inspection is skipped for the non-debuggable build |
 | Linux | AppImage and `.deb` packaged under WSL2 Kali | `.deb` metadata and packaged main process/migration/10-table schema verified; interactive window test pending |
 
 Commands and target prerequisites are in [`BUILD.md`](BUILD.md). PWA smoke is documented
