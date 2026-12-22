@@ -24,6 +24,8 @@ alter table public.daily_quizzes enable row level security;
 
 revoke all on table public.daily_quizzes from anon, authenticated;
 grant select on table public.daily_quizzes to anon, authenticated;
+grant usage on schema public to service_role;
+grant select, insert, update on table public.daily_quizzes to service_role;
 
 drop policy if exists "Published daily quizzes are publicly readable" on public.daily_quizzes;
 create policy "Published daily quizzes are publicly readable"
