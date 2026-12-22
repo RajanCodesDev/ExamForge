@@ -538,6 +538,9 @@ Build instructions are recorded in [`BUILD.md`](BUILD.md). Phase commit: `fd307b
 | `feat(exam): add pause and resume for in-progress attempts` | 1.1 pause/resume | verified — `82b20d0`, schema v3 + 121 Vitest + 13 E2E + typecheck/lint |
 | `feat(ai): add bring-your-own-key exam generation` | 1.1 AI generation | verified — `7fdf3f4`, 146 Vitest + 14 E2E + typecheck/lint + web/Android debug builds |
 | `chore(release): prepare 1.2.0 release` | 1.2.0 packaging and release docs | verified — `5cb1905`, tag `v1.2.0`, 146 Vitest + 14 E2E + Windows/Linux/Android builds |
+| `feat(global-tests): browse and import a user's tests from cloud snapshots` | 1.2.x cloud profile discovery | verified — `f07597c`, `cc14a1e`, live GitHub Pages search → shared test → import check |
+| `feat(library): let profiles delete tests while keeping importers' copies` | 1.2.x per-profile test deletion (schema v5) | verified — `433d518`, 153 Vitest tests |
+| `fix(cloud-sync): prevent profile deletion snapshots from being revived` | 1.2.x snapshot delete/upload race | verified — `6c93e24`, 156 Vitest tests + live GitHub Pages two-profile delete/keep check |
 
 ## Open decisions / follow-ups
 
