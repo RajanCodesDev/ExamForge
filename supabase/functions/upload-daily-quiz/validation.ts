@@ -4,6 +4,13 @@ export const DAILY_QUIZ_SCHEMA_VERSION = '1.0' as const;
 export const DAILY_QUIZ_QUESTIONS_PER_SECTION = 15;
 export const DAILY_QUIZ_MIN_DURATION_SECONDS = 300;
 export const DAILY_QUIZ_MAX_DURATION_SECONDS = 7_200;
+export const DAILY_QUIZ_SECTION_KEYS = [
+  'gk',
+  'english',
+  'generalAgriculture',
+  'quantitativeAptitude',
+] as const;
+export type DailyQuizSectionKey = (typeof DAILY_QUIZ_SECTION_KEYS)[number];
 
 const datePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -78,6 +85,15 @@ export const dailyQuizQuestionSchema = z
 
 export type DailyQuizQuestion = z.infer<typeof dailyQuizQuestionSchema>;
 
+function sectionQuestionsSchema(name: string) {
+  return z
+    .array(dailyQuizQuestionSchema)
+    .length(
+      DAILY_QUIZ_QUESTIONS_PER_SECTION,
+      `${name} must contain exactly ${DAILY_QUIZ_QUESTIONS_PER_SECTION} questions`,
+    );
+}
+
 export const dailyQuizPayloadSchema = z
   .object({
     schemaVersion: z.literal(DAILY_QUIZ_SCHEMA_VERSION),
@@ -93,17 +109,15 @@ export const dailyQuizPayloadSchema = z
       .min(DAILY_QUIZ_MIN_DURATION_SECONDS)
       .max(DAILY_QUIZ_MAX_DURATION_SECONDS)
       .optional(),
-    gk: z
-      .array(dailyQuizQuestionSchema)
-      .length(DAILY_QUIZ_QUESTIONS_PER_SECTION, 'gk must contain exactly 15 questions'),
-    english: z
-      .array(dailyQuizQuestionSchema)
-      .length(DAILY_QUIZ_QUESTIONS_PER_SECTION, 'english must contain exactly 15 questions'),
+    gk: sectionQuestionsSchema('gk'),
+    english: sectionQuestionsSchema('english'),
+    generalAgriculture: sectionQuestionsSchema('generalAgriculture').optional(),
+    quantitativeAptitude: sectionQuestionsSchema('quantitativeAptitude').optional(),
   })
   .strict()
   .superRefine((payload, ctx) => {
     const seen = new Map<string, string>();
-    const check = (questions: DailyQuizQuestion[], path: 'gk' | 'english') => {
+    const check = (questions: DailyQuizQuestion[], path: DailyQuizSectionKey) => {
       questions.forEach((question, index) => {
         const key = question.prompt.trim().toLowerCase().replace(/\s+/g, ' ');
         const previous = seen.get(key);
@@ -118,8 +132,10 @@ export const dailyQuizPayloadSchema = z
         }
       });
     };
-    check(payload.gk, 'gk');
-    check(payload.english, 'english');
+    for (const path of DAILY_QUIZ_SECTION_KEYS) {
+      const questions = payload[path];
+      if (questions) check(questions, path);
+    }
   });
 
 export type DailyQuizPayload = z.infer<typeof dailyQuizPayloadSchema>;

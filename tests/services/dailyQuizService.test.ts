@@ -515,4 +515,52 @@ describe('daily quiz archive and paper sections', () => {
     await expect(insert('2026-12-19', 'X', 'Too short')).rejects.toThrow();
     await driver.close();
   });
+
+  it('loads, materializes, and runs a 60-question four-section paper', async () => {
+    const remote = new FakeDailyQuizRemote();
+    const { driver, services, user } = await setup(remote);
+    const payload = loadSamplePayload();
+    payload.durationSeconds = 2_160;
+    const extraSection = (prefix: string) =>
+      Array.from({ length: 15 }, (_, index) => ({
+        prompt: `${prefix} question number ${index + 1}?`,
+        options: ['Alpha', 'Beta', 'Gamma', 'Delta'],
+        correctOptionIndex: index % 4,
+        explanation: `${prefix} explanation ${index + 1}`,
+        topic: prefix,
+        difficulty: index < 2 ? ('easy' as const) : ('hard' as const),
+      }));
+    payload.generalAgriculture = extraSection('General Agriculture');
+    payload.quantitativeAptitude = extraSection('Quantitative Aptitude');
+    remote.put(remoteRecord(payload));
+
+    const loaded = await services.dailyQuiz.loadForUser(user.id, {
+      date: payload.date,
+      paper: payload.paper,
+    });
+    expect(loaded.status).toBe('ready');
+    if (loaded.status !== 'ready') return;
+    expect(loaded.quiz).toMatchObject({
+      totalQuestions: 60,
+      totalMarks: 60,
+      durationSeconds: 2_160,
+    });
+    expect(loaded.quiz.sections.map((section) => section.title)).toEqual([
+      'General Knowledge',
+      'English',
+      'General Agriculture',
+      'Quantitative Aptitude',
+    ]);
+    expect(loaded.quiz.sections.map((section) => section.questionCount)).toEqual([
+      15, 15, 15, 15,
+    ]);
+
+    const started = await services.exam.startOrResume(user.id, loaded.quiz.testId);
+    const opened = await services.exam.getAttempt(user.id, started.attemptId);
+    expect(opened.questions).toHaveLength(60);
+    const submitted = await services.exam.submit(user.id, started.attemptId, 'manual');
+    expect(submitted.maxScore).toBe(60);
+    expect(submitted.unansweredCount).toBe(60);
+    await driver.close();
+  });
 });

@@ -78,8 +78,7 @@ export function OnboardingPage() {
             </div>
             <CardTitle className="text-xl">Which paper are you preparing for?</CardTitle>
             <CardDescription>
-              Pick your target paper so Daily Quiz can show the right 30-question ASRB paper
-              each day: 15 General Knowledge and 15 English questions.
+              Pick your target paper so Daily Quiz can show the right ASRB paper each day.
             </CardDescription>
           </CardHeader>
           <CardContent>

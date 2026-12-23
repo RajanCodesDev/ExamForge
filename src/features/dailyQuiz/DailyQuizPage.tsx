@@ -42,6 +42,24 @@ function formatQuizDate(date: string): string {
   });
 }
 
+const SECTION_SHORT_LABELS: Record<string, string> = {
+  'General Knowledge': 'GK',
+  English: 'English',
+  'General Agriculture': 'Gen. Agriculture',
+  'Quantitative Aptitude': 'QA',
+};
+
+function sectionQuestionHint(
+  sections: ReadonlyArray<{ title: string; questionCount: number }>,
+): string {
+  return sections
+    .map(
+      (section) =>
+        `${section.questionCount} ${SECTION_SHORT_LABELS[section.title] ?? section.title}`,
+    )
+    .join(' + ');
+}
+
 function QuizMetric({
   label,
   value,
@@ -122,7 +140,7 @@ export function DailyQuizPage() {
     <div className="space-y-6">
       <PageHeader
         title="Daily Quiz"
-        description="A fresh paper every day: 15 General Knowledge and 15 English questions, with +1 for a correct answer and −0.25 for a wrong one."
+        description="A fresh single-choice paper every day: +1 for a correct answer and −0.25 for a wrong one."
         actions={
           <Button variant="outline" onClick={reload}>
             <RefreshCw />
@@ -243,7 +261,7 @@ function DailyQuizContent({
             <QuizMetric
               label="Questions"
               value={String(quiz.totalQuestions)}
-              hint="15 GK + 15 English"
+              hint={sectionQuestionHint(quiz.sections)}
               icon={CalendarDays}
             />
             <QuizMetric

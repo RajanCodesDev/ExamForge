@@ -36,6 +36,21 @@ function question(prefix: string, index: number): DailyQuizQuestion {
   };
 }
 
+function sectionQuestions(prefix: string): DailyQuizQuestion[] {
+  return Array.from({ length: 15 }, (_, index) => {
+    const difficulty = index < 2 ? 'easy' : index < 8 ? 'medium' : 'hard';
+    return { ...question(prefix, index), difficulty };
+  });
+}
+
+function fullPayload(): DailyQuizPayload {
+  const payload = validPayload();
+  payload.durationSeconds = 2_160;
+  payload.generalAgriculture = sectionQuestions('General Agriculture');
+  payload.quantitativeAptitude = sectionQuestions('Quantitative Aptitude');
+  return payload;
+}
+
 describe('daily quiz payload validation', () => {
   it('accepts the shipped 15 GK + 15 English sample', () => {
     const result = validateDailyQuizPayload(loadSample());
@@ -162,6 +177,45 @@ describe('daily quiz payload validation', () => {
     expect(localDateString(new Date(2026, 11, 22, 23, 59))).toBe('2026-12-22');
     expect(localDateString(new Date(2026, 0, 2, 0, 1))).toBe('2026-01-02');
   });
+
+  it('accepts the 60-question format with General Agriculture and Quantitative Aptitude', () => {
+    const payload = fullPayload();
+    const result = validateDailyQuizPayload(payload);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.durationSeconds).toBe(2_160);
+    expect(result.value.generalAgriculture).toHaveLength(15);
+    expect(result.value.quantitativeAptitude).toHaveLength(15);
+    expect(result.value.generalAgriculture?.[0]?.difficulty).toBe('easy');
+
+    const shortSection = structuredClone(payload);
+    shortSection.quantitativeAptitude = shortSection.quantitativeAptitude?.slice(0, 14);
+    const shortResult = validateDailyQuizPayload(shortSection);
+    expect(shortResult.ok).toBe(false);
+    if (!shortResult.ok) {
+      expect(shortResult.errors[0]?.path).toContain('quantitativeAptitude');
+    }
+
+    const duplicate = structuredClone(payload);
+    duplicate.generalAgriculture![0] = {
+      ...duplicate.generalAgriculture![0]!,
+      prompt: duplicate.gk[0]!.prompt,
+    };
+    const duplicateResult = validateDailyQuizPayload(duplicate);
+    expect(duplicateResult.ok).toBe(false);
+    if (!duplicateResult.ok) {
+      expect(
+        duplicateResult.errors.some(
+          (error) =>
+            error.message.includes('Duplicate') &&
+            error.path.includes('generalAgriculture'),
+        ),
+      ).toBe(true);
+    }
+
+    expect(validateDailyQuizPayload({ ...payload, durationSeconds: 299 }).ok).toBe(false);
+    expect(validateDailyQuizPayload({ ...payload, durationSeconds: 7_201 }).ok).toBe(false);
+  });
 });
 
 describe('daily quiz to test definition conversion', () => {
@@ -216,6 +270,29 @@ describe('daily quiz to test definition conversion', () => {
     const first = definition.sections[0]?.questions[0];
     expect(first?.difficulty).toBe('medium');
     expect(first?.tags).toEqual(['General Knowledge']);
+  });
+
+  it('converts all four sections for a 60-question paper', () => {
+    const payload = fullPayload();
+    const definition = dailyQuizToTestDefinition(payload);
+    expect(definition.totalMarks).toBe(60);
+    expect(definition.durationSeconds).toBe(2_160);
+    expect(definition.sections.map((section) => section.title)).toEqual([
+      'General Knowledge',
+      'English',
+      'General Agriculture',
+      'Quantitative Aptitude',
+    ]);
+    expect(definition.sections.map((section) => section.questions.length)).toEqual([
+      15, 15, 15, 15,
+    ]);
+    const questions = definition.sections.flatMap((section) => section.questions);
+    expect(questions).toHaveLength(60);
+    expect(new Set(questions.map((item) => item.id)).size).toBe(60);
+    expect(questions.every((item) => item.type === 'single_choice')).toBe(true);
+    expect(questions.every((item) => item.marks === 1)).toBe(true);
+    expect(questions.every((item) => item.negativeMarks === 0.25)).toBe(true);
+    expect(questions.some((item) => item.difficulty === 'easy')).toBe(true);
   });
 
   it('derives a stable slug and source ID for any new paper name', () => {

@@ -63,8 +63,8 @@ export function SettingsPage() {
             Target paper
           </CardTitle>
           <CardDescription>
-            Daily Quiz shows the ASRB paper for this choice: 15 General Knowledge and 15
-            English questions. You can change this paper anytime here.
+            Daily Quiz shows the paper for this choice each day. You can change this paper
+            anytime here.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

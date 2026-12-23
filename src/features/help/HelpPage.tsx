@@ -228,8 +228,9 @@ export function HelpPage() {
                   <CalendarDays className="size-4" /> Daily Quiz and target paper
                 </CardTitle>
                 <CardDescription>
-                  One ASRB paper per day: 15 General Knowledge and 15 English questions, for 30
-                  marks with +1 correct and −0.25 wrong.
+                  A fresh paper per day: General Knowledge and English (plus General
+                  Agriculture and Quantitative Aptitude on new-format papers), with +1 correct
+                  and -0.25 wrong.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 text-sm text-muted-foreground">

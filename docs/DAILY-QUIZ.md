@@ -1,10 +1,12 @@
 # Daily Quiz: upload API, JSON format, and generator prompt
 
-Daily Quiz gives each profile a fresh paper every day: **15 General Knowledge + 15
-English single-choice MCQs**, for **30 marks** with **+1 for a correct answer** and
-**−0.25 for a wrong answer**. Papers are generated outside the app by a scheduled
-chatbot/automation that keeps memory of previously asked questions, and are uploaded
-through the token-protected Supabase Edge Function documented below.
+Daily Quiz gives each profile a fresh paper every day with **+1 for a correct answer**
+and **−0.25 for a wrong answer**. Legacy papers use **15 General Knowledge + 15
+English single-choice MCQs** (30 marks). New-format papers add two optional 15-question
+sections — **General Agriculture** and **Quantitative Aptitude** — for **60 questions
+and 60 marks**. Papers are generated outside the app by a scheduled chatbot/automation
+that keeps memory of previously asked questions, and are uploaded through the
+token-protected Supabase Edge Function documented below.
 
 ## How the app uses a Daily Quiz
 
@@ -140,8 +142,10 @@ is created locally on retries either.
 
 ## JSON payload format
 
-Every object is strict: unknown keys are rejected. Both `gk` and `english` must contain
-exactly 15 questions.
+Every object is strict: unknown keys are rejected. `gk` and `english` must contain
+exactly 15 questions each; the optional `generalAgriculture` and
+`quantitativeAptitude` sections, when present, must also contain exactly 15 questions
+each. Together all four sections form the 60-question / 60-mark paper.
 
 ```json
 {
@@ -184,23 +188,28 @@ and 15 `english` items**. See the shipped sample for the complete shape.
 | `date` | string | `YYYY-MM-DD`, a real Gregorian calendar date. Use the quiz's local date. |
 | `paper` | string | Any paper name from 2 to 80 characters, such as `"ASRB Prelims"`, `"ASRB Mains"`, or `"SSC CGL"`. Whitespace is trimmed/collapsed and control characters are rejected. The paper name automatically becomes its Daily Quiz section. |
 | `title` | string (optional) | 2–200 characters. Defaults to `<paper> Daily Quiz - <date>`. |
-| `durationSeconds` | integer (optional) | 300–7200; defaults to `1800` (30 minutes). |
+| `durationSeconds` | integer (optional) | 300–7200; defaults to `1800` (30 minutes). `2160` (36 minutes) is valid for 60-question papers. |
 | `gk` | array | Exactly 15 question objects. |
 | `english` | array | Exactly 15 question objects. |
+| `generalAgriculture` | array (optional) | Exactly 15 question objects. |
+| `quantitativeAptitude` | array (optional) | Exactly 15 question objects. |
 
 ### Question fields
 
 | Field | Type | Rules |
 |---|---|---|
-| `prompt` | string | 1–5000 characters; must be unique across all 30 questions after trimming, lowercasing, and collapsing whitespace. |
+| `prompt` | string | 1–5000 characters; must be unique across every question in the paper (all 30 or 60 questions) after trimming, lowercasing, and collapsing whitespace. |
 | `options` | string[] | Exactly 4 non-empty options (each 1–1000 chars), unique within the question (case-insensitive). |
 | `correctOptionIndex` | integer | `0`, `1`, `2`, or `3` matching the option array position. |
 | `explanation` | string (optional) | 1–5000 characters. Shown in result review. |
 | `topic` | string (optional) | 1–80 characters; also used as the question's analytics tag. |
-| `difficulty` | string (optional) | `"easy"`, `"medium"`, or `"hard"`; defaults to `"medium"`. The Daily Quiz generator prompt requests medium/hard only. |
+| `difficulty` | string (optional) | `"easy"`, `"medium"`, or `"hard"`; defaults to `"medium"`. The generator prompt below prefers medium/hard but may include a few easy questions. |
 
 The app converts each question to a single-choice MCQ with `marks: 1` and
-`negativeMarks: 0.25`. The two sections are titled **General Knowledge** and **English**.
+`negativeMarks: 0.25`. Sections are titled **General Knowledge**, **English**,
+**General Agriculture**, and **Quantitative Aptitude** when present. Prompt uniqueness
+is checked across every provided section, so the 60-question paper must have 60 unique
+prompts.
 
 ## ASRB source briefs used for generation
 
@@ -234,7 +243,7 @@ in the prompt; substitute the real token only in the HTTP request sent by the au
 You are an expert ASRB (Assam Public Service Commission / Agricultural Scientists Recruitment Board combined competitive examination) content setter. You generate one Daily Quiz paper per calendar date for the ExamForge app.
 
 TASK
-Create a fresh Daily Quiz for DATE = {{DATE}} and PAPER = {{PAPER}} ("ASRB Prelims" or "ASRB Mains").
+Create a fresh Daily Quiz for DATE = {{DATE}} and PAPER = {{PAPER}} (for example "ASRB Prelims", "ASRB Mains", or another paper name).
 This runs once every calendar day. Return ONLY one valid JSON object matching the schema below. No markdown fences, no commentary, no trailing text.
 
 DELIVERY API (used by the automation after you return the JSON)
@@ -254,9 +263,11 @@ OUTPUT SCHEMA (strict — unknown keys are rejected)
   "date": "{{DATE}}",
   "paper": "{{PAPER}}",
   "title": "<PAPER> Daily Quiz - <human-readable date>",
-  "durationSeconds": 1800,
+  "durationSeconds": 2160,
   "gk": [ exactly 15 question objects ],
-  "english": [ exactly 15 question objects ]
+  "english": [ exactly 15 question objects ],
+  "generalAgriculture": [ exactly 15 question objects ],
+  "quantitativeAptitude": [ exactly 15 question objects ]
 }
 Each question object must be:
 {
@@ -265,13 +276,13 @@ Each question object must be:
   "correctOptionIndex": 0 | 1 | 2 | 3,
   "explanation": "short factual explanation",
   "topic": "short topic label",
-  "difficulty": "medium" | "hard"
+  "difficulty": "easy" | "medium" | "hard"
 }
 
 HARD VALIDATION RULES
-1. "gk" must contain exactly 15 questions and "english" exactly 15 questions (30 total).
+1. "gk" and "english" must each contain exactly 15 questions. When included, "generalAgriculture" and "quantitativeAptitude" must also each contain exactly 15 questions (60 total for the four-section paper).
 2. Every question must have exactly 4 distinct, non-empty options. correctOptionIndex must be an integer 0–3 and must point to the single correct option.
-3. Prompts must all be unique across both sections, even after ignoring case and extra spaces. NEVER repeat, paraphrase, or reuse any question from PREVIOUSLY ASKED QUESTIONS below — treat that list as permanently banned.
+3. Prompts must all be unique across every section, even after ignoring case and extra spaces. NEVER repeat, paraphrase, or reuse any question from PREVIOUSLY ASKED QUESTIONS below — treat that list as permanently banned.
 4. Use only the allowed keys. Every prompt, explanation, topic, and option must be a non-empty string. Keep explanations under 300 characters, topics under 80 characters, and prompts under 500 characters.
 5. Do not use markdown, LaTeX delimiters, HTML, or numbering inside option text.
 6. Verify every fact, calculation, and grammar answer before finalising. Only one answer must be defensible under standard exam conventions. Do not write "all of the above" or "none of the above".
@@ -286,11 +297,14 @@ Correct English understanding, basic comprehension, and writing ability.
 Official ASRB Prelims pattern for reference: 25 objective MCQs · 25 marks · +1 per correct answer, −0.25 per wrong answer; English only.
 Across the 15 English questions, mix vocabulary (synonyms, antonyms, one-word substitution, idioms), grammar and sentence correction, spelling, and at least one short comprehension-based item or sentence-completion item.
 
+OPTIONAL FULL-PAPER SECTIONS
+Include "generalAgriculture" (15 questions on general agriculture and allied sciences) and "quantitativeAptitude" (15 numerical/quantitative questions) when producing the 60-question full paper; use "durationSeconds": 2160. Omit both keys for the legacy 30-question format.
+
 ASRB MAINS NOTE
-For PAPER = "ASRB Mains", keep the same 30-question format (15 GK + 15 English) with a slightly deeper analytical/current-affairs emphasis appropriate for Mains preparation while staying strictly within objective single-choice MCQs.
+For PAPER = "ASRB Mains", keep the same format with a slightly deeper analytical/current-affairs emphasis appropriate for Mains preparation while staying strictly within objective single-choice MCQs.
 
 DIFFICULTY, TRAPS, AND RANDOMISATION
-- Medium to high difficulty only: aim for roughly 8 medium and 7 hard questions per section. Do not generate easy filler.
+- Prefer medium to high difficulty: aim for roughly 5–6 medium, 7–8 hard, and at most 1–2 easy questions per section.
 - Include 2–3 trap-style questions per section that test careful reading, common misconceptions, or close distractors. Every trap must still have exactly one factually correct, defensible answer under standard exam conventions.
 - Randomise question order within each section, topic order, and the position of the correct answer across 0–3 so A/B/C/D are used roughly evenly with no visible pattern.
 - Do not repeat the same question template or swap only a name/number from a previously asked question.
@@ -315,7 +329,9 @@ If the previous-questions list is empty, generate fresh questions normally. If a
    prompts (or the most relevant recent subset plus topic counts) and set `{{DATE}}` to
    the local calendar date in `YYYY-MM-DD` and `{{PAPER}}` to the target paper.
 3. Run the generation for `ASRB Prelims` and/or `ASRB Mains`, parse the response, and
-   verify locally that `gk` and `english` each have 15 items before uploading.
+   verify locally that `gk` and `english` each have 15 items (and that
+   `generalAgriculture` and `quantitativeAptitude`, if present, each have 15 items)
+   before uploading.
 4. POST the JSON to the upload endpoint shown in the prompt with the `apikey` and
    `x-upload-token` headers; substitute the real upload token only in the HTTP request.
    Only append the questions to memory after a `200`/`201` response. On `422`, send the
