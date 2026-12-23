@@ -1,6 +1,6 @@
 # Daily Quiz: upload API, JSON format, and generator prompt
 
-Daily Quiz gives each profile one ASRB paper per day: **15 General Knowledge + 15
+Daily Quiz gives each profile a fresh paper every day: **15 General Knowledge + 15
 English single-choice MCQs**, for **30 marks** with **+1 for a correct answer** and
 **−0.25 for a wrong answer**. Papers are generated outside the app by a scheduled
 chatbot/automation that keeps memory of previously asked questions, and are uploaded
@@ -13,16 +13,21 @@ through the token-protected Supabase Edge Function documented below.
    **Settings → Target paper**.
 2. The **Daily Quiz** tab loads today's published paper for that choice from the public
    `daily_quizzes` table (local calendar date, `YYYY-MM-DD`).
-3. The payload is strictly validated in the renderer, converted into a normal immutable
-   test definition, and cached locally in SQLite as a standalone test/version. It is
+3. Below today's paper, **Previous quizzes** lists every published paper grouped into
+   tabs automatically by paper name. A paper named `ASRB Prelims` appears under the
+   **ASRB Prelims** section; a new paper name such as `SSC CGL` gets its own section
+   automatically. Any listed paper can be started, resumed, retaken, and reviewed.
+4. The payload is strictly validated in the renderer, converted into a normal immutable
+   test definition, and stored in Supabase Postgres as a standalone test/version. It is
    intentionally **not** inserted into `test_imports`, so a Daily Quiz never appears in
    or gets deleted from the personal Test Library while attempts and results remain
    first-class history.
-4. If the server is unreachable, the app shows the cached copy for today, or the latest
+5. If the server is unreachable, the app shows the cached copy for today, or the latest
    downloaded copy for that paper with a clear notice. Starting, pausing, resuming,
    expiry submission, scoring, review, and history use the same exam engine.
-5. Each date/paper has a deterministic local source ID:
-   `daily-quiz-YYYY-MM-DD-asrb-prelims` or `daily-quiz-YYYY-MM-DD-asrb-mains`.
+6. Each date/paper has a deterministic source ID:
+   `daily-quiz-YYYY-MM-DD-<paper-slug>` (for example
+   `daily-quiz-2026-12-22-asrb-prelims` or `daily-quiz-2026-12-22-ssc-cgl`).
    Uploading changed content for the same date/paper creates a new immutable version
    (the server increments `revision`); an identical retry is a no-op.
 
@@ -38,6 +43,9 @@ The project files are:
 
 - [`supabase/migrations/20261222_create_daily_quizzes.sql`](../supabase/migrations/20261222_create_daily_quizzes.sql)
   — table, constraints, indexes, RLS public-read policy, and grants.
+- [`supabase/migrations/20261230_daily_quiz_papers.sql`](../supabase/migrations/20261230_daily_quiz_papers.sql)
+  — allows arbitrary paper names and adds `app_daily_quiz_list` for the Previous
+  quizzes archive.
 - [`supabase/functions/upload-daily-quiz/index.ts`](../supabase/functions/upload-daily-quiz/index.ts)
   — upload endpoint (Deno Edge Function).
 - [`supabase/functions/upload-daily-quiz/validation.ts`](../supabase/functions/upload-daily-quiz/validation.ts)
@@ -174,7 +182,7 @@ and 15 `english` items**. See the shipped sample for the complete shape.
 |---|---|---|
 | `schemaVersion` | string | Must be `"1.0"`. |
 | `date` | string | `YYYY-MM-DD`, a real Gregorian calendar date. Use the quiz's local date. |
-| `paper` | string | `"ASRB Prelims"` or `"ASRB Mains"`. |
+| `paper` | string | Any paper name from 2 to 80 characters, such as `"ASRB Prelims"`, `"ASRB Mains"`, or `"SSC CGL"`. Whitespace is trimmed/collapsed and control characters are rejected. The paper name automatically becomes its Daily Quiz section. |
 | `title` | string (optional) | 2–200 characters. Defaults to `<paper> Daily Quiz - <date>`. |
 | `durationSeconds` | integer (optional) | 300–7200; defaults to `1800` (30 minutes). |
 | `gk` | array | Exactly 15 question objects. |
@@ -325,4 +333,5 @@ If the previous-questions list is empty, generate fresh questions normally. If a
 - Daily Quiz tests are standalone immutable versions; deleting a library test cannot
   delete them, and they are not included in profile shared-test discovery.
 - `daily_quiz_cache` stores only `(quiz_date, paper) → test_id/test_version_id` and fetch
-  metadata; it is part of the normal SQLite backup and cloud snapshot.
+  metadata in Supabase Postgres. `app_daily_quiz_list` never returns draft
+  (`published = false`) papers.

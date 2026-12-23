@@ -4,12 +4,14 @@ import type {
   TestRepository,
   UserRepository,
 } from '@/data/repositories/interfaces';
-import { isTargetPaper, type TargetPaper } from '@/domain/auth';
 import {
+  dailyQuizPaperSchema,
   dailyQuizSourceId,
   dailyQuizToTestDefinition,
   isValidCalendarDate,
   localDateString,
+  normalizePaperName,
+  paperSlug,
   validateDailyQuizPayload,
   type DailyQuizPayload,
 } from '@/domain/dailyQuiz';
@@ -29,7 +31,7 @@ export interface DailyQuizSectionSummary {
 
 export interface DailyQuizView {
   date: string;
-  paper: TargetPaper;
+  paper: string;
   title: string;
   testId: string;
   testVersionId: string;
@@ -52,14 +54,38 @@ export type DailyQuizLoadResult =
   | {
       status: 'unavailable';
       date: string;
-      paper: TargetPaper;
+      paper: string;
       reason: DailyQuizUnavailableReason;
       message: string;
     };
 
 export interface LoadDailyQuizOptions {
   date?: string;
-  paper?: TargetPaper;
+  paper?: string;
+}
+
+export interface DailyQuizArchiveItem {
+  date: string;
+  paper: string;
+  sectionId: string;
+  sectionTitle: string;
+  title: string;
+  revision: number;
+  uploadedAt: string | null;
+  testId: string | null;
+  isToday: boolean;
+}
+
+export interface DailyQuizArchiveSection {
+  id: string;
+  title: string;
+  quizzes: DailyQuizArchiveItem[];
+}
+
+export interface ListDailyQuizArchiveOptions {
+  limit?: number;
+  preferredPaper?: string;
+  today?: string;
 }
 
 function isInvalidDailyQuizError(error: unknown): boolean {
@@ -91,10 +117,13 @@ export class DailyQuizService {
     if (!isValidCalendarDate(date)) {
       throw new AppError('Choose a valid quiz date', 'validation');
     }
-    const paper = options.paper ?? user.targetPaper ?? 'ASRB Prelims';
-    if (!isTargetPaper(paper)) {
-      throw new AppError('Choose ASRB Prelims or ASRB Mains', 'validation');
+    const parsedPaper = dailyQuizPaperSchema.safeParse(
+      options.paper ?? user.targetPaper ?? 'ASRB Prelims',
+    );
+    if (!parsedPaper.success) {
+      throw new AppError('Enter a valid paper name', 'validation');
     }
+    const paper = parsedPaper.data;
 
     let remoteError: unknown = null;
     if (this.remote?.isConfigured()) {
@@ -175,9 +204,60 @@ export class DailyQuizService {
     };
   }
 
+  /**
+   * Lists every published paper grouped into automatic paper sections. A paper named
+   * "ASRB Prelims" appears under the "ASRB Prelims" section without any extra setup.
+   */
+  async listArchive(
+    options: ListDailyQuizArchiveOptions = {},
+  ): Promise<DailyQuizArchiveSection[]> {
+    if (!this.remote?.isConfigured()) return [];
+    const items = await this.remote.listDailyQuizzes({ limit: options.limit ?? 120 });
+    const today = options.today ?? localDateString();
+    const preferredId = options.preferredPaper ? paperSlug(options.preferredPaper) : null;
+    const sections = new Map<string, DailyQuizArchiveSection>();
+
+    for (const item of items) {
+      if (!isValidCalendarDate(item.date)) continue;
+      const parsedPaper = dailyQuizPaperSchema.safeParse(item.paper);
+      if (!parsedPaper.success) continue;
+      const paper = parsedPaper.data;
+      const sectionId = paperSlug(paper);
+      let section = sections.get(sectionId);
+      if (!section) {
+        section = { id: sectionId, title: paper, quizzes: [] };
+        sections.set(sectionId, section);
+      }
+      section.quizzes.push({
+        date: item.date,
+        paper,
+        sectionId,
+        sectionTitle: paper,
+        title:
+          item.title?.trim() || `${paper} Daily Quiz - ${item.date}`,
+        revision: item.revision,
+        uploadedAt: item.uploadedAt,
+        testId: item.testId,
+        isToday: item.date === today,
+      });
+    }
+
+    const result = [...sections.values()];
+    for (const section of result) {
+      section.quizzes.sort((left, right) => right.date.localeCompare(left.date));
+    }
+    result.sort((left, right) => {
+      const leftPreferred = left.id === preferredId;
+      const rightPreferred = right.id === preferredId;
+      if (leftPreferred !== rightPreferred) return leftPreferred ? -1 : 1;
+      return left.title.localeCompare(right.title);
+    });
+    return result;
+  }
+
   private async cachedView(
     requestedDate: string,
-    paper: TargetPaper,
+    paper: string,
     cacheDate: string,
   ): Promise<DailyQuizView | null> {
     const entry = await this.quizzes.getCache(cacheDate, paper);
@@ -209,7 +289,7 @@ export class DailyQuizService {
     userId: string,
     record: RemoteDailyQuizRecord,
     requestedDate: string,
-    requestedPaper: TargetPaper,
+    requestedPaper: string,
   ): Promise<DailyQuizView> {
     const validation = validateDailyQuizPayload(record.payload);
     if (!validation.ok) {
@@ -224,7 +304,7 @@ export class DailyQuizService {
       payload.date !== requestedDate ||
       payload.paper !== requestedPaper ||
       record.date !== requestedDate ||
-      record.paper !== requestedPaper
+      normalizePaperName(record.paper) !== requestedPaper
     ) {
       throw new AppError(
         'The published Daily Quiz does not match the requested date and paper',
@@ -299,7 +379,7 @@ export class DailyQuizService {
 
   private buildView(input: {
     date: string;
-    paper: TargetPaper;
+    paper: string;
     version: TestVersion;
     source: 'cloud' | 'cache';
     isToday: boolean;

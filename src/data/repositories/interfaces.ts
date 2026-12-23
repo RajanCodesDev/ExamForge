@@ -200,7 +200,7 @@ export interface AttemptRepository {
 
 export interface DailyQuizCacheEntry {
   date: string;
-  paper: TargetPaper;
+  paper: string;
   testId: string;
   testVersionId: string;
   revision: number;
@@ -208,8 +208,8 @@ export interface DailyQuizCacheEntry {
 }
 
 export interface DailyQuizRepository {
-  getCache(date: string, paper: TargetPaper): Promise<DailyQuizCacheEntry | null>;
-  getLatestCache(paper: TargetPaper): Promise<DailyQuizCacheEntry | null>;
+  getCache(date: string, paper: string): Promise<DailyQuizCacheEntry | null>;
+  getLatestCache(paper: string): Promise<DailyQuizCacheEntry | null>;
   saveCache(entry: DailyQuizCacheEntry): Promise<void>;
 }
 

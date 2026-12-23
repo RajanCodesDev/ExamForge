@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { targetPaperSchema, type TargetPaper } from '@/domain/auth';
 
 export const DAILY_QUIZ_SCHEMA_VERSION = '1.0' as const;
 export const DAILY_QUIZ_QUESTIONS_PER_SECTION = 15;
@@ -36,10 +35,50 @@ export function localDateString(date: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+/** Trims and collapses whitespace in a paper name. */
+export function normalizePaperName(value: string): string {
+  return value.trim().replace(/\s+/g, ' ');
+}
+
+function hasControlCharacters(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
+/**
+ * Stable URL/ID-safe slug for a paper name. "ASRB Prelims" becomes "asrb-prelims",
+ * preserving the historical daily-quiz source IDs and giving every new paper its own
+ * automatic Daily Quiz section ID.
+ */
+export function paperSlug(value: string): string {
+  const slug = normalizePaperName(value)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/g, '');
+  return slug || 'paper';
+}
+
+/**
+ * Daily Quiz papers are stored by name rather than a fixed enum, so an uploaded paper
+ * such as "ASRB Prelims" or "SSC CGL" automatically gets its own section.
+ */
+export const dailyQuizPaperSchema = z
+  .string()
+  .refine((value) => !hasControlCharacters(value), 'paper contains invalid characters')
+  .transform((value) => normalizePaperName(value))
+  .refine(
+    (value) => value.length >= 2 && value.length <= 80,
+    'paper must be between 2 and 80 characters',
+  );
+
 /** Stable local test source ID for one day's paper. */
-export function dailyQuizSourceId(date: string, paper: TargetPaper): string {
-  const paperSlug = paper === 'ASRB Mains' ? 'mains' : 'prelims';
-  return `daily-quiz-${date}-asrb-${paperSlug}`;
+export function dailyQuizSourceId(date: string, paper: string): string {
+  return `daily-quiz-${date}-${paperSlug(paper)}`;
 }
 
 const nonEmptyText = (max: number) => z.string().trim().min(1).max(max);
@@ -84,7 +123,7 @@ export const dailyQuizPayloadSchema = z
       .string()
       .regex(datePattern, 'date must use YYYY-MM-DD format')
       .refine(isValidCalendarDate, 'date must be a real calendar date'),
-    paper: targetPaperSchema,
+    paper: dailyQuizPaperSchema,
     title: z.string().trim().min(2).max(200).optional(),
     durationSeconds: z
       .number()

@@ -1,6 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { resolveCloudConfig } from '@/config/cloud';
-import type { TargetPaper } from '@/domain/auth';
 
 export interface RemoteDailyQuizRecord {
   date: string;
@@ -10,9 +9,22 @@ export interface RemoteDailyQuizRecord {
   uploadedAt: string | null;
 }
 
+export interface RemoteDailyQuizListItem {
+  date: string;
+  paper: string;
+  title: string;
+  revision: number;
+  uploadedAt: string | null;
+  testId: string | null;
+}
+
 export interface DailyQuizRemote {
   isConfigured(): boolean;
-  fetchDailyQuiz(date: string, paper: TargetPaper): Promise<RemoteDailyQuizRecord | null>;
+  fetchDailyQuiz(date: string, paper: string): Promise<RemoteDailyQuizRecord | null>;
+  listDailyQuizzes(options?: {
+    paper?: string;
+    limit?: number;
+  }): Promise<RemoteDailyQuizListItem[]>;
 }
 
 export class SupabaseDailyQuizRemote implements DailyQuizRemote {
@@ -27,7 +39,7 @@ export class SupabaseDailyQuizRemote implements DailyQuizRemote {
     return this.client !== null;
   }
 
-  async fetchDailyQuiz(date: string, paper: TargetPaper): Promise<RemoteDailyQuizRecord | null> {
+  async fetchDailyQuiz(date: string, paper: string): Promise<RemoteDailyQuizRecord | null> {
     if (!this.client) throw new Error('Daily Quiz service is not configured');
     const { data, error } = await this.client
       .from('daily_quizzes')
@@ -50,6 +62,40 @@ export class SupabaseDailyQuizRemote implements DailyQuizRemote {
       revision: Math.floor(revision),
       uploadedAt: typeof row.uploaded_at === 'string' ? row.uploaded_at : null,
     };
+  }
+
+  async listDailyQuizzes(options: {
+    paper?: string;
+    limit?: number;
+  } = {}): Promise<RemoteDailyQuizListItem[]> {
+    if (!this.client) throw new Error('Daily Quiz service is not configured');
+    const limit = Math.max(1, Math.min(Math.floor(options.limit ?? 120), 500));
+    const { data, error } = await this.client.rpc('app_daily_quiz_list', {
+      p_paper: options.paper?.trim() || null,
+      p_limit: limit,
+    });
+    if (error) throw new Error(error.message || 'Could not list Daily Quizzes');
+    const rows = Array.isArray(data) ? data : [];
+    const items: RemoteDailyQuizListItem[] = [];
+    for (const raw of rows) {
+      if (typeof raw !== 'object' || raw === null) continue;
+      const row = raw as Record<string, unknown>;
+      if (typeof row.date !== 'string' || typeof row.paper !== 'string') continue;
+      const revision = typeof row.revision === 'number' ? row.revision : Number(row.revision);
+      if (!Number.isFinite(revision) || revision < 1) continue;
+      items.push({
+        date: row.date,
+        paper: row.paper,
+        title:
+          typeof row.title === 'string' && row.title.trim().length > 0
+            ? row.title.trim()
+            : `${row.paper} Daily Quiz - ${row.date}`,
+        revision: Math.floor(revision),
+        uploadedAt: typeof row.uploadedAt === 'string' ? row.uploadedAt : null,
+        testId: typeof row.testId === 'string' && row.testId.length > 0 ? row.testId : null,
+      });
+    }
+    return items;
   }
 }
 

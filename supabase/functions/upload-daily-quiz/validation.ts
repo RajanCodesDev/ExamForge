@@ -5,8 +5,28 @@ export const DAILY_QUIZ_QUESTIONS_PER_SECTION = 15;
 export const DAILY_QUIZ_MIN_DURATION_SECONDS = 300;
 export const DAILY_QUIZ_MAX_DURATION_SECONDS = 7_200;
 
-const targetPaperSchema = z.enum(['ASRB Prelims', 'ASRB Mains']);
 const datePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function normalizePaperName(value: string): string {
+  return value.trim().replace(/\s+/g, ' ');
+}
+
+function hasControlCharacters(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
+const dailyQuizPaperSchema = z
+  .string()
+  .refine((value) => !hasControlCharacters(value), 'paper contains invalid characters')
+  .transform((value) => normalizePaperName(value))
+  .refine(
+    (value) => value.length >= 2 && value.length <= 80,
+    'paper must be between 2 and 80 characters',
+  );
 
 export function isValidCalendarDate(value: string): boolean {
   const match = datePattern.exec(value);
@@ -65,7 +85,7 @@ export const dailyQuizPayloadSchema = z
       .string()
       .regex(datePattern, 'date must use YYYY-MM-DD format')
       .refine(isValidCalendarDate, 'date must be a real calendar date'),
-    paper: targetPaperSchema,
+    paper: dailyQuizPaperSchema,
     title: z.string().trim().min(2).max(200).optional(),
     durationSeconds: z
       .number()

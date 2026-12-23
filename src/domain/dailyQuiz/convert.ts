@@ -2,6 +2,7 @@ import {
   DAILY_QUIZ_DEFAULT_DURATION_SECONDS,
   DAILY_QUIZ_MARKS_PER_QUESTION,
   DAILY_QUIZ_NEGATIVE_MARKS,
+  dailyQuizSourceId,
   type DailyQuizPayload,
   type DailyQuizQuestion,
 } from './schema';
@@ -60,7 +61,7 @@ export function dailyQuizToTestDefinition(
 
   const definition: TestDefinition = {
     schemaVersion: '1.0',
-    id: `daily-quiz-${payload.date}-asrb-${payload.paper === 'ASRB Mains' ? 'mains' : 'prelims'}`,
+    id: dailyQuizSourceId(payload.date, payload.paper),
     version,
     title,
     description: `15 General Knowledge + 15 English questions. +1 mark per correct answer, -0.25 for each incorrect answer.`,

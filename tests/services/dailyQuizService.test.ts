@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createAppServices } from '@/services';
-import type { DailyQuizRemote, RemoteDailyQuizRecord } from '@/services/dailyQuizRemote';
+import type {
+  DailyQuizRemote,
+  RemoteDailyQuizListItem,
+  RemoteDailyQuizRecord,
+} from '@/services/dailyQuizRemote';
 import {
   validateDailyQuizPayload,
   type DailyQuizPayload,
@@ -19,13 +23,37 @@ class FakeDailyQuizRemote implements DailyQuizRemote {
     return this.configured;
   }
 
-  async fetchDailyQuiz(
-    date: string,
-    paper: 'ASRB Prelims' | 'ASRB Mains',
-  ): Promise<RemoteDailyQuizRecord | null> {
+  async fetchDailyQuiz(date: string, paper: string): Promise<RemoteDailyQuizRecord | null> {
     this.fetchCount += 1;
     if (this.error) throw this.error;
     return this.records.get(`${date}|${paper}`) ?? null;
+  }
+
+  async listDailyQuizzes(options: {
+    paper?: string;
+    limit?: number;
+  } = {}): Promise<RemoteDailyQuizListItem[]> {
+    if (this.error) throw this.error;
+    const paper = options.paper?.trim().toLowerCase();
+    return [...this.records.values()]
+      .filter((record) => !paper || record.paper.toLowerCase() === paper)
+      .sort((left, right) => right.date.localeCompare(left.date) || left.paper.localeCompare(right.paper))
+      .slice(0, options.limit ?? 120)
+      .map((record) => {
+        const payload = record.payload as { title?: unknown };
+        const title =
+          typeof payload?.title === 'string' && payload.title.trim().length > 0
+            ? payload.title.trim()
+            : `${record.paper} Daily Quiz - ${record.date}`;
+        return {
+          date: record.date,
+          paper: record.paper,
+          title,
+          revision: record.revision,
+          uploadedAt: record.uploadedAt,
+          testId: null,
+        };
+      });
   }
 
   put(record: RemoteDailyQuizRecord): void {
@@ -372,6 +400,119 @@ describe('daily quiz loading and caching', () => {
       expect(result.reason).toBe('offline');
       expect(result.message).toMatch(/not available offline yet/i);
     }
+    await driver.close();
+  });
+});
+
+describe('daily quiz archive and paper sections', () => {
+  function payloadFor(date: string, paper: string): DailyQuizPayload {
+    const payload = loadSamplePayload();
+    payload.date = date;
+    payload.paper = paper;
+    delete payload.title;
+    return payload;
+  }
+
+  it('groups published quizzes into automatic sections and allows taking an older custom paper', async () => {
+    const remote = new FakeDailyQuizRemote();
+    const { driver, services, user } = await setup(remote);
+    const prelimsToday = payloadFor('2026-12-22', 'ASRB Prelims');
+    const prelimsYesterday = payloadFor('2026-12-21', 'ASRB Prelims');
+    const mains = payloadFor('2026-12-22', 'ASRB Mains');
+    const ssc = payloadFor('2026-12-22', 'SSC CGL');
+    remote.put(remoteRecord(prelimsToday));
+    remote.put(remoteRecord(prelimsYesterday));
+    remote.put(remoteRecord(mains));
+    remote.put(remoteRecord(ssc));
+
+    const sections = await services.dailyQuiz.listArchive({
+      preferredPaper: 'ASRB Prelims',
+      today: '2026-12-22',
+    });
+    expect(sections.map((section) => section.title)).toEqual([
+      'ASRB Prelims',
+      'ASRB Mains',
+      'SSC CGL',
+    ]);
+    expect(sections[0]).toMatchObject({ id: 'asrb-prelims' });
+    expect(sections[0]?.quizzes.map((item) => item.date)).toEqual([
+      '2026-12-22',
+      '2026-12-21',
+    ]);
+    expect(sections[0]?.quizzes.every((item) => item.isToday === (item.date === '2026-12-22'))).toBe(
+      true,
+    );
+    expect(sections[2]?.quizzes[0]).toMatchObject({
+      date: '2026-12-22',
+      paper: 'SSC CGL',
+      sectionId: 'ssc-cgl',
+      sectionTitle: 'SSC CGL',
+      title: 'SSC CGL Daily Quiz - 2026-12-22',
+      isToday: true,
+    });
+
+    const loaded = await services.dailyQuiz.loadForUser(user.id, {
+      date: '2026-12-22',
+      paper: 'SSC CGL',
+    });
+    expect(loaded.status).toBe('ready');
+    if (loaded.status !== 'ready') return;
+    expect(loaded.quiz).toMatchObject({
+      date: '2026-12-22',
+      paper: 'SSC CGL',
+      title: 'SSC CGL Daily Quiz - 2026-12-22',
+    });
+    const test = await driver.query<{ source_id: string }>(
+      'select source_id from public.tests where id = $1',
+      [loaded.quiz.testId],
+    );
+    expect(test.rows[0]?.source_id).toBe('daily-quiz-2026-12-22-ssc-cgl');
+
+    const started = await services.exam.startOrResume(user.id, loaded.quiz.testId);
+    expect(started.resumed).toBe(false);
+    expect(await services.testLibrary.list(user.id)).toEqual([]);
+    await driver.close();
+  });
+
+  it('accepts arbitrary paper names in the database and lists them through app_daily_quiz_list', async () => {
+    const { driver, services } = await setup(new FakeDailyQuizRemote());
+    const hash = 'a'.repeat(64);
+    const insert = (date: string, paper: string, title: string, published = true) =>
+      driver.query(
+        `insert into public.daily_quizzes
+           (quiz_date, paper, revision, content_hash, payload, published, uploaded_at, updated_at)
+         values ($1, $2, 1, $3, $4::jsonb, $5, now(), now())`,
+        [date, paper, hash, JSON.stringify({ title }), published],
+      );
+
+    await insert('2026-12-22', 'ASRB Prelims', 'ASRB Prelims Daily Quiz - 22 Dec 2026');
+    await insert('2026-12-22', 'SSC CGL', 'SSC CGL Daily Quiz - 22 Dec 2026');
+    await insert('2026-12-21', 'SSC CGL', 'SSC CGL Daily Quiz - 21 Dec 2026');
+    await insert('2026-12-20', 'SSC CGL', 'Hidden draft', false);
+
+    const listed = await services.rpc.rpc<Array<Record<string, unknown>>>(
+      'app_daily_quiz_list',
+      { p_paper: null, p_limit: 10 },
+    );
+    expect(listed).toHaveLength(3);
+    expect(listed.map((item) => `${item.paper}|${item.date}`)).toEqual([
+      'ASRB Prelims|2026-12-22',
+      'SSC CGL|2026-12-22',
+      'SSC CGL|2026-12-21',
+    ]);
+    expect(listed[0]).toMatchObject({
+      title: 'ASRB Prelims Daily Quiz - 22 Dec 2026',
+      revision: 1,
+      testId: null,
+    });
+
+    const filtered = await services.rpc.rpc<Array<Record<string, unknown>>>(
+      'app_daily_quiz_list',
+      { p_paper: 'ssc cgl', p_limit: 10 },
+    );
+    expect(filtered.map((item) => item.date)).toEqual(['2026-12-22', '2026-12-21']);
+
+    await expect(insert('2026-12-19', 'X', 'Too short')).rejects.toThrow();
     await driver.close();
   });
 });

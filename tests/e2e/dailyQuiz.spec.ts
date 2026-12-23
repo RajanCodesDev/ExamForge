@@ -17,7 +17,7 @@ interface DailyQuizSample {
 
 interface MockQuizRow {
   quiz_date: string;
-  paper: 'ASRB Prelims' | 'ASRB Mains';
+  paper: string;
   payload: DailyQuizSample;
   revision: number;
   uploaded_at: string;
@@ -57,6 +57,42 @@ function quizRow(payload: DailyQuizSample, revision = 1): MockQuizRow {
 }
 
 async function mockCloud(page: Page, rows: MockQuizRow[]): Promise<void> {
+  await page.route(/\/rest\/v1\/rpc\/app_daily_quiz_list/, async (route) => {
+    const request = route.request();
+    if (request.method() !== 'POST') {
+      await route.fulfill({ status: 405, body: '' });
+      return;
+    }
+    let payload: { p_paper?: string | null; p_limit?: number } = {};
+    try {
+      payload = (request.postDataJSON() ?? {}) as typeof payload;
+    } catch {
+      payload = {};
+    }
+    const paper = payload.p_paper?.trim().toLowerCase() ?? '';
+    const limit = Math.max(1, Math.min(payload.p_limit ?? 120, 500));
+    const items = rows
+      .filter((row) => row.published)
+      .filter((row) => !paper || row.paper.toLowerCase() === paper)
+      .sort(
+        (left, right) =>
+          right.quiz_date.localeCompare(left.quiz_date) || left.paper.localeCompare(right.paper),
+      )
+      .slice(0, limit)
+      .map((row) => ({
+        date: row.quiz_date,
+        paper: row.paper,
+        title: row.payload.title ?? `${row.paper} Daily Quiz - ${row.quiz_date}`,
+        revision: row.revision,
+        uploadedAt: row.uploaded_at,
+        testId: null,
+      }));
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(items),
+    });
+  });
   await page.route(/\/rest\/v1\/daily_quizzes/, async (route) => {
     const request = route.request();
     if (request.method() !== 'GET') {
@@ -131,8 +167,10 @@ test('shows today’s cloud Daily Quiz, starts, resumes, submits, and keeps it o
   page,
 }) => {
   const today = localDateString();
+  const yesterday = localDateString(new Date(Date.now() - 24 * 60 * 60 * 1_000));
   const payload = samplePayload('ASRB Prelims', today);
-  await mockCloud(page, [quizRow(payload)]);
+  const previousPayload = samplePayload('ASRB Prelims', yesterday);
+  await mockCloud(page, [quizRow(payload), quizRow(previousPayload)]);
   const user = account('e2e.daily.journey');
   await register(page, user, 'ASRB Prelims');
 
@@ -145,6 +183,9 @@ test('shows today’s cloud Daily Quiz, starts, resumes, submits, and keeps it o
   await expect(page.getByRole('heading', { name: 'General Knowledge' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'English' })).toBeVisible();
   await expect(page.getByText('15 questions').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Previous quizzes' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /ASRB Prelims/ })).toBeVisible();
+  await expect(page.getByText(previousPayload.title ?? '')).toBeVisible();
 
   await page.getByRole('button', { name: 'Start quiz' }).click();
   await expect(page.getByText('Question 1 of 30', { exact: true })).toBeVisible({

@@ -47,7 +47,7 @@ describe('daily quiz payload validation', () => {
     expect(result.value.gk.every((item) => item.options.length === 4)).toBe(true);
   });
 
-  it('rejects the wrong schema version, invalid dates, and unsupported papers', () => {
+  it('accepts any normalized paper name and rejects invalid papers', () => {
     const payload = validPayload();
     const wrongVersion = validateDailyQuizPayload({ ...payload, schemaVersion: '2.0' });
     expect(wrongVersion.ok).toBe(false);
@@ -60,10 +60,21 @@ describe('daily quiz payload validation', () => {
       expect(badDate.ok, `date ${date} should be rejected`).toBe(false);
     }
 
-    const netEnglish = validateDailyQuizPayload({ ...payload, paper: 'NET English' });
-    expect(netEnglish.ok).toBe(false);
-    if (!netEnglish.ok) {
-      expect(netEnglish.errors[0]?.path).toBe('paper');
+    const netEnglish = validateDailyQuizPayload({
+      ...payload,
+      paper: '  NET   English  ',
+    });
+    expect(netEnglish.ok).toBe(true);
+    if (netEnglish.ok) {
+      expect(netEnglish.value.paper).toBe('NET English');
+    }
+
+    for (const paper of ['', 'A', 'x'.repeat(81), 'Bad\nPaper']) {
+      const result = validateDailyQuizPayload({ ...payload, paper });
+      expect(result.ok, `paper ${JSON.stringify(paper)} should be rejected`).toBe(false);
+      if (!result.ok) {
+        expect(result.errors[0]?.path).toBe('paper');
+      }
     }
   });
 
@@ -205,5 +216,20 @@ describe('daily quiz to test definition conversion', () => {
     const first = definition.sections[0]?.questions[0];
     expect(first?.difficulty).toBe('medium');
     expect(first?.tags).toEqual(['General Knowledge']);
+  });
+
+  it('derives a stable slug and source ID for any new paper name', () => {
+    const payload = validPayload();
+    delete payload.title;
+    payload.paper = 'SSC CGL';
+    const definition = dailyQuizToTestDefinition(payload);
+    expect(dailyQuizSourceId('2026-12-22', 'SSC CGL')).toBe(
+      'daily-quiz-2026-12-22-ssc-cgl',
+    );
+    expect(definition.id).toBe('daily-quiz-2026-12-22-ssc-cgl');
+    expect(definition.title).toBe('SSC CGL Daily Quiz - 2026-12-22');
+    expect(dailyQuizSourceId('2026-12-22', '  ASRB   Prelims ')).toBe(
+      'daily-quiz-2026-12-22-asrb-prelims',
+    );
   });
 });
