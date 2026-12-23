@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense } from 'react';
+﻿import { lazy, Suspense, type CSSProperties } from 'react';
 import { HashRouter, Link, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { Compass } from 'lucide-react';
@@ -12,6 +12,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/feedback';
 import { PageLoading } from '@/components/ui/spinner';
+import { TOAST_DURATION_MS } from '@/lib/toast';
 
 const AdminPage = lazy(async () => ({
   default: (await import('@/features/admin/AdminPage')).AdminPage,
@@ -92,7 +93,25 @@ export function App() {
   return (
     <ServicesProvider>
       <ThemeManager />
-      <Toaster richColors closeButton position="top-right" />
+      <Toaster
+        richColors
+        closeButton
+        position="top-right"
+        duration={TOAST_DURATION_MS}
+        visibleToasts={1}
+        gap={8}
+        offset={16}
+        mobileOffset={12}
+        style={{ '--width': '280px' } as CSSProperties}
+        toastOptions={{
+          style: {
+            padding: '8px 10px',
+            fontSize: '12px',
+            gap: '4px',
+            borderRadius: '6px',
+          },
+        }}
+      />
       <ServiceWorkerUpdateNotice />
       <AuthBootstrap>
         <HashRouter>

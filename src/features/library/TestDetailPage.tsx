@@ -14,7 +14,7 @@ import {
   Trash2,
   Trophy,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { useServices } from '@/app/ServicesProvider';
 import {
   AlertDialog,

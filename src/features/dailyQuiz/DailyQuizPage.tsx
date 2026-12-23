@@ -12,7 +12,7 @@ import {
   Trophy,
   WifiOff,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { useServices } from '@/app/ServicesProvider';
 import type { AttemptHistoryItem, ResumedAttempt } from '@/domain/entities';
 import type {

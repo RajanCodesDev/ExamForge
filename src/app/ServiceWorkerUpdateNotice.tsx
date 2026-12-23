@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 const UPDATE_CHECK_INTERVAL_MS = 60_000;
 

@@ -176,6 +176,34 @@
   }
 }
 
+/* Compact, single-at-a-time Sonner notifications. */
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-title] {
+  line-height: 1.35;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-icon] {
+  height: 14px;
+  width: 14px;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-close-button] {
+  height: 16px;
+  width: 16px;
+}
+
+@media (max-width: 600px) {
+  [data-sonner-toaster][data-sonner-toaster] {
+    left: auto !important;
+    right: 12px !important;
+    width: min(280px, calc(100vw - 24px)) !important;
+  }
+  [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] {
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+  }
+}
+
 @media print {
   .no-print {
     display: none !important;

@@ -1,6 +1,6 @@
 ﻿import { useState } from 'react';
 import { Check, Cloud, Info, Monitor, Moon, Sun, Target } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { useServices } from '@/app/ServicesProvider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
