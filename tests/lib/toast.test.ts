@@ -15,17 +15,17 @@ vi.mock('sonner', () => ({ toast: sonner }));
 import { TOAST_DURATION_MS, toast } from '@/lib/toast';
 
 describe('toast wrapper', () => {
-  it('uses one shared id and a 1.2 second duration so the latest replaces the current toast', () => {
-    expect(TOAST_DURATION_MS).toBe(1_200);
+  it('uses one shared id and a 0.5 second duration so the latest replaces the current toast', () => {
+    expect(TOAST_DURATION_MS).toBe(500);
     toast.success('Saved');
     toast.error('Failed');
     expect(sonner.success).toHaveBeenCalledWith('Saved', {
       id: 'examforge-notification',
-      duration: 1_200,
+      duration: 500,
     });
     expect(sonner.error).toHaveBeenCalledWith('Failed', {
       id: 'examforge-notification',
-      duration: 1_200,
+      duration: 500,
     });
   });
 

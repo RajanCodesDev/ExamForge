@@ -1,7 +1,7 @@
 import { toast as sonnerToast, type ExternalToast } from 'sonner';
 
 /** How long every non-persistent notification stays on screen. */
-export const TOAST_DURATION_MS = 1_200;
+export const TOAST_DURATION_MS = 500;
 
 /**
  * All regular notifications share one id so a newer message replaces the current one

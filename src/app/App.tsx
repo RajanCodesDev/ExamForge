@@ -102,13 +102,13 @@ export function App() {
         gap={8}
         offset={16}
         mobileOffset={12}
-        style={{ '--width': '280px' } as CSSProperties}
+        style={{ '--width': '236px' } as CSSProperties}
         toastOptions={{
           style: {
-            padding: '8px 10px',
-            fontSize: '12px',
-            gap: '4px',
-            borderRadius: '6px',
+            padding: '6px 8px',
+            fontSize: '11px',
+            gap: '3px',
+            borderRadius: '5px',
           },
         }}
       />

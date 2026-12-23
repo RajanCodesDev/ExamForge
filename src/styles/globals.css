@@ -178,24 +178,28 @@
 
 /* Compact, single-at-a-time Sonner notifications. */
 [data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-title] {
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 [data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-icon] {
+  height: 12px;
+  width: 12px;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-close-button] {
   height: 14px;
   width: 14px;
 }
 
-[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-close-button] {
-  height: 16px;
-  width: 16px;
+[data-sonner-toaster] [data-sonner-toast] {
+  transition-duration: 0.15s;
 }
 
 @media (max-width: 600px) {
   [data-sonner-toaster][data-sonner-toaster] {
     left: auto !important;
-    right: 12px !important;
-    width: min(280px, calc(100vw - 24px)) !important;
+    right: 10px !important;
+    width: min(236px, calc(100vw - 20px)) !important;
   }
   [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] {
     left: 0 !important;
