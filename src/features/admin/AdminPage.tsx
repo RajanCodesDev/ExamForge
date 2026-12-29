@@ -41,6 +41,7 @@ import { errorMessage } from '@/domain/errors';
 import { useAsync } from '@/hooks/useAsync';
 import { formatDate } from '@/lib/format';
 import { useCurrentUser } from '@/stores/auth';
+import { DailyQuizPromptCard } from './DailyQuizPromptCard';
 
 interface RoleChangeTarget {
   profile: AdminProfileSummary;
@@ -473,6 +474,10 @@ export function AdminPage() {
           ) : null}
         </CardContent>
       </Card>
+
+      {catalog.state.status === 'success' ? (
+        <DailyQuizPromptCard sections={catalog.state.data.sections} />
+      ) : null}
 
       <Card>
         <CardHeader>

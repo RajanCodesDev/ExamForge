@@ -248,6 +248,12 @@ from the uploaded payload, so variable-length papers work without code changes.
 
 ## Chatbot system prompt (Gemini scheduler or any automation)
 
+**Admin prompt builder:** Admins can open **Admin → Daily Quiz AI prompt**, choose an exam
+library category, date, duration, and section question counts (0 omits a section), then
+copy a ready prompt that includes the strict starter JSON schema for the selected paper.
+This works for any exam type and any valid variable question count (1–100 per section,
+200 total).
+
 Use the prompt below in the scheduled generation job. The automation must keep its own
 persistent memory of previously generated questions and fill `{{DATE}}`, `{{PAPER}}`, and
 `{{PREVIOUS_QUESTIONS}}` before calling the model. Leave `{{UPLOAD_TOKEN}}` as a placeholder
