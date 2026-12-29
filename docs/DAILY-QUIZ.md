@@ -10,15 +10,20 @@ token-protected Supabase Edge Function documented below.
 
 ## How the app uses a Daily Quiz
 
-1. After sign-in or profile creation, onboarding asks whether the learner is preparing
-   for **ASRB Prelims** or **ASRB Mains**. The choice can be changed at any time in
+1. After sign-in or profile creation, onboarding asks which exam paper the learner is
+   preparing for. Choices come from the **Exam Library** sections (`exam_sections`), so
+   **ASRB Prelims**, **ASRB Mains**, **NET English**, and any admin-created type such as
+   **NET** are selectable. The choice can be changed at any time in
    **Settings → Target paper**.
-2. The **Daily Quiz** tab loads today's published paper for that choice from the public
-   `daily_quizzes` table (local calendar date, `YYYY-MM-DD`).
-3. Below today's paper, **Previous quizzes** lists every published paper grouped into
-   tabs automatically by paper name. A paper named `ASRB Prelims` appears under the
-   **ASRB Prelims** section; a new paper name such as `SSC CGL` gets its own section
-   automatically. Any listed paper can be started, resumed, retaken, and reviewed.
+2. The **Daily Quiz** tab has a separate section (tab) for each exam type. Selecting a
+   section loads today's published paper for that type from the public `daily_quizzes`
+   table (local calendar date, `YYYY-MM-DD`). A newly published exam library type is
+   added automatically without a code change.
+3. Inside each exam-type section, **Previous quizzes** lists every earlier published
+   paper for that paper name in compact rows. Any listed paper can be started, resumed,
+   retaken, and reviewed. The upload endpoint accepts the same payload for every type;
+   for example, an upload with `"paper": "NET"` creates the **NET** Daily Quiz section
+   and paper source IDs such as `daily-quiz-YYYY-MM-DD-net`.
 4. The payload is strictly validated in the renderer, converted into a normal immutable
    test definition, and stored in Supabase Postgres as a standalone test/version. It is
    intentionally **not** inserted into `test_imports`, so a Daily Quiz never appears in
@@ -48,6 +53,9 @@ The project files are:
 - [`supabase/migrations/20261230_daily_quiz_papers.sql`](../supabase/migrations/20261230_daily_quiz_papers.sql)
   — allows arbitrary paper names and adds `app_daily_quiz_list` for the Previous
   quizzes archive.
+- [`supabase/migrations/20261231_exam_type_targets.sql`](../supabase/migrations/20261231_exam_type_targets.sql)
+  — lets `profiles.target_paper` store any exam library type (for example `NET` or
+  `NET English`) and keeps exam library names aligned with Daily Quiz paper names.
 - [`supabase/functions/upload-daily-quiz/index.ts`](../supabase/functions/upload-daily-quiz/index.ts)
   — upload endpoint (Deno Edge Function).
 - [`supabase/functions/upload-daily-quiz/validation.ts`](../supabase/functions/upload-daily-quiz/validation.ts)

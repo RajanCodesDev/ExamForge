@@ -17,7 +17,7 @@ import { toBoolean, toNumber } from './rows';
 function mapAdminProfile(row: Record<string, unknown>): AdminProfileSummary {
   const role: UserRole = row.role === 'admin' ? 'admin' : 'student';
   const targetPaper =
-    row.targetPaper === 'ASRB Prelims' || row.targetPaper === 'ASRB Mains'
+    typeof row.targetPaper === 'string' && row.targetPaper.trim().length > 0
       ? (row.targetPaper as TargetPaper)
       : null;
   return {

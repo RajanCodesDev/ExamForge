@@ -92,13 +92,16 @@ async function setup(remote: DailyQuizRemote | null = new FakeDailyQuizRemote())
 }
 
 describe('target paper preference', () => {
-  it('starts unset for new profiles, validates updates, and persists changes', async () => {
+  it('accepts any exam library type, validates updates, and persists changes', async () => {
     const { driver, services, user } = await setup();
     expect(user.targetPaper).toBeNull();
 
+    await expect(services.auth.setTargetPaper(user.id, 'A')).rejects.toThrow(
+      /valid exam paper/i,
+    );
     await expect(
-      services.auth.setTargetPaper(user.id, 'NET English' as never),
-    ).rejects.toThrow(/ASRB Prelims or ASRB Mains/);
+      services.auth.setTargetPaper(user.id, 'x'.repeat(81)),
+    ).rejects.toThrow(/valid exam paper/i);
     await expect(
       services.auth.setTargetPaper('missing-user', 'ASRB Prelims'),
     ).rejects.toThrow(/could not be found/);
@@ -107,7 +110,18 @@ describe('target paper preference', () => {
     expect(updated.targetPaper).toBe('ASRB Mains');
     expect((await services.auth.getUser(user.id))?.targetPaper).toBe('ASRB Mains');
 
-    expect((await services.auth.getUser(user.id))?.targetPaper).toBe('ASRB Mains');
+    const normalized = await services.auth.setTargetPaper(user.id, '  NET   English  ');
+    expect(normalized.targetPaper).toBe('NET English');
+    expect((await services.auth.getUser(user.id))?.targetPaper).toBe('NET English');
+
+    // Admin-created exam library types are valid target papers too.
+    const net = await services.auth.setTargetPaper(user.id, 'NET');
+    expect(net.targetPaper).toBe('NET');
+    expect((await services.auth.getUser(user.id))?.targetPaper).toBe('NET');
+
+    await expect(
+      driver.query(`update public.profiles set target_paper = 'X' where id = $1`, [user.id]),
+    ).rejects.toThrow();
 
     await services.auth.setTargetPaper(user.id, 'ASRB Prelims');
     expect((await services.auth.getUser(user.id))?.targetPaper).toBe('ASRB Prelims');
@@ -467,6 +481,15 @@ describe('daily quiz archive and paper sections', () => {
       [loaded.quiz.testId],
     );
     expect(test.rows[0]?.source_id).toBe('daily-quiz-2026-12-22-ssc-cgl');
+
+    // The same custom exam type works as the profile's target paper without an override.
+    await services.auth.setTargetPaper(user.id, 'SSC CGL');
+    const byDefault = await services.dailyQuiz.loadForUser(user.id, { date: '2026-12-22' });
+    expect(byDefault.status).toBe('ready');
+    if (byDefault.status === 'ready') {
+      expect(byDefault.quiz.paper).toBe('SSC CGL');
+      expect(byDefault.quiz.testId).toBe(loaded.quiz.testId);
+    }
 
     const started = await services.exam.startOrResume(user.id, loaded.quiz.testId);
     expect(started.resumed).toBe(false);

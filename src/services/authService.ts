@@ -197,11 +197,11 @@ export class AuthService {
     return stored ? toUser(stored) : null;
   }
 
-  /** Saves the onboarding/Settings paper preference for an active profile. */
+  /** Saves the onboarding/Settings exam-type preference for an active profile. */
   async setTargetPaper(userId: string, paper: TargetPaper): Promise<User> {
     const parsed = targetPaperSchema.safeParse(paper);
     if (!parsed.success) {
-      throw new AppError('Choose ASRB Prelims or ASRB Mains', 'validation');
+      throw new AppError('Choose a valid exam paper', 'validation');
     }
     const stored = await this.users.findById(userId);
     if (!stored) throw new InvalidCredentialsError('Your account could not be found');

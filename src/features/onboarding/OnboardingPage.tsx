@@ -6,29 +6,39 @@ import { useServices } from '@/app/ServicesProvider';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
-import type { TargetPaper } from '@/domain/auth';
+import { targetPapers } from '@/domain/auth';
 import { errorMessage } from '@/domain/errors';
+import { useAsync } from '@/hooks/useAsync';
 import { useAuthStore, useCurrentUser } from '@/stores/auth';
 import { PaperChoiceGroup } from './PaperChoice';
 
 /**
  * One-time paper preference collected after account creation or first sign-in on an
- * existing profile. The choice personalises the Daily Quiz and can be changed later
- * from Settings.
+ * existing profile. Choices come from the Exam Library sections so every exam type
+ * (ASRB papers, NET English, or an admin-created type such as NET) can be selected.
  */
 export function OnboardingPage() {
   const user = useCurrentUser();
-  const { auth } = useServices();
+  const { auth, testLibrary } = useServices();
   const updateUser = useAuthStore((state) => state.updateUser);
   const navigate = useNavigate();
   const location = useLocation();
-  const [paper, setPaper] = useState<TargetPaper | null>(user.targetPaper);
+  const [paper, setPaper] = useState<string | null>(user.targetPaper);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const sections = useAsync(() => testLibrary.examSections(), []);
 
   if (user.targetPaper !== null) {
     return <Navigate to="/" replace />;
   }
+
+  const loadingPapers = sections.state.status === 'loading';
+  const sectionTitles =
+    sections.state.status === 'success' ? sections.state.data.map((section) => section.title) : [];
+  const paperOptions =
+    sectionTitles.length > 0
+      ? [...sectionTitles, ...targetPapers]
+      : [...targetPapers];
 
   const state = location.state as { from?: unknown } | null;
   const destination =
@@ -41,7 +51,7 @@ export function OnboardingPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!paper) {
-      setError('Choose ASRB Prelims or ASRB Mains to continue.');
+      setError('Choose an exam paper to continue.');
       return;
     }
     setError(null);
@@ -78,20 +88,28 @@ export function OnboardingPage() {
             </div>
             <CardTitle className="text-xl">Which paper are you preparing for?</CardTitle>
             <CardDescription>
-              Pick your target paper so Daily Quiz can show the right ASRB paper each day.
+              Pick your exam type so Daily Quiz can show the right paper each day.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form className="space-y-5" onSubmit={handleSubmit} noValidate>
-              <PaperChoiceGroup
-                name="onboarding-target-paper"
-                value={paper}
-                onChange={(value) => {
-                  setPaper(value);
-                  setError(null);
-                }}
-                disabled={busy}
-              />
+              {loadingPapers ? (
+                <div className="flex items-center gap-2 rounded-lg border p-4 text-sm text-muted-foreground">
+                  <Spinner />
+                  Loading exam papers…
+                </div>
+              ) : (
+                <PaperChoiceGroup
+                  name="onboarding-target-paper"
+                  value={paper}
+                  onChange={(value) => {
+                    setPaper(value);
+                    setError(null);
+                  }}
+                  papers={paperOptions}
+                  disabled={busy}
+                />
+              )}
               <p className="flex items-start gap-2 rounded-lg border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
                 <CalendarDays className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 You can change this paper anytime in Settings.
@@ -101,7 +119,7 @@ export function OnboardingPage() {
                   {error}
                 </p>
               ) : null}
-              <Button className="w-full" type="submit" disabled={busy || !paper}>
+              <Button className="w-full" type="submit" disabled={busy || loadingPapers || !paper}>
                 {busy ? <Spinner /> : null}
                 Continue
               </Button>

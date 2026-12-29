@@ -77,6 +77,13 @@ describe('admin accounts', () => {
     await expect(
       services.admin.createExamSection(alice.id, { title: 'SSC CGL' }),
     ).rejects.toThrow(/already exists/i);
+    const sections = await services.testLibrary.examSections();
+    expect(sections.find((item) => item.id === 'ssc_cgl')).toMatchObject({
+      title: 'SSC CGL',
+    });
+    const targetPaper = await services.auth.setTargetPaper(bob.id, section.title);
+    expect(targetPaper.targetPaper).toBe('SSC CGL');
+    expect((await services.auth.getUser(bob.id))?.targetPaper).toBe('SSC CGL');
 
     const tests = await services.admin.listTests(alice.id);
     expect(tests.items.some((test) => test.id === general.testId)).toBe(true);

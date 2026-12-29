@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dailyQuizPaperSchema } from '@/domain/dailyQuiz/schema';
 
 export const usernameSchema = z
   .string()
@@ -20,17 +21,18 @@ export const passwordSchema = z
   .max(128, 'Password must be at most 128 characters');
 
 /**
- * Target papers currently offered during onboarding. This preference is intentionally
- * separate from library exam labels (`examCategories`) because NET English remains a
- * library section while onboarding exposes only the ASRB papers for now.
+ * Fallback target papers used only when the Exam Library section list is unavailable.
+ * Real choices come from public.exam_sections so every admin-created exam library type
+ * (for example "NET English" or "NET") can be selected during onboarding and in Settings.
  */
 export const targetPapers = ['ASRB Prelims', 'ASRB Mains'] as const;
-export type TargetPaper = (typeof targetPapers)[number];
+export type TargetPaper = string;
 
-export const targetPaperSchema = z.enum(targetPapers);
+/** Any valid Daily Quiz paper name (2–80 characters, normalized whitespace). */
+export const targetPaperSchema = dailyQuizPaperSchema;
 
 export function isTargetPaper(value: unknown): value is TargetPaper {
-  return typeof value === 'string' && (targetPapers as readonly string[]).includes(value);
+  return typeof value === 'string' && targetPaperSchema.safeParse(value).success;
 }
 
 export const registerSchema = z

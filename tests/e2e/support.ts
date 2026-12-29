@@ -66,7 +66,7 @@ export function makeDefinition(
  */
 export async function completeOnboarding(
   page: Page,
-  paper: 'ASRB Prelims' | 'ASRB Mains' = 'ASRB Prelims',
+  paper: string = 'ASRB Prelims',
 ): Promise<void> {
   await expect(
     page.getByRole('heading', { name: 'Which paper are you preparing for?' }),
@@ -78,7 +78,7 @@ export async function completeOnboarding(
 export async function register(
   page: Page,
   user: TestAccount,
-  paper: 'ASRB Prelims' | 'ASRB Mains' = 'ASRB Prelims',
+  paper: string = 'ASRB Prelims',
 ): Promise<void> {
   await page.goto('/#/register');
   await expect(page.getByRole('heading', { name: 'Create password account' })).toBeVisible();
@@ -97,7 +97,7 @@ export async function signIn(
   page: Page,
   identifier: string,
   password: string,
-  paper: 'ASRB Prelims' | 'ASRB Mains' = 'ASRB Prelims',
+  paper: string = 'ASRB Prelims',
 ): Promise<void> {
   await page.goto('/#/login');
   const passwordButton = page.getByRole('button', { name: 'Sign in with a password account' });

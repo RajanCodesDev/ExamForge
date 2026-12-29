@@ -1,44 +1,66 @@
-import { targetPapers, type TargetPaper } from '@/domain/auth';
+import { targetPapers } from '@/domain/auth';
 import { cn } from '@/lib/cn';
 
-export const paperChoices: ReadonlyArray<{
-  value: TargetPaper;
+export interface PaperChoiceOption {
+  value: string;
   label: string;
   description: string;
-}> = [
-  {
-    value: 'ASRB Prelims',
-    label: 'ASRB Prelims',
-    description:
-      'General awareness, current events, India and neighbouring countries, and General English.',
-  },
-  {
-    value: 'ASRB Mains',
-    label: 'ASRB Mains',
-    description: 'Daily ASRB Mains-focused General Knowledge and English practice.',
-  },
-];
+}
 
-if (paperChoices.length !== targetPapers.length) {
-  throw new Error('Every supported target paper needs onboarding copy');
+const PAPER_DESCRIPTIONS: Record<string, string> = {
+  'ASRB Prelims':
+    'General awareness, current events, India and neighbouring countries, and General English.',
+  'ASRB Mains': 'Daily ASRB Mains-focused General Knowledge and English practice.',
+  'NET English': 'Daily NET English literature and language practice.',
+};
+
+/**
+ * Builds the selectable target-paper list from Exam Library sections. Known papers get
+ * tailored copy; every other admin-created exam type gets a sensible default.
+ */
+export function buildPaperOptions(papers: readonly string[]): PaperChoiceOption[] {
+  const seen = new Set<string>();
+  const options: PaperChoiceOption[] = [];
+  for (const raw of papers) {
+    const value = raw.trim().replace(/\s+/g, ' ');
+    if (value.length < 2) continue;
+    const key = value.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    options.push({
+      value,
+      label: value,
+      description:
+        PAPER_DESCRIPTIONS[value] ?? `Daily ${value} practice and exam preparation.`,
+    });
+  }
+  if (options.length > 0) return options;
+  return targetPapers.map((paper) => ({
+    value: paper,
+    label: paper,
+    description: PAPER_DESCRIPTIONS[paper] ?? `Daily ${paper} practice and exam preparation.`,
+  }));
 }
 
 export function PaperChoiceGroup({
   name,
   value,
   onChange,
+  papers,
   disabled = false,
 }: {
   name: string;
-  value: TargetPaper | null;
-  onChange: (paper: TargetPaper) => void;
+  value: string | null;
+  onChange: (paper: string) => void;
+  papers: readonly string[];
   disabled?: boolean;
 }) {
+  const options = buildPaperOptions(papers);
   return (
     <fieldset disabled={disabled}>
       <legend className="sr-only">Target paper</legend>
       <div className="grid gap-3 sm:grid-cols-2">
-        {paperChoices.map((option) => {
+        {options.map((option) => {
           const selected = value === option.value;
           return (
             <label

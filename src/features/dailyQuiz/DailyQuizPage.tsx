@@ -14,7 +14,9 @@ import {
 } from 'lucide-react';
 import { toast } from '@/lib/toast';
 import { useServices } from '@/app/ServicesProvider';
-import type { AttemptHistoryItem, ResumedAttempt } from '@/domain/entities';
+import { targetPapers } from '@/domain/auth';
+import { normalizePaperName, paperSlug } from '@/domain/dailyQuiz';
+import type { AttemptHistoryItem, ExamSection, ResumedAttempt } from '@/domain/entities';
 import type {
   DailyQuizArchiveItem,
   DailyQuizArchiveSection,
@@ -83,26 +85,96 @@ function QuizMetric({
   );
 }
 
+interface ExamPaperTab {
+  id: string;
+  paper: string;
+  sortOrder: number;
+  archive: DailyQuizArchiveSection | null;
+}
+
+/**
+ * One Daily Quiz section per exam type. Exam Library sections define the available
+ * types; any uploaded paper name not yet in the library and the profile's target paper
+ * are added too so nothing disappears while the library is being set up.
+ */
+function buildExamPaperTabs(
+  examSections: ExamSection[],
+  archiveSections: DailyQuizArchiveSection[],
+  targetPaper: string | null,
+): ExamPaperTab[] {
+  const byId = new Map<string, ExamPaperTab>();
+  const add = (rawTitle: string, sortOrder: number, archive: DailyQuizArchiveSection | null) => {
+    const paper = normalizePaperName(rawTitle);
+    if (paper.length < 2) return;
+    const id = paperSlug(paper);
+    const existing = byId.get(id);
+    if (existing) {
+      if (archive) existing.archive = archive;
+      return;
+    }
+    byId.set(id, { id, paper, sortOrder, archive });
+  };
+
+  const orderedSections = [...examSections].sort(
+    (left, right) => left.sortOrder - right.sortOrder || left.title.localeCompare(right.title),
+  );
+  orderedSections.forEach((section, index) => add(section.title, section.sortOrder ?? index, null));
+  for (const section of archiveSections) add(section.title, Number.MAX_SAFE_INTEGER, section);
+  if (targetPaper) add(targetPaper, -1, null);
+  if (byId.size === 0) targetPapers.forEach((paper, index) => add(paper, index, null));
+
+  return [...byId.values()].sort(
+    (left, right) => left.sortOrder - right.sortOrder || left.paper.localeCompare(right.paper),
+  );
+}
+
 export function DailyQuizPage() {
   const user = useCurrentUser();
-  const { dailyQuiz, exam } = useServices();
+  const { dailyQuiz, exam, testLibrary } = useServices();
   const navigate = useNavigate();
   const [starting, setStarting] = useState(false);
   const [startingArchiveKey, setStartingArchiveKey] = useState<string | null>(null);
+  const [selectedPaperId, setSelectedPaperId] = useState<string | null>(null);
 
-  const { state, reload } = useAsync(async () => {
-    const paper = user.targetPaper ?? undefined;
-    const [result, resumable, history, archive] = await Promise.all([
-      dailyQuiz.loadForUser(user.id, { paper }),
+  const base = useAsync(async () => {
+    const preferredPaper = user.targetPaper ?? undefined;
+    const [examSections, resumable, history, archive] = await Promise.all([
+      testLibrary.examSections().catch(() => [] as ExamSection[]),
       exam.resumable(user.id),
       exam.history(user.id),
       dailyQuiz
-        .listArchive({ preferredPaper: paper })
+        .listArchive({ preferredPaper, limit: 500 })
         .then((sections) => ({ sections, error: null as string | null }))
         .catch((caught: unknown) => ({ sections: [], error: errorMessage(caught) })),
     ]);
-    return { result, resumable, history, archive };
+    return { examSections, resumable, history, archive };
   }, [user.id, user.targetPaper]);
+
+  const baseData = base.state.status === 'success' ? base.state.data : null;
+  const tabs = baseData
+    ? buildExamPaperTabs(baseData.examSections, baseData.archive.sections, user.targetPaper)
+    : [];
+  const preferredTabId = user.targetPaper ? paperSlug(user.targetPaper) : null;
+  const activeTab =
+    tabs.find((tab) => tab.id === selectedPaperId) ??
+    tabs.find((tab) => tab.id === preferredTabId) ??
+    tabs[0] ??
+    null;
+  const activePaper = activeTab?.paper ?? '';
+
+  const today = useAsync(
+    () =>
+      activePaper
+        ? dailyQuiz.loadForUser(user.id, { paper: activePaper })
+        : Promise.resolve(null),
+    [user.id, activePaper],
+  );
+  const todayResult = today.state.status === 'success' ? today.state.data : null;
+
+  function reloadAll() {
+    base.reload();
+    today.reload();
+  }
 
   async function startQuiz(testId: string) {
     setStarting(true);
@@ -140,66 +212,92 @@ export function DailyQuizPage() {
     <div className="space-y-6">
       <PageHeader
         title="Daily Quiz"
-        description="A fresh single-choice paper every day: +1 for a correct answer and −0.25 for a wrong one."
+        description="A fresh single-choice paper every day for each exam type: +1 for a correct answer and −0.25 for a wrong one."
         actions={
-          <Button variant="outline" onClick={reload}>
+          <Button variant="outline" onClick={reloadAll}>
             <RefreshCw />
             Refresh
           </Button>
         }
       />
 
-      {state.status === 'loading' ? <PageLoading label="Loading today's Daily Quiz…" /> : null}
-      {state.status === 'error' ? <ErrorPanel message={state.message} onRetry={reload} /> : null}
+      {base.state.status === 'loading' ? <PageLoading label="Loading Daily Quiz…" /> : null}
+      {base.state.status === 'error' ? (
+        <ErrorPanel message={base.state.message} onRetry={reloadAll} />
+      ) : null}
 
-      {state.status === 'success' ? (
-        <>
-          {state.data.result.status === 'unavailable' ? (
-            <EmptyState
-              icon={state.data.result.reason === 'not_published' ? CalendarDays : WifiOff}
-              title={
-                state.data.result.reason === 'not_published'
-                  ? "Today's Daily Quiz is not ready yet"
-                  : 'Daily Quiz is unavailable'
-              }
-              description={`${state.data.result.message} Selected paper: ${state.data.result.paper} · ${formatQuizDate(state.data.result.date)}.`}
-              action={
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <Button onClick={reload}>
-                    <RefreshCw />
-                    Try again
-                  </Button>
-                  <Button variant="outline" asChild>
-                    <Link to="/settings">Change paper in Settings</Link>
-                  </Button>
-                </div>
-              }
-            />
-          ) : (
-            <DailyQuizContent
-              result={state.data.result}
-              resumable={state.data.resumable}
-              history={state.data.history}
-              starting={starting}
-              onStart={(testId) => void startQuiz(testId)}
-            />
-          )}
+      {baseData && activeTab ? (
+        <Tabs value={activeTab.id} onValueChange={setSelectedPaperId}>
+          <TabsList className="h-auto flex-wrap justify-start">
+            {tabs.map((tab) => (
+              <TabsTrigger key={tab.id} value={tab.id} className="gap-1.5">
+                {tab.paper}
+                {tab.archive && tab.archive.quizzes.length > 0 ? (
+                  <span className="text-[10px] font-normal text-muted-foreground">
+                    {tab.archive.quizzes.length}
+                  </span>
+                ) : null}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <TabsContent value={activeTab.id} className="mt-4 space-y-6">
+            {today.state.status === 'loading' ? (
+              <PageLoading label={`Loading today's ${activeTab.paper} Daily Quiz…`} />
+            ) : null}
+            {today.state.status === 'error' ? (
+              <ErrorPanel message={today.state.message} onRetry={today.reload} />
+            ) : null}
 
-          <PreviousQuizzes
-            sections={state.data.archive.sections}
-            error={state.data.archive.error}
-            resumable={state.data.resumable}
-            history={state.data.history}
-            todayQuiz={
-              state.data.result.status === 'ready'
-                ? { date: state.data.result.quiz.date, paper: state.data.result.quiz.paper }
-                : null
-            }
-            startingKey={startingArchiveKey}
-            onStart={(item) => void startPreviousQuiz(item)}
-            onRetry={reload}
-          />
-        </>
+            {todayResult ? (
+              todayResult.status === 'unavailable' ? (
+                <EmptyState
+                  icon={todayResult.reason === 'not_published' ? CalendarDays : WifiOff}
+                  title={
+                    todayResult.reason === 'not_published'
+                      ? "Today's Daily Quiz is not ready yet"
+                      : 'Daily Quiz is unavailable'
+                  }
+                  description={`${todayResult.message} Selected paper: ${todayResult.paper} · ${formatQuizDate(todayResult.date)}.`}
+                  action={
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <Button onClick={today.reload}>
+                        <RefreshCw />
+                        Try again
+                      </Button>
+                      <Button variant="outline" asChild>
+                        <Link to="/settings">Change paper in Settings</Link>
+                      </Button>
+                    </div>
+                  }
+                />
+              ) : (
+                <DailyQuizContent
+                  result={todayResult}
+                  resumable={baseData.resumable}
+                  history={baseData.history}
+                  starting={starting}
+                  onStart={(testId) => void startQuiz(testId)}
+                />
+              )
+            ) : null}
+
+            <PreviousQuizzes
+              section={activeTab.archive}
+              paper={activeTab.paper}
+              error={baseData.archive.error}
+              resumable={baseData.resumable}
+              history={baseData.history}
+              todayQuiz={
+                todayResult?.status === 'ready'
+                  ? { date: todayResult.quiz.date, paper: todayResult.quiz.paper }
+                  : null
+              }
+              startingKey={startingArchiveKey}
+              onStart={(item) => void startPreviousQuiz(item)}
+              onRetry={reloadAll}
+            />
+          </TabsContent>
+        </Tabs>
       ) : null}
     </div>
   );
@@ -370,7 +468,8 @@ function DailyQuizContent({
 }
 
 function PreviousQuizzes({
-  sections,
+  section,
+  paper,
   error,
   resumable,
   history,
@@ -379,7 +478,8 @@ function PreviousQuizzes({
   onStart,
   onRetry,
 }: {
-  sections: DailyQuizArchiveSection[];
+  section: DailyQuizArchiveSection | null;
+  paper: string;
   error: string | null;
   resumable: ResumedAttempt[];
   history: AttemptHistoryItem[];
@@ -388,21 +488,14 @@ function PreviousQuizzes({
   onStart: (item: DailyQuizArchiveItem) => void;
   onRetry: () => void;
 }) {
-  const [activeSection, setActiveSection] = useState<string | null>(null);
-
-  const visibleSections = sections
-    .map((section) => ({
-      ...section,
-      quizzes: section.quizzes.filter(
-        (item) =>
-          !(
-            todayQuiz &&
-            item.date === todayQuiz.date &&
-            item.paper.toLowerCase() === todayQuiz.paper.toLowerCase()
-          ),
+  const quizzes = (section?.quizzes ?? []).filter(
+    (item) =>
+      !(
+        todayQuiz &&
+        item.date === todayQuiz.date &&
+        paperSlug(item.paper) === paperSlug(todayQuiz.paper)
       ),
-    }))
-    .filter((section) => section.quizzes.length > 0);
+  );
 
   const resumableByTest = new Map<string, ResumedAttempt>();
   for (const item of resumable) resumableByTest.set(item.test.id, item);
@@ -416,10 +509,6 @@ function PreviousQuizzes({
     if (!existing || itemTime > existingTime) latestCompletedByTest.set(item.testId, item);
   }
 
-  const currentSectionId = visibleSections.some((section) => section.id === activeSection)
-    ? (activeSection as string)
-    : (visibleSections[0]?.id ?? '');
-
   return (
     <section className="space-y-3" aria-labelledby="previous-quizzes-heading">
       <div>
@@ -431,8 +520,8 @@ function PreviousQuizzes({
           Previous quizzes
         </h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          Earlier papers are grouped automatically by paper name. Pick a section and take any
-          quiz.
+          Earlier {paper} papers. Start any quiz, resume an attempt in progress, or retake a
+          completed paper.
         </p>
       </div>
 
@@ -449,92 +538,74 @@ function PreviousQuizzes({
         </div>
       ) : null}
 
-      {!error && visibleSections.length === 0 ? (
+      {!error && quizzes.length === 0 ? (
         <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-          Previous quizzes will appear here once papers have been published.
+          Previous {paper} quizzes will appear here once papers have been published.
         </p>
       ) : null}
 
-      {visibleSections.length > 0 ? (
-        <Tabs value={currentSectionId} onValueChange={setActiveSection}>
-          <TabsList className="h-auto flex-wrap justify-start">
-            {visibleSections.map((section) => (
-              <TabsTrigger key={section.id} value={section.id} className="gap-1.5">
-                {section.title}
-                <span className="text-[10px] font-normal text-muted-foreground">
-                  {section.quizzes.length}
-                </span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          {visibleSections.map((section) => (
-            <TabsContent key={section.id} value={section.id} className="mt-3">
-              <div className="divide-y rounded-lg border">
-                {section.quizzes.map((item) => {
-                  const key = `${item.date}|${item.paper}`;
-                  const resumed = item.testId ? resumableByTest.get(item.testId) : undefined;
-                  const completed = item.testId
-                    ? latestCompletedByTest.get(item.testId)
-                    : undefined;
-                  const busy = startingKey === key;
-                  return (
-                    <div
-                      key={key}
-                      className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <p className="truncate text-sm font-medium">{item.title}</p>
-                          {item.isToday ? <Badge variant="success">Today</Badge> : null}
-                          {resumed ? <Badge variant="warning">In progress</Badge> : null}
-                          {!resumed && completed ? (
-                            <Badge variant="outline">Completed</Badge>
-                          ) : null}
-                        </div>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {item.paper} · {formatQuizDate(item.date)} · v{item.revision}
-                          {completed
-                            ? ` · ${formatMarks(completed.totalScore ?? 0)}/${formatMarks(completed.maxScore ?? 30)} marks`
-                            : ''}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                        {resumed ? (
-                          <Button size="sm" asChild>
-                            <Link to={`/exam/${resumed.attempt.id}`}>
-                              <PlayCircle />
-                              Resume
-                            </Link>
-                          </Button>
-                        ) : (
-                          <>
-                            {completed ? (
-                              <Button size="sm" variant="ghost" asChild>
-                                <Link to={`/results/${completed.attemptId}`}>
-                                  <Trophy />
-                                  Result
-                                </Link>
-                              </Button>
-                            ) : null}
-                            <Button
-                              size="sm"
-                              variant={completed ? 'outline' : 'default'}
-                              onClick={() => onStart(item)}
-                              disabled={busy}
-                            >
-                              {busy ? <Spinner /> : <PlayCircle />}
-                              {completed ? 'Retake' : 'Start'}
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+      {quizzes.length > 0 ? (
+        <div className="divide-y rounded-lg border">
+          {quizzes.map((item) => {
+            const key = `${item.date}|${item.paper}`;
+            const resumed = item.testId ? resumableByTest.get(item.testId) : undefined;
+            const completed = item.testId
+              ? latestCompletedByTest.get(item.testId)
+              : undefined;
+            const busy = startingKey === key;
+            return (
+              <div
+                key={key}
+                className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="truncate text-sm font-medium">{item.title}</p>
+                    {item.isToday ? <Badge variant="success">Today</Badge> : null}
+                    {resumed ? <Badge variant="warning">In progress</Badge> : null}
+                    {!resumed && completed ? <Badge variant="outline">Completed</Badge> : null}
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {item.paper} ? {formatQuizDate(item.date)} ? v{item.revision}
+                    {completed
+                      ? ` ? ${formatMarks(completed.totalScore ?? 0)}/${formatMarks(completed.maxScore ?? 0)} marks`
+                      : ''}
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  {resumed ? (
+                    <Button size="sm" asChild>
+                      <Link to={`/exam/${resumed.attempt.id}`}>
+                        <PlayCircle />
+                        Resume
+                      </Link>
+                    </Button>
+                  ) : (
+                    <>
+                      {completed ? (
+                        <Button size="sm" variant="ghost" asChild>
+                          <Link to={`/results/${completed.attemptId}`}>
+                            <Trophy />
+                            Result
+                          </Link>
+                        </Button>
+                      ) : null}
+                      <Button
+                        size="sm"
+                        variant={completed ? 'outline' : 'default'}
+                        onClick={() => onStart(item)}
+                        disabled={busy}
+                      >
+                        {busy ? <Spinner /> : <PlayCircle />}
+                        {completed ? 'Retake' : 'Start'}
+                      </Button>
+                    </>
+                  )}
+                </div>
               </div>
-            </TabsContent>
-          ))}
-        </Tabs>
+            );
+          })}
+        </div>
       ) : null}
     </section>
   );

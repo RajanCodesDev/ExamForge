@@ -10,7 +10,7 @@ import {
 
 interface DailyQuizSample {
   date: string;
-  paper: 'ASRB Prelims' | 'ASRB Mains';
+  paper: string;
   title?: string;
   [key: string]: unknown;
 }
@@ -32,7 +32,7 @@ function localDateString(date: Date = new Date()): string {
 }
 
 function samplePayload(
-  paper: 'ASRB Prelims' | 'ASRB Mains',
+  paper: string,
   date: string,
 ): DailyQuizSample {
   const file = path.resolve(process.cwd(), 'public/samples/sample-daily-quiz.json');
@@ -57,6 +57,19 @@ function quizRow(payload: DailyQuizSample, revision = 1): MockQuizRow {
 }
 
 async function mockCloud(page: Page, rows: MockQuizRow[]): Promise<void> {
+  await page.route(/\/rest\/v1\/rpc\/app_exam_sections_list/, async (route) => {
+    const titles = ['ASRB Prelims', 'ASRB Mains', 'NET English'];
+    for (const row of rows) {
+      if (!titles.includes(row.paper)) titles.push(row.paper);
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(
+        titles.map((title, index) => ({ id: title, title, sortOrder: index + 1 })),
+      ),
+    });
+  });
   await page.route(/\/rest\/v1\/rpc\/app_daily_quiz_list/, async (route) => {
     const request = route.request();
     if (request.method() !== 'POST') {
@@ -142,6 +155,7 @@ test('asks for the target paper during onboarding and lets Settings change it', 
   await expect(page.getByText('You can change this paper anytime in Settings.')).toBeVisible();
   await expect(page.getByRole('radio', { name: /^ASRB Prelims/ })).toBeVisible();
   await expect(page.getByRole('radio', { name: /^ASRB Mains/ })).toBeVisible();
+  await expect(page.getByRole('radio', { name: /^NET English/ })).toBeVisible();
 
   await page.getByRole('radio', { name: /^ASRB Mains/ }).check();
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -152,6 +166,7 @@ test('asks for the target paper during onboarding and lets Settings change it', 
   await nav(page, 'Settings');
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await expect(page.getByRole('radio', { name: /^ASRB Mains/ })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /^NET English/ })).toBeVisible();
 
   await page.getByRole('radio', { name: /^ASRB Prelims/ }).check();
   await page.getByRole('button', { name: 'Save paper' }).click();
@@ -184,7 +199,8 @@ test('shows today’s cloud Daily Quiz, starts, resumes, submits, and keeps it o
   await expect(page.getByRole('heading', { name: 'English' })).toBeVisible();
   await expect(page.getByText('15 questions').first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Previous quizzes' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: /ASRB Prelims/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /^ASRB Prelims/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /^NET English/ })).toBeVisible();
   await expect(page.getByText(previousPayload.title ?? '')).toBeVisible();
 
   await page.getByRole('button', { name: 'Start quiz' }).click();

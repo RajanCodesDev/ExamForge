@@ -14,7 +14,10 @@ function mapUser(row: Record<string, unknown>): User {
     initials: String(row.initials),
     passwordless: Boolean(row.passwordless),
     hasPin: Boolean(row.hasPin),
-    targetPaper: (row.targetPaper as TargetPaper | null) ?? null,
+    targetPaper:
+      typeof row.targetPaper === 'string' && row.targetPaper.trim().length > 0
+        ? (row.targetPaper as TargetPaper)
+        : null,
   };
 }
 

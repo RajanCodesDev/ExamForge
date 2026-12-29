@@ -183,12 +183,14 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 
 ## Daily Quiz and target paper
 
-- [x] Onboarding asks for the target paper (`ASRB Prelims` / `ASRB Mains`) and notes it can be
-      changed in Settings; existing profiles without a paper are gated until they choose
-- [x] Settings target-paper card updates the profile preference; schema v7 constrains values
-- [x] Daily Quiz navbar tab loads one paper per local date for the selected target paper:
-      exactly 15 GK + 15 English single-choice MCQs, 30 marks, +1 correct / −0.25 wrong,
-      default 30-minute timer
+- [x] Onboarding asks for the target exam paper from the Exam Library sections (including
+      admin-created types such as `NET`) and notes it can be changed in Settings; existing
+      profiles without a paper are gated until they choose
+- [x] Settings target-paper card lists every Exam Library section and updates the profile
+      preference; the database accepts any normalized 2–80 character paper name
+- [x] Daily Quiz has a separate section per exam type; each loads one paper per local date
+      for that type with +1 correct / −0.25 wrong and a default 30-minute timer (15 GK + 15
+      English for legacy papers, or the 60-question four-section format when published)
 - [x] Strict Zod payload validation, immutable version conversion, standalone cache
       (schema v8) excluded from the personal Test library, and reuse of the normal exam
       engine for start/pause/resume/expiry/submit/review/history

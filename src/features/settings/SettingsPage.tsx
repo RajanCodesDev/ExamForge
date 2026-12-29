@@ -7,8 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageHeader } from '@/components/ui/feedback';
 import { Spinner } from '@/components/ui/spinner';
-import type { TargetPaper } from '@/domain/auth';
+import { targetPapers, type TargetPaper } from '@/domain/auth';
 import { errorMessage } from '@/domain/errors';
+import { useAsync } from '@/hooks/useAsync';
 import { detectRuntime } from '@/platform/runtime';
 import { useThemeStore, type ThemeMode } from '@/stores/theme';
 import { useAuthStore, useCurrentUser } from '@/stores/auth';
@@ -24,13 +25,23 @@ const themeOptions: { value: ThemeMode; label: string; description: string; icon
 
 export function SettingsPage() {
   const user = useCurrentUser();
-  const { auth } = useServices();
+  const { auth, testLibrary } = useServices();
   const updateUser = useAuthStore((state) => state.updateUser);
   const mode = useThemeStore((state) => state.mode);
   const setMode = useThemeStore((state) => state.setMode);
   const [paper, setPaper] = useState<TargetPaper | null>(user.targetPaper);
   const [savingPaper, setSavingPaper] = useState(false);
   const [paperError, setPaperError] = useState<string | null>(null);
+  const sections = useAsync(() => testLibrary.examSections(), []);
+  const loadingPapers = sections.state.status === 'loading';
+  const sectionTitles =
+    sections.state.status === 'success' ? sections.state.data.map((section) => section.title) : [];
+  const paperOptions = [
+    ...sectionTitles,
+    ...targetPapers,
+    ...(user.targetPaper ? [user.targetPaper] : []),
+    ...(paper ? [paper] : []),
+  ];
 
   async function savePaper() {
     if (!paper) return;
@@ -68,15 +79,23 @@ export function SettingsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <PaperChoiceGroup
-            name="settings-target-paper"
-            value={paper}
-            onChange={(value) => {
-              setPaper(value);
-              setPaperError(null);
-            }}
-            disabled={savingPaper}
-          />
+          {loadingPapers ? (
+            <div className="flex items-center gap-2 rounded-lg border p-4 text-sm text-muted-foreground">
+              <Spinner />
+              Loading exam papers…
+            </div>
+          ) : (
+            <PaperChoiceGroup
+              name="settings-target-paper"
+              value={paper}
+              onChange={(value) => {
+                setPaper(value);
+                setPaperError(null);
+              }}
+              papers={paperOptions}
+              disabled={savingPaper}
+            />
+          )}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span>Current paper:</span>
@@ -87,7 +106,7 @@ export function SettingsPage() {
             <Button
               type="button"
               onClick={() => void savePaper()}
-              disabled={savingPaper || !paper || paper === user.targetPaper}
+              disabled={savingPaper || loadingPapers || !paper || paper === user.targetPaper}
             >
               {savingPaper ? <Spinner /> : <Check />}
               Save paper
