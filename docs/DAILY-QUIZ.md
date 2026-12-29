@@ -56,6 +56,9 @@ The project files are:
 - [`supabase/migrations/20261231_exam_type_targets.sql`](../supabase/migrations/20261231_exam_type_targets.sql)
   — lets `profiles.target_paper` store any exam library type (for example `NET` or
   `NET English`) and keeps exam library names aligned with Daily Quiz paper names.
+- [`supabase/migrations/20261232_admin_delete_exam_section.sql`](../supabase/migrations/20261232_admin_delete_exam_section.sql)
+  — lets an admin delete an exam library category and clean its catalog entries, test
+  labels, and student target-paper selections.
 - [`supabase/functions/upload-daily-quiz/index.ts`](../supabase/functions/upload-daily-quiz/index.ts)
   — upload endpoint (Deno Edge Function).
 - [`supabase/functions/upload-daily-quiz/validation.ts`](../supabase/functions/upload-daily-quiz/validation.ts)

@@ -14,6 +14,7 @@ import type {
   AttemptWithContext,
   CatalogTestDetail,
   CatalogTestSummary,
+  DeleteExamSectionResult,
   ExamSection,
   ResumedAttempt,
   StoredUser,
@@ -246,6 +247,7 @@ export interface AdminRepository {
     actorId: string,
     input: { title: string; id?: string | null; sortOrder?: number | null },
   ): Promise<ExamSection>;
+  deleteExamSection(actorId: string, examSectionId: string): Promise<DeleteExamSectionResult>;
   listTests(
     actorId: string,
     query?: { search?: string; limit?: number; offset?: number },

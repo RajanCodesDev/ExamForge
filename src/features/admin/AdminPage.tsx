@@ -36,7 +36,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import type { AdminProfileSummary, UserRole } from '@/domain/entities';
+import type { AdminProfileSummary, ExamSection, UserRole } from '@/domain/entities';
 import { errorMessage } from '@/domain/errors';
 import { useAsync } from '@/hooks/useAsync';
 import { formatDate } from '@/lib/format';
@@ -60,6 +60,8 @@ export function AdminPage() {
   const [newLibraryTitle, setNewLibraryTitle] = useState('');
   const [newLibraryCode, setNewLibraryCode] = useState('');
   const [creatingLibrary, setCreatingLibrary] = useState(false);
+  const [deleteSectionTarget, setDeleteSectionTarget] = useState<ExamSection | null>(null);
+  const [deletingSection, setDeletingSection] = useState(false);
   const [publishSearch, setPublishSearch] = useState('');
   const [selectedPublishIds, setSelectedPublishIds] = useState<Set<string>>(new Set());
   const [publishSectionId, setPublishSectionId] = useState('');
@@ -119,6 +121,22 @@ export function AdminPage() {
       toast.error(errorMessage(error));
     } finally {
       setCreatingLibrary(false);
+    }
+  }
+
+  async function confirmDeleteExamLibrary() {
+    if (!deleteSectionTarget) return;
+    setDeletingSection(true);
+    try {
+      const result = await admin.deleteExamSection(user.id, deleteSectionTarget.id);
+      toast.success(`Deleted exam library "${result.title}".`);
+      if (publishSectionId === deleteSectionTarget.id) setPublishSectionId('');
+      setDeleteSectionTarget(null);
+      catalog.reload();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setDeletingSection(false);
     }
   }
 
@@ -390,8 +408,8 @@ export function AdminPage() {
             Exam libraries
           </CardTitle>
           <CardDescription>
-            Create a new exam library section. It will appear in the Test library exam filter and
-            can hold published tests.
+            Create or delete exam library categories. Sections appear in onboarding, Settings,
+            Daily Quiz, and the Test library exam filter.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -424,14 +442,34 @@ export function AdminPage() {
             </Button>
           </form>
           {catalog.state.status === 'success' ? (
-            <div className="flex flex-wrap gap-2">
-              {catalog.state.data.sections.map((section) => (
-                <Badge key={section.id} variant="secondary">
-                  {section.title}
-                  <span className="ml-1 font-normal opacity-70">{section.id}</span>
-                </Badge>
-              ))}
-            </div>
+            catalog.state.data.sections.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {catalog.state.data.sections.map((section) => (
+                  <div
+                    key={section.id}
+                    className="flex items-center gap-1 rounded-full border bg-secondary/60 py-1 pl-3 pr-1 text-xs"
+                  >
+                    <span className="font-medium">{section.title}</span>
+                    <span className="font-normal text-muted-foreground">{section.id}</span>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="size-6 rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      aria-label={`Delete exam library ${section.title}`}
+                      title={`Delete ${section.title}`}
+                      onClick={() => setDeleteSectionTarget(section)}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No exam libraries yet. Create one above.
+              </p>
+            )
           ) : null}
         </CardContent>
       </Card>
@@ -629,6 +667,39 @@ export function AdminPage() {
             >
               {changing ? <Spinner /> : null}
               {target?.nextRole === 'admin' ? 'Promote' : 'Demote'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={deleteSectionTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !deletingSection) setDeleteSectionTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete exam library?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteSectionTarget?.title ?? 'This category'} will be removed from onboarding,
+              Settings, Daily Quiz, and the Exam Library. Tests published under it will be removed
+              from the global Exam Library, personal tests assigned to it lose their exam label,
+              and students targeting it will be asked to choose another paper.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingSection}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmDeleteExamLibrary();
+              }}
+              disabled={deletingSection}
+            >
+              {deletingSection ? <Spinner /> : null}
+              Delete library
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

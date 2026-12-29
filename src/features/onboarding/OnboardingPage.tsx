@@ -35,10 +35,7 @@ export function OnboardingPage() {
   const loadingPapers = sections.state.status === 'loading';
   const sectionTitles =
     sections.state.status === 'success' ? sections.state.data.map((section) => section.title) : [];
-  const paperOptions =
-    sectionTitles.length > 0
-      ? [...sectionTitles, ...targetPapers]
-      : [...targetPapers];
+  const paperOptions = sectionTitles.length > 0 ? sectionTitles : [...targetPapers];
 
   const state = location.state as { from?: unknown } | null;
   const destination =

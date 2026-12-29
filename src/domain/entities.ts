@@ -151,6 +151,15 @@ export interface ExamSection {
   sortOrder: number;
 }
 
+export interface DeleteExamSectionResult {
+  deleted: boolean;
+  examSectionId: string;
+  title: string;
+  removedCatalogEntries: number;
+  clearedTargets: number;
+  clearedTests: number;
+}
+
 /** A published entry in the global Exam Library, separate from personal imports. */
 export interface CatalogTestSummary {
   entryId: string;

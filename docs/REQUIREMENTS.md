@@ -188,6 +188,8 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
       profiles without a paper are gated until they choose
 - [x] Settings target-paper card lists every Exam Library section and updates the profile
       preference; the database accepts any normalized 2–80 character paper name
+- [x] Admins can delete an Exam Library category; it is removed from onboarding, Settings,
+      and Daily Quiz sections, and dependent catalog entries/labels/target papers are cleaned
 - [x] Daily Quiz has a separate section per exam type; each loads one paper per local date
       for that type with +1 correct / −0.25 wrong and a default 30-minute timer (15 GK + 15
       English for legacy papers, or the 60-question four-section format when published)

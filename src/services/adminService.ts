@@ -5,6 +5,7 @@ import type {
   AdminProfileQuery,
   AdminProfileSummary,
   AdminTestPage,
+  DeleteExamSectionResult,
   ExamSection,
   UserRole,
 } from '@/domain/entities';
@@ -37,6 +38,10 @@ export class AdminService {
     input: { title: string; id?: string | null; sortOrder?: number | null },
   ): Promise<ExamSection> {
     return this.admin.createExamSection(actorId, input);
+  }
+
+  async deleteExamSection(actorId: string, examSectionId: string): Promise<DeleteExamSectionResult> {
+    return this.admin.deleteExamSection(actorId, examSectionId);
   }
 
   async listTests(

@@ -37,8 +37,7 @@ export function SettingsPage() {
   const sectionTitles =
     sections.state.status === 'success' ? sections.state.data.map((section) => section.title) : [];
   const paperOptions = [
-    ...sectionTitles,
-    ...targetPapers,
+    ...(sectionTitles.length > 0 ? sectionTitles : [...targetPapers]),
     ...(user.targetPaper ? [user.targetPaper] : []),
     ...(paper ? [paper] : []),
   ];

@@ -6,6 +6,7 @@ import type {
   AdminProfileSummary,
   AdminTestPage,
   AdminTestSummary,
+  DeleteExamSectionResult,
   ExamSection,
   UserRole,
 } from '@/domain/entities';
@@ -129,6 +130,24 @@ export class SupabaseAdminRepository implements AdminRepository {
       p_sort_order: input.sortOrder ?? null,
     });
     return mapExamSection(row);
+  }
+
+  async deleteExamSection(
+    actorId: string,
+    examSectionId: string,
+  ): Promise<DeleteExamSectionResult> {
+    const row = await this.rpc.rpc<Record<string, unknown>>('app_admin_delete_exam_section', {
+      p_actor_id: actorId,
+      p_exam_section_id: examSectionId,
+    });
+    return {
+      deleted: toBoolean(row.deleted),
+      examSectionId: String(row.examSectionId ?? examSectionId),
+      title: String(row.title ?? ''),
+      removedCatalogEntries: toNumber(row.removedCatalogEntries),
+      clearedTargets: toNumber(row.clearedTargets),
+      clearedTests: toNumber(row.clearedTests),
+    };
   }
 
   async listTests(

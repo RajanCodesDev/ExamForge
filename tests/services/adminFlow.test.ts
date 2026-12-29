@@ -149,6 +149,49 @@ describe('admin accounts', () => {
     await driver.close();
   });
 
+  it('deletes an exam library and cleans catalog entries, test labels, and target papers', async () => {
+    const { driver, services, alice, bob } = await setup();
+    const general = await services.testLibrary.import(readSampleText('general'), alice.id);
+    await services.testLibrary.setExam(alice.id, general.testId, 'NET English');
+    await services.admin.publishCatalogEntry(alice.id, {
+      testId: general.testId,
+      examSectionId: 'NET English',
+    });
+    await services.auth.setTargetPaper(bob.id, 'NET English');
+    expect(await services.testLibrary.listExamLibrary('NET English')).toHaveLength(1);
+
+    await expect(services.admin.deleteExamSection(bob.id, 'NET English')).rejects.toThrow(
+      /admin access required/i,
+    );
+
+    const removed = await services.admin.deleteExamSection(alice.id, 'NET English');
+    expect(removed).toMatchObject({
+      deleted: true,
+      examSectionId: 'NET English',
+      title: 'NET English',
+      removedCatalogEntries: 1,
+      clearedTargets: 1,
+      clearedTests: 1,
+    });
+
+    const sections = await services.testLibrary.examSections();
+    expect(sections.map((section) => section.id)).toEqual(['ASRB Prelims', 'ASRB Mains']);
+    expect(await services.testLibrary.listExamLibrary('NET English')).toEqual([]);
+    expect((await services.testLibrary.detail(alice.id, general.testId))?.exam).toBeNull();
+    expect((await services.auth.getUser(bob.id))?.targetPaper).toBeNull();
+    await expect(services.admin.deleteExamSection(alice.id, 'NET English')).rejects.toThrow(
+      /not found/i,
+    );
+
+    const audit = await driver.query<{ count: number }>(
+      `select count(*)::int as count from public.admin_audit_log
+        where action = 'delete_exam_section'`,
+    );
+    expect(audit.rows[0]?.count).toBe(1);
+
+    await driver.close();
+  });
+
   it('makes the first promoted admin primary when none exists', async () => {
     const driver = await createMemoryDriver();
     const services = await createAppServices(driver);
