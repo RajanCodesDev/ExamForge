@@ -251,9 +251,9 @@ describe('daily quiz loading and caching', () => {
     // versions count not checked directly
 
     const changed = structuredClone(payload);
-    changed.gk[0] = { ...changed.gk[0]!, prompt: 'A replacement GK question for the retry?' };
-    changed.english[0] = {
-      ...changed.english[0]!,
+    changed.gk![0] = { ...changed.gk![0]!, prompt: 'A replacement GK question for the retry?' };
+    changed.english![0] = {
+      ...changed.english![0]!,
       prompt: 'A replacement English question for the retry?',
     };
     remote.put(remoteRecord(changed, 2, '2026-12-22T06:00:00.000Z'));
@@ -371,7 +371,7 @@ describe('daily quiz loading and caching', () => {
     });
 
     const invalidPayload = structuredClone(payload);
-    invalidPayload.gk = invalidPayload.gk.slice(0, 14);
+    invalidPayload.gk = [];
     remote.put(remoteRecord(invalidPayload));
     const invalid = await services.dailyQuiz.loadForUser(user.id, { date: payload.date });
     expect(invalid.status).toBe('unavailable');
@@ -584,6 +584,41 @@ describe('daily quiz archive and paper sections', () => {
     const submitted = await services.exam.submit(user.id, started.attemptId, 'manual');
     expect(submitted.maxScore).toBe(60);
     expect(submitted.unansweredCount).toBe(60);
+    await driver.close();
+  });
+
+  it('loads, materializes, and runs a variable-length English-only paper', async () => {
+    const remote = new FakeDailyQuizRemote();
+    const { driver, services, user } = await setup(remote);
+    const payload = loadSamplePayload();
+    payload.paper = 'NET';
+    delete payload.title;
+    delete payload.gk;
+    payload.english = payload.english?.slice(0, 7);
+    payload.durationSeconds = 600;
+    remote.put(remoteRecord(payload));
+
+    const loaded = await services.dailyQuiz.loadForUser(user.id, {
+      date: payload.date,
+      paper: 'NET',
+    });
+    expect(loaded.status).toBe('ready');
+    if (loaded.status !== 'ready') return;
+    expect(loaded.quiz).toMatchObject({
+      paper: 'NET',
+      totalQuestions: 7,
+      totalMarks: 7,
+      durationSeconds: 600,
+    });
+    expect(loaded.quiz.sections.map((section) => section.title)).toEqual(['English']);
+    expect(loaded.quiz.sections[0]?.questionCount).toBe(7);
+
+    const started = await services.exam.startOrResume(user.id, loaded.quiz.testId);
+    const opened = await services.exam.getAttempt(user.id, started.attemptId);
+    expect(opened.questions).toHaveLength(7);
+    const submitted = await services.exam.submit(user.id, started.attemptId, 'manual');
+    expect(submitted.maxScore).toBe(7);
+    expect(submitted.unansweredCount).toBe(7);
     await driver.close();
   });
 });

@@ -59,7 +59,7 @@ describe('daily quiz payload validation', () => {
     expect(result.value.schemaVersion).toBe('1.0');
     expect(result.value.gk).toHaveLength(15);
     expect(result.value.english).toHaveLength(15);
-    expect(result.value.gk.every((item) => item.options.length === 4)).toBe(true);
+    expect(result.value.gk?.every((item) => item.options.length === 4)).toBe(true);
   });
 
   it('accepts any normalized paper name and rejects invalid papers', () => {
@@ -93,20 +93,72 @@ describe('daily quiz payload validation', () => {
     }
   });
 
-  it('requires exactly 15 questions in each section and rejects unknown keys', () => {
+  it('accepts variable question counts and optional sections, and rejects empty or oversized papers', () => {
     const payload = validPayload();
-    const shortGk = validateDailyQuizPayload({ ...payload, gk: payload.gk.slice(0, 14) });
-    expect(shortGk.ok).toBe(false);
-    if (!shortGk.ok) {
-      expect(shortGk.errors[0]?.path).toBe('gk');
-      expect(shortGk.errors[0]?.message).toMatch(/15/);
+    const variable = validateDailyQuizPayload({
+      ...payload,
+      gk: payload.gk!.slice(0, 5),
+      english: payload.english!.slice(0, 7),
+      generalAgriculture: sectionQuestions('General Agriculture').slice(0, 3),
+    });
+    expect(variable.ok).toBe(true);
+    if (variable.ok) {
+      expect(variable.value.gk).toHaveLength(5);
+      expect(variable.value.english).toHaveLength(7);
+      expect(variable.value.generalAgriculture).toHaveLength(3);
+      expect(variable.value.quantitativeAptitude).toBeUndefined();
     }
 
-    const longEnglish = validateDailyQuizPayload({
-      ...payload,
-      english: [...payload.english, question('extra', 15)],
+    const englishOnly = validateDailyQuizPayload({
+      schemaVersion: payload.schemaVersion,
+      date: payload.date,
+      paper: 'NET',
+      durationSeconds: 600,
+      english: payload.english!.slice(0, 4),
     });
-    expect(longEnglish.ok).toBe(false);
+    expect(englishOnly.ok).toBe(true);
+    if (englishOnly.ok) {
+      expect(englishOnly.value.english).toHaveLength(4);
+      expect(englishOnly.value.gk).toBeUndefined();
+    }
+
+    const noSections = validateDailyQuizPayload({
+      schemaVersion: payload.schemaVersion,
+      date: payload.date,
+      paper: payload.paper,
+    });
+    expect(noSections.ok).toBe(false);
+    if (!noSections.ok) {
+      expect(noSections.errors[0]?.path).toBe('(root)');
+      expect(noSections.errors[0]?.message).toMatch(/at least one/i);
+    }
+
+    const emptyGk = validateDailyQuizPayload({ ...payload, gk: [] });
+    expect(emptyGk.ok).toBe(false);
+    if (!emptyGk.ok) {
+      expect(emptyGk.errors[0]?.path).toBe('gk');
+    }
+
+    const oversizedSection = validateDailyQuizPayload({
+      ...payload,
+      gk: Array.from({ length: 101 }, (_, index) => question('gk-overflow', index)),
+    });
+    expect(oversizedSection.ok).toBe(false);
+    if (!oversizedSection.ok) {
+      expect(oversizedSection.errors[0]?.path).toBe('gk');
+      expect(oversizedSection.errors[0]?.message).toMatch(/at most 100/);
+    }
+
+    const oversizedTotal = validateDailyQuizPayload({
+      ...payload,
+      gk: Array.from({ length: 100 }, (_, index) => question('gk-total', index)),
+      english: Array.from({ length: 100 }, (_, index) => question('eng-total', index)),
+      generalAgriculture: [question('ga-total', 0)],
+    });
+    expect(oversizedTotal.ok).toBe(false);
+    if (!oversizedTotal.ok) {
+      expect(oversizedTotal.errors.some((error) => error.path === '(root)')).toBe(true);
+    }
 
     const extraKey = validateDailyQuizPayload({ ...payload, unexpected: true });
     expect(extraKey.ok).toBe(false);
@@ -116,16 +168,16 @@ describe('daily quiz payload validation', () => {
 
     const badQuestionKey = validateDailyQuizPayload({
       ...payload,
-      gk: [{ ...payload.gk[0], answer: 'B' }, ...payload.gk.slice(1)],
+      gk: [{ ...payload.gk![0]!, answer: 'B' }, ...payload.gk!.slice(1)],
     });
     expect(badQuestionKey.ok).toBe(false);
   });
 
   it('rejects duplicate prompts across sections and duplicate options within a question', () => {
     const payload = validPayload();
-    payload.gk[0] = { ...payload.gk[0]!, prompt: '  Which   planet is known as the Red Planet? ' };
-    payload.english[0] = {
-      ...payload.english[0]!,
+    payload.gk![0] = { ...payload.gk![0]!, prompt: '  Which   planet is known as the Red Planet? ' };
+    payload.english![0] = {
+      ...payload.english![0]!,
       prompt: 'which planet is known as the red planet?',
     };
     const duplicatePrompt = validateDailyQuizPayload(payload);
@@ -137,8 +189,8 @@ describe('daily quiz payload validation', () => {
     }
 
     const duplicateOptions = validPayload();
-    duplicateOptions.english[0] = {
-      ...duplicateOptions.english[0]!,
+    duplicateOptions.english![0] = {
+      ...duplicateOptions.english![0]!,
       options: ['Alpha', 'alpha', 'Gamma', 'Delta'],
     };
     const optionsResult = validateDailyQuizPayload(duplicateOptions);
@@ -151,15 +203,15 @@ describe('daily quiz payload validation', () => {
   it('validates option counts, correctOptionIndex, duration bounds, and title length', () => {
     const base = validPayload();
     const threeOptions = structuredClone(base);
-    threeOptions.gk[0] = {
-      ...threeOptions.gk[0]!,
+    threeOptions.gk![0] = {
+      ...threeOptions.gk![0]!,
       options: ['One', 'Two', 'Three'],
     };
     expect(validateDailyQuizPayload(threeOptions).ok).toBe(false);
 
     for (const index of [-1, 4, 1.5]) {
       const badIndex = structuredClone(base);
-      badIndex.gk[0] = { ...badIndex.gk[0]!, correctOptionIndex: index };
+      badIndex.gk![0] = { ...badIndex.gk![0]!, correctOptionIndex: index };
       expect(validateDailyQuizPayload(badIndex).ok, `index ${index}`).toBe(false);
     }
 
@@ -188,18 +240,18 @@ describe('daily quiz payload validation', () => {
     expect(result.value.quantitativeAptitude).toHaveLength(15);
     expect(result.value.generalAgriculture?.[0]?.difficulty).toBe('easy');
 
-    const shortSection = structuredClone(payload);
-    shortSection.quantitativeAptitude = shortSection.quantitativeAptitude?.slice(0, 14);
-    const shortResult = validateDailyQuizPayload(shortSection);
-    expect(shortResult.ok).toBe(false);
-    if (!shortResult.ok) {
-      expect(shortResult.errors[0]?.path).toContain('quantitativeAptitude');
+    const variableSection = structuredClone(payload);
+    variableSection.quantitativeAptitude = variableSection.quantitativeAptitude?.slice(0, 14);
+    const variableResult = validateDailyQuizPayload(variableSection);
+    expect(variableResult.ok).toBe(true);
+    if (variableResult.ok) {
+      expect(variableResult.value.quantitativeAptitude).toHaveLength(14);
     }
 
     const duplicate = structuredClone(payload);
     duplicate.generalAgriculture![0] = {
       ...duplicate.generalAgriculture![0]!,
-      prompt: duplicate.gk[0]!.prompt,
+      prompt: duplicate.gk![0]!.prompt,
     };
     const duplicateResult = validateDailyQuizPayload(duplicate);
     expect(duplicateResult.ok).toBe(false);
@@ -246,7 +298,7 @@ describe('daily quiz to test definition conversion', () => {
     expect(choiceQuestions.every((item) => item.options.length === 4)).toBe(true);
 
     const first = questions[0];
-    const source = payload.gk[0]!;
+    const source = payload.gk![0]!;
     expect(first?.type).toBe('single_choice');
     if (first?.type === 'single_choice') {
       expect(first.correctOptionId).toBe(['a', 'b', 'c', 'd'][source.correctOptionIndex]);
@@ -260,7 +312,7 @@ describe('daily quiz to test definition conversion', () => {
     delete payload.title;
     delete payload.durationSeconds;
     payload.paper = 'ASRB Mains';
-    payload.gk[0] = { ...payload.gk[0]!, difficulty: undefined, topic: undefined };
+    payload.gk![0] = { ...payload.gk![0]!, difficulty: undefined, topic: undefined };
     const definition = dailyQuizToTestDefinition(payload, { version: 3 });
 
     expect(definition.id).toBe('daily-quiz-2026-12-22-asrb-mains');

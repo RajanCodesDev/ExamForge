@@ -54,14 +54,14 @@ const SECTION_META: ReadonlyArray<{
     id: 'general-knowledge',
     title: 'General Knowledge',
     idPrefix: 'gk',
-    description: (count) => `${count} ASRB-focused General Knowledge questions.`,
+    description: (count) => `${count} General Knowledge questions.`,
   },
   {
     key: 'english',
     id: 'english',
     title: 'English',
     idPrefix: 'eng',
-    description: (count) => `${count} ASRB-focused General English questions.`,
+    description: (count) => `${count} English questions.`,
   },
   {
     key: 'generalAgriculture',
@@ -82,9 +82,10 @@ const SECTION_META: ReadonlyArray<{
 /**
  * Converts a validated daily quiz payload into the app's normal test definition so the
  * existing immutable versions, exam engine, scoring, and review screens work unchanged.
- * Supports both the legacy 30-question (GK + English) and the 60-question format with
- * General Agriculture and Quantitative Aptitude sections. Every question is a
- * single-choice MCQ worth +1 with a 0.25 wrong-answer penalty.
+ * Supports any combination of the four sections with variable question counts (for
+ * example legacy 15 GK + 15 English, four 15-question sections, or an English-only
+ * paper). Every question is a single-choice MCQ worth +1 with a 0.25 wrong-answer
+ * penalty.
  */
 export function dailyQuizToTestDefinition(
   payload: DailyQuizPayload,

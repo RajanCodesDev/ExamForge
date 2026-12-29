@@ -228,9 +228,9 @@ export function HelpPage() {
                   <CalendarDays className="size-4" /> Daily Quiz and target paper
                 </CardTitle>
                 <CardDescription>
-                  A fresh paper per day: General Knowledge and English (plus General
-                  Agriculture and Quantitative Aptitude on new-format papers), with +1 correct
-                  and -0.25 wrong.
+                  A fresh paper per day for each exam type, with variable question counts across
+                  General Knowledge, English, General Agriculture, and Quantitative Aptitude.
+                  +1 correct and -0.25 wrong.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 text-sm text-muted-foreground">
@@ -242,11 +242,11 @@ export function HelpPage() {
                   → Target paper</strong>.
                 </p>
                 <p>
-                  The <strong className="text-foreground">Daily Quiz</strong> tab loads today&apos;s
-                  published paper for your selected target paper. Each quiz has two sections,
-                  General Knowledge and English, with 15 single-choice questions each and a
-                  30-minute default timer. Start, pause, resume, expiry submission, results,
-                  review, and history work like any other paper.
+                  The <strong className="text-foreground">Daily Quiz</strong> tab has a section
+                  for each exam type and loads today&apos;s published paper for the selected
+                  paper. Question counts vary by paper across General Knowledge, English, General
+                  Agriculture, and Quantitative Aptitude sections. Start, pause, resume, expiry
+                  submission, results, review, and history work like any other paper.
                 </p>
                 <p>
                   Daily Quiz papers are downloaded from the cloud and cached on this device so

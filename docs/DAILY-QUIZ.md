@@ -1,12 +1,14 @@
 # Daily Quiz: upload API, JSON format, and generator prompt
 
 Daily Quiz gives each profile a fresh paper every day with **+1 for a correct answer**
-and **−0.25 for a wrong answer**. Legacy papers use **15 General Knowledge + 15
-English single-choice MCQs** (30 marks). New-format papers add two optional 15-question
-sections — **General Agriculture** and **Quantitative Aptitude** — for **60 questions
-and 60 marks**. Papers are generated outside the app by a scheduled chatbot/automation
-that keeps memory of previously asked questions, and are uploaded through the
-token-protected Supabase Edge Function documented below.
+and **−0.25 for a wrong answer**. The number of questions is flexible: a paper can use
+any combination of the four sections (**General Knowledge**, **English**, **General
+Agriculture**, **Quantitative Aptitude**) with **1–100 questions per section** and up to
+**200 questions total**. Legacy 15 GK + 15 English (30-question) and four-section
+60-question papers are just common examples. Total marks equal the total number of
+questions. Papers are generated outside the app by a scheduled chatbot/automation that
+keeps memory of previously asked questions, and are uploaded through the token-protected
+Supabase Edge Function documented below.
 
 ## How the app uses a Daily Quiz
 
@@ -153,10 +155,10 @@ is created locally on retries either.
 
 ## JSON payload format
 
-Every object is strict: unknown keys are rejected. `gk` and `english` must contain
-exactly 15 questions each; the optional `generalAgriculture` and
-`quantitativeAptitude` sections, when present, must also contain exactly 15 questions
-each. Together all four sections form the 60-question / 60-mark paper.
+Every object is strict: unknown keys are rejected. All four section keys are optional,
+but at least one section with **1–100** questions is required and the whole paper cannot
+exceed **200 questions**. For example, a 5-question English-only paper, a 10 GK + 15
+English paper, or a 60-question four-section paper are all valid.
 
 ```json
 {
@@ -188,8 +190,9 @@ each. Together all four sections form the 60-question / 60-mark paper.
 }
 ```
 
-The abbreviated snippet above is illustrative; the real request needs **15 `gk` items
-and 15 `english` items**. See the shipped sample for the complete shape.
+The abbreviated snippet above is illustrative; include only the sections you want and
+give each included section 1–100 unique questions. See the shipped sample for a complete
+30-question shape.
 
 ### Top-level fields
 
@@ -199,17 +202,17 @@ and 15 `english` items**. See the shipped sample for the complete shape.
 | `date` | string | `YYYY-MM-DD`, a real Gregorian calendar date. Use the quiz's local date. |
 | `paper` | string | Any paper name from 2 to 80 characters, such as `"ASRB Prelims"`, `"ASRB Mains"`, or `"SSC CGL"`. Whitespace is trimmed/collapsed and control characters are rejected. The paper name automatically becomes its Daily Quiz section. |
 | `title` | string (optional) | 2–200 characters. Defaults to `<paper> Daily Quiz - <date>`. |
-| `durationSeconds` | integer (optional) | 300–7200; defaults to `1800` (30 minutes). `2160` (36 minutes) is valid for 60-question papers. |
-| `gk` | array | Exactly 15 question objects. |
-| `english` | array | Exactly 15 question objects. |
-| `generalAgriculture` | array (optional) | Exactly 15 question objects. |
-| `quantitativeAptitude` | array (optional) | Exactly 15 question objects. |
+| `durationSeconds` | integer (optional) | 300–7200; defaults to `1800` (30 minutes). Set a longer duration when desired (for example `2160` for a 60-question paper). |
+| `gk` | array (optional) | 1–100 question objects. |
+| `english` | array (optional) | 1–100 question objects. |
+| `generalAgriculture` | array (optional) | 1–100 question objects. |
+| `quantitativeAptitude` | array (optional) | 1–100 question objects. |
 
 ### Question fields
 
 | Field | Type | Rules |
 |---|---|---|
-| `prompt` | string | 1–5000 characters; must be unique across every question in the paper (all 30 or 60 questions) after trimming, lowercasing, and collapsing whitespace. |
+| `prompt` | string | 1–5000 characters; must be unique across every question in the paper after trimming, lowercasing, and collapsing whitespace. |
 | `options` | string[] | Exactly 4 non-empty options (each 1–1000 chars), unique within the question (case-insensitive). |
 | `correctOptionIndex` | integer | `0`, `1`, `2`, or `3` matching the option array position. |
 | `explanation` | string (optional) | 1–5000 characters. Shown in result review. |
@@ -219,8 +222,8 @@ and 15 `english` items**. See the shipped sample for the complete shape.
 The app converts each question to a single-choice MCQ with `marks: 1` and
 `negativeMarks: 0.25`. Sections are titled **General Knowledge**, **English**,
 **General Agriculture**, and **Quantitative Aptitude** when present. Prompt uniqueness
-is checked across every provided section, so the 60-question paper must have 60 unique
-prompts.
+is checked across every provided section. Total questions and total marks are computed
+from the uploaded payload, so variable-length papers work without code changes.
 
 ## ASRB source briefs used for generation
 
@@ -231,17 +234,17 @@ prompts.
   History, Culture, Geography, Economic Science, General Policy, and Scientific Research.
 - **Official pattern:** 25 objective MCQs · 25 marks · +1 per correct answer / −0.25 per
   wrong answer · available in English and Hindi.
-- **Daily Quiz use:** 15 of the 30 Daily Quiz questions are GK, written in clear English
-  for the app's single-prompt schema. Avoid questions whose answer depends on a
-  language-specific wordplay or translation nuance.
+- **Daily Quiz use:** GK questions are written in clear English for the app's
+  single-prompt schema. Avoid questions whose answer depends on a language-specific
+  wordplay or translation nuance.
 
 ### ASRB Prelims — General English
 
 - **Scope:** Correct English understanding, basic comprehension, and writing ability.
 - **Official pattern:** 25 objective MCQs · 25 marks · +1 per correct answer / −0.25 per
   wrong answer · English only.
-- **Daily Quiz use:** 15 of the 30 Daily Quiz questions are English: vocabulary,
-  grammar, spelling, idioms, sentence correction, and short reading comprehension.
+- **Daily Quiz use:** English questions cover vocabulary, grammar, spelling, idioms,
+  sentence correction, and short reading comprehension.
 
 ## Chatbot system prompt (Gemini scheduler or any automation)
 
@@ -274,11 +277,11 @@ OUTPUT SCHEMA (strict — unknown keys are rejected)
   "date": "{{DATE}}",
   "paper": "{{PAPER}}",
   "title": "<PAPER> Daily Quiz - <human-readable date>",
-  "durationSeconds": 2160,
-  "gk": [ exactly 15 question objects ],
-  "english": [ exactly 15 question objects ],
-  "generalAgriculture": [ exactly 15 question objects ],
-  "quantitativeAptitude": [ exactly 15 question objects ]
+  "durationSeconds": 1800,
+  "gk": [ question objects, optional ],
+  "english": [ question objects, optional ],
+  "generalAgriculture": [ question objects, optional ],
+  "quantitativeAptitude": [ question objects, optional ]
 }
 Each question object must be:
 {
@@ -291,25 +294,25 @@ Each question object must be:
 }
 
 HARD VALIDATION RULES
-1. "gk" and "english" must each contain exactly 15 questions. When included, "generalAgriculture" and "quantitativeAptitude" must also each contain exactly 15 questions (60 total for the four-section paper).
+1. Include any combination of the four section keys. Each included section must contain 1–100 questions, at least one section is required, and the total must not exceed 200 questions. Unless the automation specifies exact counts, default to 15 questions per included section (30 for GK + English, 60 when all four sections are used).
 2. Every question must have exactly 4 distinct, non-empty options. correctOptionIndex must be an integer 0–3 and must point to the single correct option.
 3. Prompts must all be unique across every section, even after ignoring case and extra spaces. NEVER repeat, paraphrase, or reuse any question from PREVIOUSLY ASKED QUESTIONS below — treat that list as permanently banned.
-4. Use only the allowed keys. Every prompt, explanation, topic, and option must be a non-empty string. Keep explanations under 300 characters, topics under 80 characters, and prompts under 500 characters.
+4. Use only the allowed keys. Every prompt, explanation, topic, and option must be a non-empty string. Keep explanations under 300 characters, topics under 80 characters, and prompts under 500 characters. Each included section must have 1–100 questions and the total must not exceed 200.
 5. Do not use markdown, LaTeX delimiters, HTML, or numbering inside option text.
 6. Verify every fact, calculation, and grammar answer before finalising. Only one answer must be defensible under standard exam conventions. Do not write "all of the above" or "none of the above".
 7. Use current affairs only up to your reliable knowledge for {{DATE}}; prefer stable, verifiable facts when recent events are uncertain.
 
 ASRB PRELIMS — GENERAL KNOWLEDGE BRIEF
 General awareness of environment and society; current events; everyday observation and experience in a scientific aspect; India and neighbouring countries — History, Culture, Geography, Economic Science, General Policy, and Scientific Research.
-Official ASRB Prelims pattern for reference: 25 objective MCQs · 25 marks · +1 per correct answer, −0.25 per wrong answer; the official paper is bilingual (English and Hindi). In this app's Daily Quiz schema, write the 15 GK questions in clear English and avoid translation-dependent wordplay.
+Official ASRB Prelims pattern for reference: 25 objective MCQs · 25 marks · +1 per correct answer, −0.25 per wrong answer; the official paper is bilingual (English and Hindi). In this app's Daily Quiz schema, write the GK questions in clear English and avoid translation-dependent wordplay.
 
 ASRB PRELIMS — GENERAL ENGLISH BRIEF
 Correct English understanding, basic comprehension, and writing ability.
 Official ASRB Prelims pattern for reference: 25 objective MCQs · 25 marks · +1 per correct answer, −0.25 per wrong answer; English only.
-Across the 15 English questions, mix vocabulary (synonyms, antonyms, one-word substitution, idioms), grammar and sentence correction, spelling, and at least one short comprehension-based item or sentence-completion item.
+Across the English questions, mix vocabulary (synonyms, antonyms, one-word substitution, idioms), grammar and sentence correction, spelling, and at least one short comprehension-based item or sentence-completion item.
 
 OPTIONAL FULL-PAPER SECTIONS
-Include "generalAgriculture" (15 questions on general agriculture and allied sciences) and "quantitativeAptitude" (15 numerical/quantitative questions) when producing the 60-question full paper; use "durationSeconds": 2160. Omit both keys for the legacy 30-question format.
+Include "generalAgriculture" (general agriculture and allied sciences) and "quantitativeAptitude" (numerical/quantitative) when requested; 15 questions each with "durationSeconds": 2160 is the standard full paper. Omit sections not requested by the automation.
 
 ASRB MAINS NOTE
 For PAPER = "ASRB Mains", keep the same format with a slightly deeper analytical/current-affairs emphasis appropriate for Mains preparation while staying strictly within objective single-choice MCQs.
@@ -321,8 +324,8 @@ DIFFICULTY, TRAPS, AND RANDOMISATION
 - Do not repeat the same question template or swap only a name/number from a previously asked question.
 
 DISTRIBUTION
-- GK: spread the 15 questions across geography, history/culture, polity/general policy, economy, environment/science, and current events. For ASRB Prelims, touch India and neighbouring countries where relevant.
-- English: spread the 15 questions across vocabulary, grammar/usage, spelling/idioms, and comprehension/writing-skills style MCQs.
+- GK: spread the questions across geography, history/culture, polity/general policy, economy, environment/science, and current events. For ASRB Prelims, touch India and neighbouring countries where relevant.
+- English: spread the questions across vocabulary, grammar/usage, spelling/idioms, and comprehension/writing-skills style MCQs.
 - Vary topics from the previous day and avoid clustering too many questions from one topic.
 
 PREVIOUSLY ASKED QUESTIONS (never repeat or closely paraphrase these):
@@ -339,10 +342,9 @@ If the previous-questions list is empty, generate fresh questions normally. If a
 2. Before each generation, replace `{{PREVIOUS_QUESTIONS}}` with a compact list of prior
    prompts (or the most relevant recent subset plus topic counts) and set `{{DATE}}` to
    the local calendar date in `YYYY-MM-DD` and `{{PAPER}}` to the target paper.
-3. Run the generation for `ASRB Prelims` and/or `ASRB Mains`, parse the response, and
-   verify locally that `gk` and `english` each have 15 items (and that
-   `generalAgriculture` and `quantitativeAptitude`, if present, each have 15 items)
-   before uploading.
+3. Run the generation for the target paper, parse the response, and verify locally that
+   each included section has 1–100 items, at least one section is present, and the total
+   is at most 200 items before uploading.
 4. POST the JSON to the upload endpoint shown in the prompt with the `apikey` and
    `x-upload-token` headers; substitute the real upload token only in the HTTP request.
    Only append the questions to memory after a `200`/`201` response. On `422`, send the

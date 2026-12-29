@@ -191,8 +191,9 @@ Status: `[ ]` pending · `[~]` partial · `[x]` verified · `[!]` blocked/unavai
 - [x] Admins can delete an Exam Library category; it is removed from onboarding, Settings,
       and Daily Quiz sections, and dependent catalog entries/labels/target papers are cleaned
 - [x] Daily Quiz has a separate section per exam type; each loads one paper per local date
-      for that type with +1 correct / −0.25 wrong and a default 30-minute timer (15 GK + 15
-      English for legacy papers, or the 60-question four-section format when published)
+      for that type with +1 correct / −0.25 wrong and a default 30-minute timer; sections
+      are optional with variable 1–100 questions each (max 200 total) and total marks equal
+      the number of questions
 - [x] Strict Zod payload validation, immutable version conversion, standalone cache
       (schema v8) excluded from the personal Test library, and reuse of the normal exam
       engine for start/pause/resume/expiry/submit/review/history

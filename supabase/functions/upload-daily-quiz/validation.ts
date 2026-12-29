@@ -1,7 +1,9 @@
 import { z } from 'npm:zod@4.6.7';
 
 export const DAILY_QUIZ_SCHEMA_VERSION = '1.0' as const;
-export const DAILY_QUIZ_QUESTIONS_PER_SECTION = 15;
+export const DAILY_QUIZ_MIN_QUESTIONS_PER_SECTION = 1;
+export const DAILY_QUIZ_MAX_QUESTIONS_PER_SECTION = 100;
+export const DAILY_QUIZ_MAX_TOTAL_QUESTIONS = 200;
 export const DAILY_QUIZ_MIN_DURATION_SECONDS = 300;
 export const DAILY_QUIZ_MAX_DURATION_SECONDS = 7_200;
 export const DAILY_QUIZ_SECTION_KEYS = [
@@ -88,9 +90,13 @@ export type DailyQuizQuestion = z.infer<typeof dailyQuizQuestionSchema>;
 function sectionQuestionsSchema(name: string) {
   return z
     .array(dailyQuizQuestionSchema)
-    .length(
-      DAILY_QUIZ_QUESTIONS_PER_SECTION,
-      `${name} must contain exactly ${DAILY_QUIZ_QUESTIONS_PER_SECTION} questions`,
+    .min(
+      DAILY_QUIZ_MIN_QUESTIONS_PER_SECTION,
+      `${name} must contain at least ${DAILY_QUIZ_MIN_QUESTIONS_PER_SECTION} question`,
+    )
+    .max(
+      DAILY_QUIZ_MAX_QUESTIONS_PER_SECTION,
+      `${name} must contain at most ${DAILY_QUIZ_MAX_QUESTIONS_PER_SECTION} questions`,
     );
 }
 
@@ -109,8 +115,8 @@ export const dailyQuizPayloadSchema = z
       .min(DAILY_QUIZ_MIN_DURATION_SECONDS)
       .max(DAILY_QUIZ_MAX_DURATION_SECONDS)
       .optional(),
-    gk: sectionQuestionsSchema('gk'),
-    english: sectionQuestionsSchema('english'),
+    gk: sectionQuestionsSchema('gk').optional(),
+    english: sectionQuestionsSchema('english').optional(),
     generalAgriculture: sectionQuestionsSchema('generalAgriculture').optional(),
     quantitativeAptitude: sectionQuestionsSchema('quantitativeAptitude').optional(),
   })
@@ -132,9 +138,26 @@ export const dailyQuizPayloadSchema = z
         }
       });
     };
+    let totalQuestions = 0;
     for (const path of DAILY_QUIZ_SECTION_KEYS) {
       const questions = payload[path];
-      if (questions) check(questions, path);
+      if (questions) {
+        totalQuestions += questions.length;
+        check(questions, path);
+      }
+    }
+    if (totalQuestions === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [],
+        message: 'At least one Daily Quiz section with at least one question is required',
+      });
+    } else if (totalQuestions > DAILY_QUIZ_MAX_TOTAL_QUESTIONS) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [],
+        message: `Daily Quiz cannot contain more than ${DAILY_QUIZ_MAX_TOTAL_QUESTIONS} questions`,
+      });
     }
   });
 
