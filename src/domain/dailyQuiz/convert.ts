@@ -3,6 +3,7 @@ import {
   DAILY_QUIZ_MARKS_PER_QUESTION,
   DAILY_QUIZ_NEGATIVE_MARKS,
   dailyQuizSourceId,
+  paperSlug,
   type DailyQuizPayload,
   type DailyQuizQuestion,
   type DailyQuizSectionKey,
@@ -79,13 +80,57 @@ const SECTION_META: ReadonlyArray<{
   },
 ];
 
+interface ResolvedDailyQuizSection {
+  id: string;
+  title: string;
+  description: string;
+  idPrefix: string;
+  questions: DailyQuizQuestion[];
+}
+
+function resolveSections(payload: DailyQuizPayload): ResolvedDailyQuizSection[] {
+  if (payload.sections && payload.sections.length > 0) {
+    const usedIds = new Set<string>();
+    return payload.sections.map((section, sectionIndex) => {
+      const baseId = paperSlug(section.title);
+      let id = baseId;
+      let suffix = 2;
+      while (usedIds.has(id)) {
+        id = `${baseId}-${suffix}`;
+        suffix += 1;
+      }
+      usedIds.add(id);
+      return {
+        id,
+        title: section.title,
+        description: `${section.questions.length} ${section.title} question${section.questions.length === 1 ? '' : 's'}.`,
+        idPrefix: `s${sectionIndex + 1}`,
+        questions: section.questions,
+      };
+    });
+  }
+
+  return SECTION_META.flatMap((meta) => {
+    const questions = payload[meta.key];
+    if (!questions || questions.length === 0) return [];
+    return [
+      {
+        id: meta.id,
+        title: meta.title,
+        description: meta.description(questions.length),
+        idPrefix: meta.idPrefix,
+        questions,
+      },
+    ];
+  });
+}
+
 /**
  * Converts a validated daily quiz payload into the app's normal test definition so the
  * existing immutable versions, exam engine, scoring, and review screens work unchanged.
- * Supports any combination of the four sections with variable question counts (for
- * example legacy 15 GK + 15 English, four 15-question sections, or an English-only
- * paper). Every question is a single-choice MCQ worth +1 with a 0.25 wrong-answer
- * penalty.
+ * Supports legacy flat sections and the structured `sections` array with any number of
+ * custom subjects and variable question counts. Every question is a single-choice MCQ
+ * worth +1 with a 0.25 wrong-answer penalty.
  */
 export function dailyQuizToTestDefinition(
   payload: DailyQuizPayload,
@@ -94,24 +139,18 @@ export function dailyQuizToTestDefinition(
   const version = Math.max(1, Math.floor(options.version ?? 1));
   const title = payload.title?.trim() || `${payload.paper} Daily Quiz - ${payload.date}`;
 
-  const sections = SECTION_META.flatMap((meta) => {
-    const questions = payload[meta.key];
-    if (!questions || questions.length === 0) return [];
-    return [
-      {
-        id: meta.id,
-        title: meta.title,
-        description: meta.description(questions.length),
-        questions: questions.map((question, index) =>
-          toQuestion(
-            question,
-            `${meta.idPrefix}-${String(index + 1).padStart(2, '0')}`,
-            meta.title,
-          ),
-        ),
-      },
-    ];
-  });
+  const sections = resolveSections(payload).map((section) => ({
+    id: section.id,
+    title: section.title,
+    description: section.description,
+    questions: section.questions.map((question, index) =>
+      toQuestion(
+        question,
+        `${section.idPrefix}-${String(index + 1).padStart(2, '0')}`,
+        section.title,
+      ),
+    ),
+  }));
   const totalQuestions = sections.reduce((sum, section) => sum + section.questions.length, 0);
   const totalMarks = totalQuestions * DAILY_QUIZ_MARKS_PER_QUESTION;
   const sectionSummary = sections.map((section) => `${section.questions.length} ${section.title}`);

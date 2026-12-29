@@ -587,15 +587,21 @@ describe('daily quiz archive and paper sections', () => {
     await driver.close();
   });
 
-  it('loads, materializes, and runs a variable-length English-only paper', async () => {
+  it('loads, materializes, and runs a variable-length multi-subject paper', async () => {
     const remote = new FakeDailyQuizRemote();
     const { driver, services, user } = await setup(remote);
-    const payload = loadSamplePayload();
-    payload.paper = 'NET';
-    delete payload.title;
-    delete payload.gk;
-    payload.english = payload.english?.slice(0, 7);
-    payload.durationSeconds = 600;
+    const sample = loadSamplePayload();
+    const sourceQuestions = sample.english ?? [];
+    const payload: DailyQuizPayload = {
+      schemaVersion: '1.0',
+      date: sample.date,
+      paper: 'NET',
+      durationSeconds: 600,
+      sections: [
+        { title: 'English Language', questions: sourceQuestions.slice(0, 4) },
+        { title: 'English Literature', questions: sourceQuestions.slice(4, 7) },
+      ],
+    };
     remote.put(remoteRecord(payload));
 
     const loaded = await services.dailyQuiz.loadForUser(user.id, {
@@ -610,12 +616,18 @@ describe('daily quiz archive and paper sections', () => {
       totalMarks: 7,
       durationSeconds: 600,
     });
-    expect(loaded.quiz.sections.map((section) => section.title)).toEqual(['English']);
-    expect(loaded.quiz.sections[0]?.questionCount).toBe(7);
+    expect(loaded.quiz.sections.map((section) => section.title)).toEqual([
+      'English Language',
+      'English Literature',
+    ]);
+    expect(loaded.quiz.sections.map((section) => section.questionCount)).toEqual([4, 3]);
 
     const started = await services.exam.startOrResume(user.id, loaded.quiz.testId);
     const opened = await services.exam.getAttempt(user.id, started.attemptId);
     expect(opened.questions).toHaveLength(7);
+    expect(opened.questions.map((question) => question.prompt)).toEqual(
+      sourceQuestions.slice(0, 7).map((question) => question.prompt),
+    );
     const submitted = await services.exam.submit(user.id, started.attemptId, 'manual');
     expect(submitted.maxScore).toBe(7);
     expect(submitted.unansweredCount).toBe(7);

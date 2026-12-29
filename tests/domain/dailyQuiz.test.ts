@@ -268,6 +268,68 @@ describe('daily quiz payload validation', () => {
     expect(validateDailyQuizPayload({ ...payload, durationSeconds: 299 }).ok).toBe(false);
     expect(validateDailyQuizPayload({ ...payload, durationSeconds: 7_201 }).ok).toBe(false);
   });
+
+  it('accepts custom subjects in the structured sections format and rejects conflicts', () => {
+    const base = {
+      schemaVersion: '1.0' as const,
+      date: '2026-12-29',
+      paper: 'NET',
+      durationSeconds: 900,
+    };
+    const structured = {
+      ...base,
+      sections: [
+        {
+          title: '  English   Literature ',
+          questions: [question('Literature', 0), question('Literature', 1)],
+        },
+        { title: 'Language Aptitude', questions: [question('Language', 0)] },
+      ],
+    };
+    const result = validateDailyQuizPayload(structured);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.sections?.[0]?.title).toBe('English Literature');
+    expect(result.value.sections?.map((section) => section.questions.length)).toEqual([2, 1]);
+
+    const duplicateTitle = validateDailyQuizPayload({
+      ...base,
+      sections: [
+        { title: 'English', questions: [question('First', 0)] },
+        { title: '  english ', questions: [question('Second', 0)] },
+      ],
+    });
+    expect(duplicateTitle.ok).toBe(false);
+    if (!duplicateTitle.ok) {
+      expect(duplicateTitle.errors[0]?.path).toContain('sections');
+    }
+
+    const duplicatePrompt = validateDailyQuizPayload({
+      ...base,
+      sections: [
+        { title: 'Section A', questions: [question('Shared', 0)] },
+        { title: 'Section B', questions: [question('Shared', 0)] },
+      ],
+    });
+    expect(duplicatePrompt.ok).toBe(false);
+    if (!duplicatePrompt.ok) {
+      expect(duplicatePrompt.errors.some((error) => error.message.includes('Duplicate'))).toBe(
+        true,
+      );
+    }
+
+    const mixed = validateDailyQuizPayload({
+      ...structured,
+      english: [question('Legacy', 0)],
+    });
+    expect(mixed.ok).toBe(false);
+    if (!mixed.ok) {
+      expect(mixed.errors[0]?.message).toMatch(/not both/i);
+    }
+
+    expect(validateDailyQuizPayload({ ...base, sections: [] }).ok).toBe(false);
+    expect(validateDailyQuizPayload(base).ok).toBe(false);
+  });
 });
 
 describe('daily quiz to test definition conversion', () => {
@@ -345,6 +407,41 @@ describe('daily quiz to test definition conversion', () => {
     expect(questions.every((item) => item.marks === 1)).toBe(true);
     expect(questions.every((item) => item.negativeMarks === 0.25)).toBe(true);
     expect(questions.some((item) => item.difficulty === 'easy')).toBe(true);
+  });
+
+  it('converts a structured multi-subject paper with custom titles', () => {
+    const payload = validateDailyQuizPayload({
+      schemaVersion: '1.0',
+      date: '2026-12-29',
+      paper: 'NET',
+      durationSeconds: 900,
+      sections: [
+        {
+          title: 'English Literature',
+          questions: [question('Literature', 0), question('Literature', 1)],
+        },
+        { title: 'Language Aptitude', questions: [question('Language', 0)] },
+      ],
+    });
+    expect(payload.ok).toBe(true);
+    if (!payload.ok) return;
+
+    const definition = dailyQuizToTestDefinition(payload.value);
+    expect(definition.id).toBe('daily-quiz-2026-12-29-net');
+    expect(definition.totalMarks).toBe(3);
+    expect(definition.durationSeconds).toBe(900);
+    expect(definition.sections.map((section) => section.id)).toEqual([
+      'english-literature',
+      'language-aptitude',
+    ]);
+    expect(definition.sections.map((section) => section.title)).toEqual([
+      'English Literature',
+      'Language Aptitude',
+    ]);
+    const questions = definition.sections.flatMap((section) => section.questions);
+    expect(questions.map((item) => item.id)).toEqual(['s1-01', 's1-02', 's2-01']);
+    expect(new Set(questions.map((item) => item.id)).size).toBe(3);
+    expect(questions.every((item) => item.marks === 1 && item.negativeMarks === 0.25)).toBe(true);
   });
 
   it('derives a stable slug and source ID for any new paper name', () => {

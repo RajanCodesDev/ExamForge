@@ -4,6 +4,7 @@ export const DAILY_QUIZ_SCHEMA_VERSION = '1.0' as const;
 export const DAILY_QUIZ_MIN_QUESTIONS_PER_SECTION = 1;
 export const DAILY_QUIZ_MAX_QUESTIONS_PER_SECTION = 100;
 export const DAILY_QUIZ_MAX_TOTAL_QUESTIONS = 200;
+export const DAILY_QUIZ_MAX_SECTIONS = 20;
 export const DAILY_QUIZ_MARKS_PER_QUESTION = 1;
 export const DAILY_QUIZ_NEGATIVE_MARKS = 0.25;
 export const DAILY_QUIZ_DEFAULT_DURATION_SECONDS = 1_800;
@@ -84,6 +85,16 @@ export const dailyQuizPaperSchema = z
     'paper must be between 2 and 80 characters',
   );
 
+/** Subject / section titles for structured Daily Quiz payloads. */
+export const dailyQuizSectionTitleSchema = z
+  .string()
+  .refine((value) => !hasControlCharacters(value), 'section title contains invalid characters')
+  .transform((value) => normalizePaperName(value))
+  .refine(
+    (value) => value.length >= 2 && value.length <= 80,
+    'section title must be between 2 and 80 characters',
+  );
+
 /** Stable local test source ID for one day's paper. */
 export function dailyQuizSourceId(date: string, paper: string): string {
   return `daily-quiz-${date}-${paperSlug(paper)}`;
@@ -137,6 +148,15 @@ function sectionQuestionsSchema(name: string) {
     );
 }
 
+export const dailyQuizStructuredSectionSchema = z
+  .object({
+    title: dailyQuizSectionTitleSchema,
+    questions: sectionQuestionsSchema('questions'),
+  })
+  .strict();
+
+export type DailyQuizStructuredSection = z.infer<typeof dailyQuizStructuredSectionSchema>;
+
 export const dailyQuizPayloadSchema = z
   .object({
     schemaVersion: z.literal(DAILY_QUIZ_SCHEMA_VERSION),
@@ -156,33 +176,71 @@ export const dailyQuizPayloadSchema = z
     english: sectionQuestionsSchema('english').optional(),
     generalAgriculture: sectionQuestionsSchema('generalAgriculture').optional(),
     quantitativeAptitude: sectionQuestionsSchema('quantitativeAptitude').optional(),
+    sections: z
+      .array(dailyQuizStructuredSectionSchema)
+      .min(1, 'sections must contain at least one subject')
+      .max(DAILY_QUIZ_MAX_SECTIONS, `sections must contain at most ${DAILY_QUIZ_MAX_SECTIONS} subjects`)
+      .optional(),
   })
   .strict()
   .superRefine((payload, ctx) => {
+    const hasLegacy = DAILY_QUIZ_SECTION_KEYS.some((key) => payload[key] !== undefined);
+    const hasStructured = payload.sections !== undefined;
+    if (hasLegacy && hasStructured) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sections'],
+        message: 'Use either the legacy section keys or "sections", not both',
+      });
+      return;
+    }
+
+    const groups: Array<{ path: Array<string | number>; label: string; questions: DailyQuizQuestion[] }> = [];
+    if (hasStructured && payload.sections) {
+      const seenTitles = new Set<string>();
+      payload.sections.forEach((section, index) => {
+        const key = section.title.toLowerCase();
+        if (seenTitles.has(key)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['sections', index, 'title'],
+            message: `Duplicate section title "${section.title}"`,
+          });
+        } else {
+          seenTitles.add(key);
+        }
+        groups.push({
+          path: ['sections', index, 'questions'],
+          label: `sections.${index}.questions`,
+          questions: section.questions,
+        });
+      });
+    } else {
+      for (const key of DAILY_QUIZ_SECTION_KEYS) {
+        const questions = payload[key];
+        if (questions) groups.push({ path: [key], label: key, questions });
+      }
+    }
+
     const seen = new Map<string, string>();
-    const check = (questions: DailyQuizQuestion[], path: DailyQuizSectionKey) => {
-      questions.forEach((question, index) => {
+    let totalQuestions = 0;
+    for (const group of groups) {
+      totalQuestions += group.questions.length;
+      group.questions.forEach((question, index) => {
         const key = question.prompt.trim().toLowerCase().replace(/\s+/g, ' ');
         const previous = seen.get(key);
         if (previous) {
           ctx.addIssue({
             code: 'custom',
-            path: [path, index, 'prompt'],
+            path: [...group.path, index, 'prompt'],
             message: `Duplicate question prompt (also appears in ${previous})`,
           });
         } else {
-          seen.set(key, `${path}[${index}]`);
+          seen.set(key, `${group.label}[${index}]`);
         }
       });
-    };
-    let totalQuestions = 0;
-    for (const path of DAILY_QUIZ_SECTION_KEYS) {
-      const questions = payload[path];
-      if (questions) {
-        totalQuestions += questions.length;
-        check(questions, path);
-      }
     }
+
     if (totalQuestions === 0) {
       ctx.addIssue({
         code: 'custom',

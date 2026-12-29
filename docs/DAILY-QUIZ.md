@@ -155,10 +155,63 @@ is created locally on retries either.
 
 ## JSON payload format
 
-Every object is strict: unknown keys are rejected. All four section keys are optional,
-but at least one section with **1–100** questions is required and the whole paper cannot
-exceed **200 questions**. For example, a 5-question English-only paper, a 10 GK + 15
-English paper, or a 60-question four-section paper are all valid.
+Every object is strict: unknown keys are rejected. A paper can contain **1–20 subjects**
+and **1–100 questions per subject**, with at most **200 questions total**.
+
+Two section formats are accepted (use one, never both):
+
+1. **Structured `sections` array (recommended, supports any subject names):**
+
+```json
+{
+  "schemaVersion": "1.0",
+  "date": "2026-12-29",
+  "paper": "NET",
+  "title": "NET Daily Quiz - 2026-12-29",
+  "durationSeconds": 900,
+  "sections": [
+    {
+      "title": "English Literature",
+      "questions": [
+        {
+          "prompt": "Who wrote 'Pride and Prejudice'?",
+          "options": ["Jane Austen", "Charlotte Bronte", "Virginia Woolf", "George Eliot"],
+          "correctOptionIndex": 0,
+          "explanation": "Jane Austen published Pride and Prejudice in 1813.",
+          "topic": "English Literature",
+          "difficulty": "easy"
+        }
+      ]
+    },
+    {
+      "title": "Language Aptitude",
+      "questions": [
+        {
+          "prompt": "Choose the synonym of 'concise'.",
+          "options": ["Brief", "Lengthy", "Obscure", "Complex"],
+          "correctOptionIndex": 0,
+          "explanation": "Concise means giving a lot of information clearly in few words.",
+          "topic": "Vocabulary",
+          "difficulty": "medium"
+        }
+      ]
+    }
+  ]
+}
+```
+
+Each entry in `sections` must contain exactly `title` and `questions`. Subject titles
+must be 2–80 characters and unique (case-insensitive). Question prompts must be unique
+across the whole paper.
+
+2. **Legacy flat section keys (`gk`, `english`, `generalAgriculture`,
+   `quantitativeAptitude`)** remain supported for existing papers and automations:
+   all four keys are optional, at least one is required, and each present array accepts
+   1–100 questions. Structured `sections` and legacy keys cannot be mixed in one payload.
+
+The database stores the payload as JSONB, so custom subject names need no migration.
+The Edge Function validation (and the renderer validator) must be redeployed/updated to
+accept the new `sections` format.
 
 ```json
 {
@@ -203,10 +256,11 @@ give each included section 1–100 unique questions. See the shipped sample for 
 | `paper` | string | Any paper name from 2 to 80 characters, such as `"ASRB Prelims"`, `"ASRB Mains"`, or `"SSC CGL"`. Whitespace is trimmed/collapsed and control characters are rejected. The paper name automatically becomes its Daily Quiz section. |
 | `title` | string (optional) | 2–200 characters. Defaults to `<paper> Daily Quiz - <date>`. |
 | `durationSeconds` | integer (optional) | 300–7200; defaults to `1800` (30 minutes). Set a longer duration when desired (for example `2160` for a 60-question paper). |
-| `gk` | array (optional) | 1–100 question objects. |
-| `english` | array (optional) | 1–100 question objects. |
-| `generalAgriculture` | array (optional) | 1–100 question objects. |
-| `quantitativeAptitude` | array (optional) | 1–100 question objects. |
+| `sections` | array (optional) | Structured subject list: 1–20 objects with unique `title` and `questions` (1–100 each). Replaces the legacy keys below. |
+| `gk` | array (optional) | Legacy: 1–100 question objects. |
+| `english` | array (optional) | Legacy: 1–100 question objects. |
+| `generalAgriculture` | array (optional) | Legacy: 1–100 question objects. |
+| `quantitativeAptitude` | array (optional) | Legacy: 1–100 question objects. |
 
 ### Question fields
 
@@ -220,10 +274,11 @@ give each included section 1–100 unique questions. See the shipped sample for 
 | `difficulty` | string (optional) | `"easy"`, `"medium"`, or `"hard"`; defaults to `"medium"`. The generator prompt below prefers medium/hard but may include a few easy questions. |
 
 The app converts each question to a single-choice MCQ with `marks: 1` and
-`negativeMarks: 0.25`. Sections are titled **General Knowledge**, **English**,
-**General Agriculture**, and **Quantitative Aptitude** when present. Prompt uniqueness
-is checked across every provided section. Total questions and total marks are computed
-from the uploaded payload, so variable-length papers work without code changes.
+`negativeMarks: 0.25`. Structured `sections` use their exact `title` values as test
+sections; legacy features map to **General Knowledge**, **English**, **General
+Agriculture**, and **Quantitative Aptitude**. Prompt uniqueness is checked across every
+subject/section. Total questions and total marks are computed from the uploaded payload,
+so variable-length multi-subject papers work without code changes.
 
 ## ASRB source briefs used for generation
 
@@ -249,10 +304,11 @@ from the uploaded payload, so variable-length papers work without code changes.
 ## Chatbot system prompt (Gemini scheduler or any automation)
 
 **Admin prompt builder:** Admins can open **Admin → Daily Quiz AI prompt**, choose an exam
-library category, date, duration, and section question counts (0 omits a section), then
-copy a ready prompt that includes the strict starter JSON schema for the selected paper.
-This works for any exam type and any valid variable question count (1–100 per section,
-200 total).
+library category, date, duration, and then add or remove subjects and set a question count
+for each subject. The generated prompt and starter JSON schema update automatically to
+match the chosen subjects; the layout is remembered per exam paper in that browser. This
+works for any exam type and any valid subject/question count (1–20 subjects, 1–100
+questions each, 200 total).
 
 Use the prompt below in the scheduled generation job. The automation must keep its own
 persistent memory of previously generated questions and fill `{{DATE}}`, `{{PAPER}}`, and
